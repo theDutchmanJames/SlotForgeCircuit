@@ -9,6 +9,9 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
+// Test the current source: bundle the app modules first.
+const built = spawnSync(process.execPath, [path.join(__dirname, 'build-app.cjs')], { stdio: 'inherit' });
+if (built.status !== 0) process.exit(1);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-ui-'));
 const result = path.join(work, 'result.json');
 const env = { ...process.env, SLOTFORGE_UI_TESTS: result };

@@ -47,9 +47,5 @@ fs.writeFileSync(
   path.join(__dirname, 'catalogue.js'),
   'window.TRACK_PACKS=' + JSON.stringify(packs).replaceAll('<', '\\u003c') + ';\n'
 );
-const geometry = fs.readFileSync(path.join(root, 'track-packs/tools/geometry.cjs'), 'utf8').split('module.exports=')[0];
-fs.writeFileSync(
-  path.join(__dirname, 'geometry.js'),
-  '(()=>{\n' + geometry + '\nwindow.Geometry={validate,resolve,derive,render,svg,path,rail,pt,defs,attrs};\n})();\n'
-);
+// The geometry code (track-packs/tools/geometry.cjs) is imported by the app modules and bundled with them.
 console.log(packs.length + ' packs bundled for offline use');

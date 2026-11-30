@@ -1,13 +1,46 @@
 // @ts-check
+import * as BuilderLayout from './builder-layout.js';
+import * as CircuitHelp from './help.js';
+import * as DialogFamily from './dialog-family.js';
+import * as Menus from './menus.js';
+import * as RoutedBench from './routed-bench.js';
+import * as Units from './units.js';
+import * as UpdateUI from './update-ui.js';
+import * as CADExportUI from './cad-export-ui.js';
+import * as CatalogueFolders from './catalogue-folders.js';
+import * as CustomPacks from './custom-packs.js';
+import * as DesignLibrary from './design-library.js';
+import * as DesignTools from './design-tools.js';
+import * as DesignToolsUI from './design-tools-ui.js';
+import * as ElevationEditor from './elevation-editor.js';
+import * as ElevationProfile from './elevation-profile.js';
+import * as Forge from './core.js';
+import * as FreeFormEditor from './freeform-editor.js';
+import * as FreeFormTools from './freeform-tools.js';
+import LocalWorkspace from './local-workspace.js';
+import * as PdfLibrary from './pdf-library.js';
+import * as PieceColours from './piece-colours.js';
+import * as PlasticLanesUI from './plastic-lanes-ui.js';
+import * as PowerUI from './power-ui.js';
+import * as ReferenceArtwork from './reference-artwork.js';
+import * as RoutedChecks from './routed-checks.js';
+import * as RoutedEditor from './routed-editor.js';
+import * as SlotForgeIntegration from './integration.js';
+import * as TableShapeEditor from './table-shape-editor.js';
+import * as TrackDrawing from './track-drawing.js';
+import * as TrackExports from './track-exports.js';
+import * as TrackPDF from './pdf-report.js';
+import * as TrackTemplates from './templates.js';
+
 (async () => {
   'use strict';
-  const F = window.Forge,
-    I = window.SlotForgeIntegration,
-    CP = window.CustomPacks,
-    CF = window.CatalogueFolders,
-    DL = window.DesignLibrary,
-    XM = window.TrackExports,
-    RA = window.ReferenceArtwork,
+  const F = Forge,
+    I = SlotForgeIntegration,
+    CP = CustomPacks,
+    CF = CatalogueFolders,
+    DL = DesignLibrary,
+    XM = TrackExports,
+    RA = ReferenceArtwork,
     G = F.G,
     $ = /** @type {<K extends string>(id: K) => SF.ById<K>} */ (id => /** @type {any} */ (document.getElementById(id))),
     // The element under an event, or its nearest ancestor, matching a selector (the page's own elements).
@@ -20,7 +53,7 @@
     CUSTOM = 'slotforge.custom.v1';
   // The version shown in the header comes from integration.js, the single source.
   for (const el of document.querySelectorAll('.sf-version')) el.textContent = 'v' + I.VERSION;
-  const DS = window.LocalWorkspace;
+  const DS = LocalWorkspace;
   await DS.init();
   if (DS.startupFailed) return;
   DL.setBackend(DS.disk ? DS : null);
@@ -38,7 +71,7 @@
     catalogueTab = localStorage.getItem('slotforge.catalogue-tab.v1') || 'Straights';
   } catch {}
   let colourByPiece = false,
-    pieceColourModel = window.PieceColours.build([]);
+    pieceColourModel = PieceColours.build([]);
   try {
     colourByPiece = localStorage.getItem('slotforge.piece-colours.v1') === 'true';
   } catch {}
@@ -132,7 +165,7 @@
     meters = n => (n / 1000).toFixed(2) + ' m';
   const selection = () => items.filter(p => selectedIds.has(p.id));
   function setSelection(ids, primary) {
-    selectedIds = new Set(window.DesignTools.expanded(items, [...ids]));
+    selectedIds = new Set(DesignTools.expanded(items, [...ids]));
     selected = selectedIds.has(primary) ? primary : [...selectedIds].at(-1) || null;
     $('status').textContent = selectedIds.size ? selectedIds.size + ' pieces selected' : 'Ready';
   }
@@ -527,7 +560,7 @@
   const drawBody = (d, print = false) =>
     d.parameters.routed
       ? F.Routed.draw(d, print, routedState.display)
-      : window.TrackDrawing.body(
+      : TrackDrawing.body(
           !print && colourByPiece && pieceColourModel.colour(d) ? { ...d, color: pieceColourModel.colour(d) } : d,
           print
         );
@@ -537,7 +570,7 @@
   function updatePieceColours() {
     const inputs = [...allPacks().flatMap(p => p.pieces), ...items.map(defOf)];
     if (inputs.length !== colourInputs.length || inputs.some((d, i) => d !== colourInputs[i])) {
-      pieceColourModel = window.PieceColours.build(inputs);
+      pieceColourModel = PieceColours.build(inputs);
       colourInputs = inputs;
       colourLegendKey = null;
     }
@@ -659,7 +692,7 @@
   }
   const guideShapeHost = document.createElement('div');
   $('guide-scale').closest('.guide-scale-row').before(guideShapeHost);
-  const guideShape = window.TableShapeEditor.init(
+  const guideShape = TableShapeEditor.init(
     'guide-base',
     guideShapeHost,
     () => ({ lengthMm: Number($('guide-length').value), widthMm: Number($('guide-width').value) }),
@@ -1229,10 +1262,10 @@
     // Heights along the lap (lane 1).
     const heights = $('ts-heights'),
       route = network.closed ? network.routes[0] : null,
-      profile = route && window.ElevationProfile.build(route, items, defs);
+      profile = route && ElevationProfile.build(route, items, defs);
     if (profile?.hasHeights)
       heights.innerHTML =
-        window.ElevationProfile.svg(profile, { width: 300, height: 90 }) +
+        ElevationProfile.svg(profile, { width: 300, height: 90 }) +
         `<p class="ts-note">Highest ${Math.round(profile.maxMm)} mm · steepest ${profile.steepestPct.toFixed(1)}%</p>`;
     else
       heights.innerHTML = `<p class="ts-note">${route ? 'Flat: every piece is at table level.' : 'Join the track into one loop to see its heights.'}</p>`;
@@ -1267,7 +1300,7 @@
     checks.append(list);
     $('ts-tab-overview').textContent = 'Overview';
     // Parts against what you own.
-    const rows = window.DesignTools.inventory(items, defs, planning.owned || {}),
+    const rows = DesignTools.inventory(items, defs, planning.owned || {}),
       table = $('ts-parts-table');
     table.replaceChildren();
     if (!rows.length) {
@@ -1329,7 +1362,7 @@
     $('ts-tab-parts').textContent = short.length ? 'Parts · buy ' + pieces : 'Parts';
   }
   function trackSheetShopping() {
-    return window.DesignTools.inventory(items, defs, planning.owned || {}).filter(r => r.missing);
+    return DesignTools.inventory(items, defs, planning.owned || {}).filter(r => r.missing);
   }
 
   // ---------------------------------------------------------------- Piece list: the pack card, options and folder tabs
@@ -1417,7 +1450,7 @@
       body.append(box);
     }
     const route = network.closed ? network.routes[0] : null,
-      profileData = route && window.ElevationProfile.build(route, items, defs);
+      profileData = route && ElevationProfile.build(route, items, defs);
     if (!profileData?.hasHeights) {
       box.innerHTML = `<p class="fine">${
         route
@@ -1427,7 +1460,7 @@
       return;
     }
     const steep = profileData.steepestPct > 10;
-    box.innerHTML = `<h3>Side view · lane 1</h3>${window.ElevationProfile.svg(profileData)}<p class="fine">Highest ${Math.round(
+    box.innerHTML = `<h3>Side view · lane 1</h3>${ElevationProfile.svg(profileData)}<p class="fine">Highest ${Math.round(
       profileData.maxMm
     )} mm · steepest ${profileData.steepestPct.toFixed(1)}%${
       steep ? ' — steeper than 10% can be hard for some cars to climb.' : ''
@@ -1461,7 +1494,7 @@
       for (const target of [...preferred, ...rest]) {
         if (!F.compatible(candidate, target) || Math.abs(candidate.heightMm - target.heightMm) >= 0.15) continue;
         const targetPiece = items.find(item => item.id === target.pieceId),
-          joined = window.RoutedChecks.joinStraight(
+          joined = RoutedChecks.joinStraight(
             p,
             def,
             0,
@@ -1576,7 +1609,7 @@
     if (!$('search').value.trim()) catalogue();
   }
   function pieceThumb(d) {
-    if (d.asset && !(colourByPiece && window.PieceColours.eligible(d))) {
+    if (d.asset && !(colourByPiece && PieceColours.eligible(d))) {
       const img = document.createElement('img');
       img.src = d.asset;
       img.alt = '';
@@ -2053,7 +2086,7 @@
   // ---------------------------------------------------------------- templates
   function loadTemplate(template, pack) {
     newTrack();
-    items = window.TrackTemplates.place(template.definitionIds, defs, F);
+    items = TrackTemplates.place(template.definitionIds, defs, F);
     title = template.name + ' · ' + pack.name;
     $('track-name').value = title;
     refresh();
@@ -2061,7 +2094,7 @@
     say(`${template.name} loaded from ${pack.name}. Change it as you like, then Save to Library.`);
   }
   function templatePreview(definitionIds) {
-    const placed = window.TrackTemplates.place(definitionIds, defs, F),
+    const placed = TrackTemplates.place(definitionIds, defs, F),
       b = F.bounds(placed, defs),
       pad = Math.max(b[2], b[3]) * 0.06;
     const body = placed
@@ -2081,7 +2114,7 @@
     select.value = plastic.some(p => p.id === $('pack').value) ? $('pack').value : plastic[0].id;
     const render = () => {
       const pack = plastic.find(p => p.id === select.value),
-        list = window.TrackTemplates.forPack(pack, defs);
+        list = TrackTemplates.forPack(pack, defs);
       grid.replaceChildren();
       if (!list.length) {
         const p = document.createElement('p');
@@ -2267,12 +2300,12 @@
     customSlotOffsets = null;
   const plasticCustomHost = document.createElement('div');
   $('piece-form').querySelector('[name=family]').closest('label').after(plasticCustomHost);
-  const plasticCustomFields = window.PlasticLanesUI.fields(plasticCustomHost, updateCustom);
-  const plasticUI = window.PlasticLanesUI.init({
+  const plasticCustomFields = PlasticLanesUI.fields(plasticCustomHost, updateCustom);
+  const plasticUI = PlasticLanesUI.init({
     packs: () => customLibrary.packs,
     apply: async (draft, packId, token) => {
       const placement = items.find(p => p.id === token.pieceId);
-      window.DesignTools.editable(items, [token.pieceId]);
+      DesignTools.editable(items, [token.pieceId]);
       if (integrationState.designId !== token.designId || placement?.definitionId !== token.definitionId)
         throw Error('The selected piece has changed. Reopen Lane spacing.');
       let d = F.validateDefinition({ ...draft, id: 'custom:' + F.uid() });
@@ -2439,7 +2472,7 @@
       customDraft = formDraft();
       const b = customDraft.geometry.boundsMm;
       $('custom-preview').setAttribute('viewBox', `${b[0] - 25} ${b[1] - 25} ${b[2] + 50} ${b[3] + 50}`);
-      $('custom-preview').innerHTML = window.TrackDrawing.body(customDraft);
+      $('custom-preview').innerHTML = TrackDrawing.body(customDraft);
       $('custom-summary').textContent = customDraft.geometry.lanePaths.length
         ? 'Slot lengths: ' + customDraft.geometry.lanePaths.map(l => l.lengthMm.toFixed(1) + ' mm').join(' / ')
         : 'Border footprint only. Adds no road or lane length.';
@@ -2633,7 +2666,7 @@
   }
   let pdfSnapshot = null,
     pdfBusy = false;
-  const pdfDiagram = window.TrackDrawing.pdfDiagram;
+  const pdfDiagram = TrackDrawing.pdfDiagram;
   function openPdfReport(raw = layout()) {
     try {
       stop();
@@ -2691,7 +2724,7 @@
       id = nearest(e, '[data-id]')?.getAttribute('data-id');
     const openFolder = folderId => {
       $('tab-layout').click();
-      window.BuilderLayout?.reveal(folderId); // the inspector rail shows that folder's section
+      BuilderLayout?.reveal(folderId); // the inspector rail shows that folder's section
       const folder = $(folderId);
       if (!folder) return;
       folder.open = true;
@@ -2792,7 +2825,7 @@
     } else if (id) {
       if (e.shiftKey) {
         const ids = new Set(selectedIds);
-        const related = window.DesignTools.expanded(items, [id]);
+        const related = DesignTools.expanded(items, [id]);
         if (ids.has(id)) related.forEach(k => ids.delete(k));
         else related.forEach(k => ids.add(k));
         setSelection(ids, id);
@@ -3052,7 +3085,7 @@
       rotate,
       rotateBack: () => rotate(-1),
       fitSelection,
-      toggleSidebars: () => window.BuilderLayout?.toggleSidebars(),
+      toggleSidebars: () => BuilderLayout?.toggleSidebars(),
       mirror,
       remove,
       escape: () => select(null),
@@ -3298,7 +3331,7 @@
   $('ts-save-list').onclick = () =>
     download(
       XM.filename(title) + '-shopping-list.csv',
-      window.DesignTools.shoppingCSV(window.DesignTools.inventory(items, defs, planning.owned || {})),
+      DesignTools.shoppingCSV(DesignTools.inventory(items, defs, planning.owned || {})),
       'text/csv;charset=utf-8'
     );
   $('custom').onclick = () => {
@@ -5298,8 +5331,8 @@
     } finally {
       URL.revokeObjectURL(url);
     }
-    await window.PdfLibrary.load();
-    return window.TrackPDF.create(raw, { data, width: picture.width, height: picture.height }, { orientation });
+    await PdfLibrary.load();
+    return TrackPDF.create(raw, { data, width: picture.width, height: picture.height }, { orientation });
   }
   async function savePdf(raw) {
     const save = $('shop-save');
@@ -5965,7 +5998,7 @@
     $('pack').value = F.Routed.ID;
     catalogue();
   }
-  routedUI = window.RoutedEditor.init({
+  routedUI = RoutedEditor.init({
     get: () => ({
       items,
       defs,
@@ -6097,7 +6130,7 @@
     },
   });
 
-  freeformUI = window.FreeFormEditor.init({
+  freeformUI = FreeFormEditor.init({
     get: () => ({
       items,
       defs,
@@ -6151,7 +6184,7 @@
     },
   });
   if (location.hash === '#freeform') freeformUI.enter();
-  elevationUI = window.ElevationEditor.init({
+  elevationUI = ElevationEditor.init({
     get: () => ({ pieces: items, defs, selected: selectedIds }),
     focus: focusIssue,
     apply: e => {
@@ -6173,7 +6206,7 @@
 
   function convertRoutedToFreeform() {
     const token = toolsToken(),
-      converted = window.FreeFormTools.convert(items, defs),
+      converted = FreeFormTools.convert(items, defs),
       dialog = document.createElement('dialog');
     dialog.className = 'design-tool-dialog';
     const title = document.createElement('h2');
@@ -6271,7 +6304,7 @@
     download(XM.filename(result.title) + '.pdf', result.bytes, 'application/pdf');
     say('PDF saved with the power test sheet: ' + result.title);
   }
-  powerUI = window.PowerUI.init({
+  powerUI = PowerUI.init({
     power: () => power,
     analysis: () => powerCheck || F.Power.analyse(network, items, defs, power),
     selected: () => (selectedIds.size === 1 ? current()?.id || null : null),
@@ -6291,7 +6324,7 @@
   // The saved track was restored before this panel existed: show its power marks now.
   powerUI.render();
   renderPower();
-  designToolsUI = window.DesignToolsUI.init({
+  designToolsUI = DesignToolsUI.init({
     // get(true) is for drawing only: it skips the change token, which hashes the whole design.
     get: (drawing = false) => ({
       items,
@@ -6332,7 +6365,7 @@
   });
   designToolsUI.render();
 
-  cadUI = window.CADExportUI.init({ message: say, download });
+  cadUI = CADExportUI.init({ message: say, download });
   if (DS.error) say(DS.error + ' Existing files were retained.', true);
   else if (DS.disk && (localStorage.getItem(STORAGE) || localStorage.getItem(CP.STORAGE)))
     say('Previous browser saves are available. Open Storage to copy them to disk.');

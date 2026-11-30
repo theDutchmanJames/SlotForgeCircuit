@@ -1,3 +1,4 @@
+require('./pdf-node.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -163,27 +164,21 @@ test('Height-aware PDF exports preserve the source and paginate bridge notes', (
 
 test('Invalid FreeForm PDF inventory labels unavailable lengths instead of zero millimetres', () => {
   const F = require('./core.js'),
-    vm = require('node:vm'),
-    ActualPDF = require('./vendor/jspdf.umd.min.js').jsPDF,
+    loaded = globalThis.jspdf,
+    ActualPDF = loaded.jsPDF,
     texts = [];
-  const sandbox = {
-    module: { exports: {} },
-    require: name =>
-      name === './vendor/jspdf.umd.min.js'
-        ? {
-            jsPDF: function (options) {
-              const doc = new ActualPDF(options),
-                write = doc.text;
-              doc.text = function (text, ...args) {
-                texts.push(...[text].flat(Infinity));
-                return write.call(this, text, ...args);
-              };
-              return doc;
-            },
-          }
-        : require(name),
+  // pdf-report.js reaches the library through window.jspdf; record every text it writes.
+  globalThis.jspdf = {
+    jsPDF: function (options) {
+      const doc = new ActualPDF(options),
+        write = doc.text;
+      doc.text = function (text, ...args) {
+        texts.push(...[text].flat(Infinity));
+        return write.call(this, text, ...args);
+      };
+      return doc;
+    },
   };
-  vm.runInNewContext(fs.readFileSync(require.resolve('./pdf-report.js'), 'utf8'), sandbox);
   const s = F.Routed.settings({ laneCount: 1, constructionMode: 'table' });
   let m = F.FreeForm.empty();
   for (const p of [
@@ -195,10 +190,14 @@ test('Invalid FreeForm PDF inventory labels unavailable lengths instead of zero 
     m = F.FreeForm.append(m, p);
   const d = F.FreeForm.definition(F.FreeForm.close(m), s);
   assert.equal(d.geometry.valid, false);
-  sandbox.module.exports.create(
-    { format: 'slotforge.layout', version: 1, title: 'Invalid draft', definitions: [d], pieces: [F.pose(d)] },
-    diagram
-  );
+  try {
+    P.create(
+      { format: 'slotforge.layout', version: 1, title: 'Invalid draft', definitions: [d], pieces: [F.pose(d)] },
+      diagram
+    );
+  } finally {
+    globalThis.jspdf = loaded;
+  }
   assert.ok(texts.filter(t => t === 'Not calculated').length >= 2);
   assert.ok(!texts.includes('0.0 mm'));
 });

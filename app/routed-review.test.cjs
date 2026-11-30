@@ -10,6 +10,7 @@ const test = require('node:test'),
   CAD = require('./cad-export.js');
 const source = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const { functionSource } = require('./test-source.cjs');
+const { script } = require('./test-bundle.cjs');
 const close = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
 test('Track Packs Configure opens Routed Wood for regenerated packs', () => {
@@ -249,16 +250,17 @@ function editor(profile = R.settings()) {
         return this;
       }
     };
-  vm.runInNewContext(source('routed-curve-editor.js'), {
-    window: root,
+  const sandbox = {
+    addEventListener: root.addEventListener,
     document,
     DOMPoint,
     Math,
     Number,
     Error,
     structuredClone,
-  });
-  const api = root.RoutedCurveEditor.init({ change: () => changes++ }),
+  };
+  vm.runInNewContext(script('routed-curve-editor.js', 'RoutedCurveEditor'), sandbox);
+  const api = sandbox.RoutedCurveEditor.init({ change: () => changes++ }),
     s = profile,
     shape = { type: 'routed-spline', controlPointsMm: R.Spline.preset('s-bend', s) };
   api.open(shape, s);

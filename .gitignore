@@ -39,3 +39,7 @@ sqlite-storage.json
 # Desktop build tooling
 node_modules/
 /.qa/
+
+# Bundled app scripts, made from the app modules by desktop/build-app.cjs
+/app/*.bundle.js
+/app/*.bundle.js.map

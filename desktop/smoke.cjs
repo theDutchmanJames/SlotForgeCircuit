@@ -10,6 +10,12 @@ const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const target = process.argv[2] ? path.resolve(process.argv[2]) : require('electron');
+// Starting from the source tree: bundle the app modules first (a packaged app has its bundles).
+if (
+  !process.argv[2] &&
+  spawnSync(process.execPath, [path.join(__dirname, 'build-app.cjs')], { stdio: 'inherit' }).status
+)
+  process.exit(1);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-smoke-'));
 const result = path.join(work, 'result.json');
 const data = path.join(work, 'SlotForge Circuit Data');

@@ -1,3 +1,4 @@
+require('./pdf-node.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   F = require('./core.js'),

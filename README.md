@@ -274,7 +274,7 @@ Circuit is a desktop app for **Windows, macOS and Linux**. Pick the **installer*
 
 The installers and portable apps are built with Electron. On each system, with Node.js 24 or newer, run **Build Windows.cmd**, **Build macOS.command** or `sh "Build Linux.sh"`. Each one installs its build tools, runs the tests, builds the installer and portable app into `dist/desktop/v<version>/`, and checks that the built app starts.
 
-For development, `npm install` then `npm start` opens the app from the source files. `npm test` runs the unit tests, `npm run test:ui` clicks through the real app in a hidden window (49 interface tests), and `npm run format` tidies the code with Prettier. The version number is set only in `app/integration.js`; `npm run version:sync` (and every build) copies it into `package.json`.
+For development, `npm install` then `npm start` opens the app from the source files. The app is written as ES modules in `app/`; `npm run build` bundles them into the two scripts the page loads (`app/circuit.bundle.js` and `app/theme.bundle.js`, not kept in git), and `npm start`, the interface tests and the builders run it for you. Run `npm run build` yourself before opening `app/index.html` straight from a checkout, or use `npm run build:watch` while editing. `npm run typecheck` checks the types (see [docs/typescript.md](docs/typescript.md)). `npm test` runs the unit tests, `npm run test:ui` clicks through the real app in a hidden window (49 interface tests), and `npm run format` tidies the code with Prettier. The version number is set only in `app/integration.js`; `npm run version:sync` (and every build) copies it into `package.json`.
 
 ### Browser edition (previous installer)
 

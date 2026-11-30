@@ -1,0 +1,4 @@
+{
+  "//": "The app files are ES modules; .cjs files stay CommonJS.",
+  "type": "module"
+}

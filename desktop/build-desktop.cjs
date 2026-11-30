@@ -92,6 +92,8 @@ Files are written to dist/desktop/v<version>/.`);
   }
   if (!fs.existsSync(binary)) run(process.execPath, [path.join(root, 'node_modules/electron/install.js')]);
   if (!fs.existsSync(binary)) throw Error('Electron was not installed for this operating system.');
+  // The page loads bundled scripts made from the app modules (app/*.bundle.js).
+  run(process.execPath, [path.join(__dirname, 'build-app.cjs')]);
 
   if (quick) console.log('Quick build: automated tests are skipped.');
   else {

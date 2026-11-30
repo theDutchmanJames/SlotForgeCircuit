@@ -1,8 +1,11 @@
 // @ts-check
 // Apply before drawing. Appearance belongs to this browser, not a track layout.
+// Bundled on its own (theme.bundle.js) and loaded in <head>, before the page is drawn.
+import * as AppThemeModel from './theme-model.js';
+
 (function () {
   'use strict';
-  const T = window.AppThemeModel,
+  const T = AppThemeModel,
     root = document.documentElement,
     key = 'slotforge.appearance.v1',
     legacyKey = 'slotforge.theme.v1';

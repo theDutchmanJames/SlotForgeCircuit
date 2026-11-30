@@ -15,5 +15,5 @@
     "types": ["node"]
   },
   "include": ["app/*.js", "app/*.cjs", "app/*.d.ts", "track-packs/tools/*.cjs"],
-  "exclude": ["app/vendor", "node_modules", "dist"]
+  "exclude": ["app/vendor", "app/*.bundle.js", "node_modules", "dist"]
 }

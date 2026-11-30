@@ -43,8 +43,9 @@ test('Failed L-table scaling preserves both cut-out dimensions for the caller to
   assert.equal(h.fields['cut-length'].value, 20);
   assert.equal(h.fields['cut-width'].value, 40);
   h.scale(2);
-  assert.equal(h.fields['cut-length'].value, 40);
-  assert.equal(h.fields['cut-width'].value, 80);
+  // Inputs hold text, as in the page.
+  assert.equal(h.fields['cut-length'].value, '40');
+  assert.equal(h.fields['cut-width'].value, '80');
 });
 test('Visible board scaling respects locks and changes every physical dimension together', () => {
   assert.throws(() => scaleHarness('boards', true).scale(2), /Unlock/);

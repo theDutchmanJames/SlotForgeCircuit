@@ -89,6 +89,62 @@ declare namespace SF {
     allowancePct: number;
   }
 
+  /**
+   * A table that isn't a plain rectangle (app/table-shape.js): an L with one corner cut out, or a
+   * table built from boards (app/table-boards.js).
+   */
+  interface TableShape {
+    type: 'l' | 'boards';
+    /** L-table: the corner that is cut out, and its size. */
+    corner?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+    cutoutLengthMm?: number;
+    cutoutWidthMm?: number;
+    /** Board-built table. */
+    version?: 1;
+    boards?: any[];
+    planning?: any;
+  }
+
+  /** A piece's drawing, derived from its parameters (track-packs/tools/geometry.cjs). */
+  interface PieceGeometry {
+    outlineSvgPath: string;
+    /** [x, y, width, height] in millimetres. */
+    boundsMm: number[];
+    lanePaths: any[];
+    connectors: any[];
+    centrelineLengthMm?: number;
+    /** Planning (artwork) pieces: their connectors and outline on the artwork. */
+    planningConnectors?: any[];
+    planningOutline?: Point[];
+    [key: string]: any;
+  }
+
+  /** The artwork of a planning piece (core.js validatePlanning): a straight or a curve. */
+  interface PlanningArtwork {
+    type: string;
+    widthMm: number;
+    lengthMm?: number;
+    innerRadiusMm?: number;
+    angleDeg?: number;
+    reflectX: boolean;
+    artworkPaddingMm: number;
+  }
+
+  /** The power check of a track (app/power.js analyse()); which fields are set depends on state. */
+  interface PowerAnalysis {
+    state: 'empty' | 'unsupported' | 'open' | 'none' | 'nobase' | 'ok' | 'problems';
+    message?: string;
+    kind: PowerKind | null;
+    rules: PowerRules;
+    usual: PowerRules;
+    settings: PowerData;
+    feeds?: any[];
+    stretches?: any[];
+    problems?: any[];
+    suggestions?: any[];
+    lanes?: any[];
+  }
+
   /** Limits between two feeds; maxJoints is null where joints don't count (routed tracks). */
   interface PowerRules {
     maxMetres: number;
@@ -117,63 +173,8 @@ declare namespace SF {
   type PowerRole = 'base' | 'tap' | null;
 }
 
-// Modules shared as globals in the app window (the `root.Name = factory()` pattern), usable as `window.Forge`
-// or plain `Forge`. Files that also export for Node take their type from that export; the rest are screens.
-declare var BuilderLayout: any;
-declare var CADExportUI: any;
-declare var TrackCAD: typeof import('./cad-export.js');
-declare var CatalogueFolders: typeof import('./catalogue-folders.js');
-declare var Forge: typeof import('./core.js');
-declare var CustomPacks: typeof import('./custom-packs.js');
-declare var DesignLibrary: typeof import('./design-library.js');
-declare var DesignToolsUI: any;
-declare var DesignTools: typeof import('./design-tools.js');
-declare var DialogFamily: any;
-declare var ElevationEditor: any;
-declare var ElevationProfile: typeof import('./elevation-profile.js');
-declare var TrackElevation: typeof import('./elevation.js');
-declare var FreeFormEditor: any;
-declare var FreeFormToolsUI: any;
-declare var FreeFormTools: typeof import('./freeform-tools.js');
-declare var FreeForm: typeof import('./freeform.js');
-declare var CircuitHelp: typeof import('./help.js');
-declare var SlotForgeIntegration: typeof import('./integration.js');
-declare var LocalWorkspace: any;
-declare var Menus: typeof import('./menus.js');
-declare var PdfLibrary: any;
-declare var TrackPDF: typeof import('./pdf-report.js');
-declare var PieceColours: typeof import('./piece-colours.js');
-declare var PitWall: any;
-declare var PlanningData: typeof import('./planning-data.js');
-declare var PlasticLanesUI: any;
-declare var PlasticLanes: typeof import('./plastic-lanes.js');
-declare var PowerUI: any;
-declare var TrackPower: typeof import('./power.js');
-declare var PreviewCar: typeof import('./preview-car.js');
-declare var ReferenceArtwork: typeof import('./reference-artwork.js');
-declare var RoutedBench: any;
-declare var RoutedChecks: typeof import('./routed-checks.js');
-declare var RoutedCurveEditor: any;
-declare var RoutedEditor: any;
-declare var RoutedSpline: typeof import('./routed-spline.js');
-declare var RoutedTracks: typeof import('./routed.js');
-declare var SideRail: any;
-declare var StorageUpgrade: any;
-declare var TableBoards: typeof import('./table-boards.js');
-declare var TableDesigner: any;
-declare var TablePanelExport: typeof import('./table-panel-export.js');
-declare var TablePanelPDF: typeof import('./table-panel-pdf.js');
-declare var TableShapeEditor: any;
-declare var TableShape: typeof import('./table-shape.js');
-declare var TableStockUI: any;
-declare var TableStock: typeof import('./table-stock.js');
-declare var TrackTemplates: typeof import('./templates.js');
-declare var AppThemeModel: typeof import('./theme-model.js');
-declare var TrackDrawing: typeof import('./track-drawing.js');
-declare var TrackExports: typeof import('./track-exports.js');
-declare var Units: typeof import('./units.js');
-declare var UpdateUI: any;
-declare var Geometry: any;
+// Globals that are not modules: the bundled pack catalogue (catalogue.js, a plain script) and the
+// PDF library scripts, which pdf-library.js loads on first use.
 declare var TRACK_PACKS: any;
 declare var jspdf: any;
 declare var SlotForgePdfFonts: any;
@@ -203,3 +204,11 @@ declare namespace SF {
   }
 }
 declare var slotforgeDesktop: SF.DesktopBridge | undefined;
+
+// Offered to the desktop shell and the interface tests as page globals (app/main.js).
+interface Window {
+  LocalWorkspace: typeof import('./local-workspace.js').default;
+  CircuitHelp: typeof import('./help.js');
+  DesignLibrary: typeof import('./design-library.js');
+  DialogFamily: typeof import('./dialog-family.js');
+}

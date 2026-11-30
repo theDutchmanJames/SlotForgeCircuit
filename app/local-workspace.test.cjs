@@ -2,7 +2,8 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   vm = require('node:vm'),
-  path = require('node:path');
+  path = require('node:path'),
+  { script } = require('./test-bundle.cjs');
 function client(handler, extra = {}) {
   const calls = [],
     context = {
@@ -26,7 +27,10 @@ function client(handler, extra = {}) {
       },
       ...extra,
     };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'local-workspace.js'), 'utf8'), context);
+  vm.runInNewContext(
+    script('local-workspace.js', 'LocalWorkspace', { './storage-upgrade.js': 'StorageUpgrade' }),
+    context
+  );
   return { api: context.LocalWorkspace, calls };
 }
 function service(override = () => undefined) {

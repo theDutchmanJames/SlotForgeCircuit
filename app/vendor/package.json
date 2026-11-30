@@ -1,0 +1,4 @@
+{
+  "//": "Third-party UMD builds, loaded as plain scripts or with require().",
+  "type": "commonjs"
+}

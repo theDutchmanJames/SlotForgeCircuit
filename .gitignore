@@ -46,3 +46,6 @@ node_modules/
 
 # Built from desktop/preload.cts by desktop/build-app.cts (the sandboxed preload cannot strip types)
 /desktop/preload.cjs
+
+# Circuit runtime for SlotForge Timing, built by desktop/build-timing-runtime.cts
+/integration/slotforge-timing/runtime/

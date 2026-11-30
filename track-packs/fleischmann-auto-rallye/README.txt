@@ -11,4 +11,4 @@ Measurement gaps:
 - Electrical connection housings, junction, chicane, banking and accessories remain reference-only; complete route and attachment geometry is unresolved.
 
 Sources and per-piece evidence: pack.json. Open index.html for original SVG artwork.
-Rebuild: node track-packs/tools/build-additional-packs.cjs
+Rebuild: node track-packs/tools/build-additional-packs.cts

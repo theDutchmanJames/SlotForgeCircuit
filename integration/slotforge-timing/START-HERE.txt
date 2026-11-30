@@ -34,9 +34,21 @@ RUN FROM THE HANDOFF ARCHIVE ROOT (modern Node; no npm install)
  node --test app/lane-spread.test.cts app/freeform-review.test.cts app/freeform-shapes.test.cts app/elevation.test.cts app/integration.test.cts app/editor-features.test.cts app/routed.test.cts app/routed-spline.test.cts app/routed-squeeze.test.cts app/freeform.test.cts
  node integration/slotforge-timing/check-fixtures.cts
 All tests and all 15 legacy fixture cases should pass.
-The catalogue and custom-packs module are included for these tests; Timing's
-layout runtime needs integration.js, core.js, routed.js, routed-spline.js and
-the geometry module. Update them together, even for non-routed layouts.
+The catalogue and custom-packs module are included for these tests.
+
+THE LAYOUT RUNTIME (since Circuit 0.6, written in TypeScript)
+Circuit's modules are TypeScript now (app/*.ts). For Timing they are built into plain
+JavaScript in integration/slotforge-timing/runtime/ (npm run build:timing; package.py
+does it for this handoff):
+ runtime/slotforge-circuit-runtime.js   one page script replacing geometry.js, table-shape.js,
+                                        elevation.js, routed-spline.js, routed.js, freeform.js,
+                                        core.js and integration.js; it sets the same globals
+                                        (Geometry, TableShape, TrackElevation, RoutedSpline,
+                                        RoutedTracks, FreeForm, Forge, SlotForgeIntegration)
+ runtime/slotforge-circuit-runtime.cjs  the same for Node: require(...).SlotForgeIntegration
+Replace the copied runtime files with the one script, in place of the previous
+loading order. The older notes below about copying single .js files apply to
+Circuit 0.3.x only.
 
 SOURCE ARCHIVE
 The source ZIP also contains the complete Builder, ten manufacturer catalogues and Routed wood,
@@ -48,7 +60,7 @@ Open http://127.0.0.1:8173/app/ . Keep an already-running server if it serves
 this directory. The localhost origin is recommended for autosave and images.
 
 MODULE ENTRY POINTS
- const I = require('./app/integration.js');
+ const I = require('./integration/slotforge-timing/runtime/slotforge-circuit-runtime.cjs').SlotForgeIntegration;
  const imported = I.importLayout(parsedJSON);
  const regenerated = I.prepare(parsedJSON, imported.state);
 Enforce the 5 MiB external JSON limit before parsing. Derived geometry and

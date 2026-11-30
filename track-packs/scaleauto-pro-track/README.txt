@@ -16,6 +16,6 @@ See sourceIssues and outstanding in pack.json for catalogue typos, half-angle
 R1 exclusions, SKU normalisation and digital availability caveats. Sources
 are current manufacturer catalogue panels, inspected visually.
 
-Rebuild: node track-packs/tools/build-scaleauto.cjs
-Validate: node track-packs/tools/validate-scaleauto.cjs
+Rebuild: node track-packs/tools/build-scaleauto.cts
+Validate: node track-packs/tools/validate-scaleauto.cts
 Design/research only: no app or installed plugin runtime.

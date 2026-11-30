@@ -1,6 +1,7 @@
 import { jsPDF as jsPDF, fonts as fonts } from './pdf-library.ts';
 import * as X from './track-exports.ts';
 import * as F from './core.ts';
+import * as Units from './units.ts';
 import type { FreeformNode } from './freeform.ts';
 import type { Measurement } from './planning-data.ts';
 
@@ -35,9 +36,8 @@ function create(
     throw Error('The track picture could not be prepared.');
   const doc = new jsPDF({ orientation, unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true });
   // Imperial display: convert measurements in every text the report writes.
-  const units =
-    typeof globalThis !== 'undefined' ? (globalThis as { Units?: typeof import('./units.ts') }).Units : null;
-  if (units?.system() === 'imperial') {
+  const units = Units;
+  if (units.system() === 'imperial') {
     const write = doc.text.bind(doc),
       convert = (t: PdfText): PdfText => (Array.isArray(t) ? t.map(convert) : units.convertText(t));
     doc.text = (t: PdfText, ...rest: unknown[]) => write(convert(t), ...rest);

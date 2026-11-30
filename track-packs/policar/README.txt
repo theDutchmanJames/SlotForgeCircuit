@@ -14,7 +14,7 @@ Unknown assembly counts are null, not zero. P010 supports add no road length.
 
 See sources, scope and outstanding fields in pack.json. P070 legacy powerbase
 kit, starter sets and loose electrical spares are outside this first pack.
-Rebuild: node track-packs/tools/build-policar.cjs
-Validate: node track-packs/tools/validate-policar.cjs
+Rebuild: node track-packs/tools/build-policar.cts
+Validate: node track-packs/tools/validate-policar.cts
 
 Design/research artefact only. No app, importer or installable runtime plugin.

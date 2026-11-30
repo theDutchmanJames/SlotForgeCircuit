@@ -76,9 +76,10 @@ jobs:
       - name: Use the newest interface tests and macOS file icon (the app code stays exactly as tagged)
         env:
           WORKFLOW_SHA: ${{ github.sha }}
+        # Tags from before the TypeScript move (desktop/*.cjs) keep their own interface tests.
         run: |
           git fetch --depth=1 origin "$WORKFLOW_SHA"
-          git checkout FETCH_HEAD -- desktop/ui-tests.cts
+          if [ -f desktop/ui-tests.cts ]; then git checkout FETCH_HEAD -- desktop/ui-tests.cts; fi
           [ -f app/icon.icns ] || git checkout FETCH_HEAD -- app/icon.icns
       - uses: actions/setup-node@v6
         with:
@@ -91,7 +92,11 @@ jobs:
           ARCH: ${{ matrix.arch }}
         # Same builder as "Build macOS.command" / "Build Linux.sh": unit tests on
         # every system; on macOS also the interface tests and a start-up check.
-        run: node desktop/build-desktop.cts --arch "$ARCH" --no-pause
+        # The builder is build-desktop.cts since the TypeScript move, build-desktop.cjs in older tags.
+        run: |
+          builder=desktop/build-desktop.cts
+          [ -f "$builder" ] || builder=desktop/build-desktop.cjs
+          node "$builder" --arch "$ARCH" --no-pause
       - name: Check the downloads against their checksums
         working-directory: dist/desktop/v${{ needs.source.outputs.version }}
         env:

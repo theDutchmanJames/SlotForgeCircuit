@@ -1,5 +1,5 @@
 'use strict';
-// The app version is set in one place: VERSION in app/integration.js.
+// The app version is set in one place: VERSION in app/integration.ts.
 // This copies it into package.json (used by the desktop builds).
 // Run: npm run version:sync  (the desktop build script also runs it).
 const fs = require('node:fs');

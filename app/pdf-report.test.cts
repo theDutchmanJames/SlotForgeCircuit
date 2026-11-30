@@ -201,3 +201,36 @@ test('Invalid FreeForm PDF inventory labels unavailable lengths instead of zero 
   assert.ok(texts.filter(t => t === 'Not calculated').length >= 2);
   assert.ok(!texts.includes('0.0 mm'));
 });
+
+test('With imperial units chosen, the report writes its measurements in feet and inches', () => {
+  // The page keeps the choice in localStorage (units.ts); a stand-in holds it here.
+  const saved = (globalThis as { localStorage?: unknown }).localStorage;
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (key: string) => (key === 'slotforge.units.v1' ? 'imperial' : null),
+  };
+  const loaded = globalThis.jspdf,
+    ActualPDF = loaded.jsPDF,
+    texts: string[] = [];
+  globalThis.jspdf = {
+    jsPDF: function (options: unknown) {
+      const doc = new ActualPDF(options),
+        write = doc.text;
+      doc.text = function (text: unknown, ...args: unknown[]) {
+        texts.push(...([text].flat(Infinity) as string[]));
+        return write.call(this, text, ...args);
+      };
+      return doc;
+    },
+  };
+  try {
+    P.create(fixture(), diagram);
+  } finally {
+    globalThis.jspdf = loaded;
+    (globalThis as { localStorage?: unknown }).localStorage = saved;
+  }
+  assert.ok(
+    texts.some(t => / in\b| ft\b/.test(String(t))),
+    'measurements are shown in feet and inches'
+  );
+  assert.ok(!texts.some(t => /\d mm\b/.test(String(t))), 'no millimetres left');
+});

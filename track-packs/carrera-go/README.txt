@@ -11,4 +11,4 @@ Measurement gaps:
 - R3 identity/45-degree angle is published, but its road-edge diameter remains unverified in this pack; no buildable model is supplied.
 
 Sources and per-piece evidence: pack.json. Open index.html for original SVG artwork.
-Rebuild: node track-packs/tools/build-additional-packs.cjs
+Rebuild: node track-packs/tools/build-additional-packs.cts

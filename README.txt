@@ -192,7 +192,8 @@ Double-click SlotForge Circuit.html in a current desktop browser.
 The SlotForge Circuit shortcut uses the custom icon on this Windows PC.
 Keep the supporting app, designs and track-packs folders alongside the launcher.
 index.html and app/index.html remain compatible entry points.
-No install, account, build step or Internet connection is required.
+A released package needs no install, account, build step or Internet connection.
+From a source checkout, run npm install and npm run build first (see DEVELOPMENT).
 The existing Track Pack galleries are still in track-packs/index.html.
 
 For a stable localhost origin (recommended for local autosave):
@@ -280,11 +281,13 @@ positive sweep is clockwise. Surface transform order is reflect local Y, rotate,
 then translate. SlotForge Timing's importer/widget is NOT implemented here.
 
 DEVELOPMENT / CHECKS
-No package installation is necessary. Browser scripts use standard platform APIs.
-  node app/build-data.cts          Rebuild offline catalogue and geometry bundle
-  node --test app/core.test.cts app/integration.test.cts app/server.test.cts
-                                Geometry/import/motion/server regression tests
-  node --check app/app.js          JavaScript syntax check
+Circuit is written in TypeScript. From a source checkout use Node.js 24 and npm install.
+Released packages already contain the built page scripts.
+  npm run build                    Bundle the page scripts (app/*.bundle.js)
+  node app/build-data.cts          Rebuild the offline catalogue (app/catalogue.js)
+  npm test                         All unit tests
+  npm run typecheck                Strict TypeScript check
+  npm run test:ui                  Interface tests in the desktop app
 Browser checks cover example closure, custom validation and creation, mirror,
 rotate, duplicate, undo, dragging away and snapping back, and preview presets.
 app/validation.json records the verification scope and limitations.

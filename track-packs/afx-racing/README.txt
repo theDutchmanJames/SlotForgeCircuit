@@ -11,4 +11,4 @@ Measurement gaps:
 - Banked turns, hairpin, crossovers, chicane and terminal housing remain reference-only because their full routes or occupied outlines are not established.
 
 Sources and per-piece evidence: pack.json. Open index.html for original SVG artwork.
-Rebuild: node track-packs/tools/build-additional-packs.cjs
+Rebuild: node track-packs/tools/build-additional-packs.cts

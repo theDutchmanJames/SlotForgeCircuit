@@ -1110,10 +1110,22 @@ function mergeDefinitions(
 ): { definitions: SF.Definitions; pieces: SF.PlacedPiece[] } {
   const additions: SF.Definitions = Object.create(null),
     remap = new Map<string, string>();
+  // Keys in a fixed order: a saved piece whose parameters list the same values in another order (as
+  // validateDefinition writes them) is still the catalogue piece, not a new imported copy.
+  const sortedJSON = (v: unknown) =>
+    JSON.stringify(v, (_key, x) =>
+      x && typeof x === 'object' && !Array.isArray(x)
+        ? Object.fromEntries(
+            Object.keys(x)
+              .sort()
+              .map(k => [k, (x as Record<string, unknown>)[k]])
+          )
+        : x
+    );
   const signature = (d: SF.PieceDefinition) =>
     d.parameters.type === 'freeform'
-      ? JSON.stringify([d.name, d.parameters, d.color, d.mirror !== false])
-      : JSON.stringify([
+      ? sortedJSON([d.name, d.parameters, d.color, d.mirror !== false])
+      : sortedJSON([
           d.name,
           d.sku || '',
           d.pack,

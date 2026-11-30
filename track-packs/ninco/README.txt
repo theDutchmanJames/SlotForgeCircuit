@@ -12,6 +12,6 @@ Sources: manufacturer catalogues 2012 (pp.6-7), 2015 (pp.10-11,14-15).
 Historical coverage, not current stock. 10204 quantity conflict is retained.
 Raid/Snow, extension kits and other track systems remain outside this scope.
 
-Rebuild: node track-packs/tools/build-ninco.cjs
-Validate: node track-packs/tools/validate-ninco.cjs
+Rebuild: node track-packs/tools/build-ninco.cts
+Validate: node track-packs/tools/validate-ninco.cts
 Design/research only; no editor or installed plugin runtime.

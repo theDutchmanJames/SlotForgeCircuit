@@ -215,6 +215,18 @@ test('Definition collisions never modify the catalogue or undo history definitio
   const same = F.mergeDefinitions({ [straight.id]: straight }, [F.pose(straight)], existing);
   assert.equal(Object.keys(same.definitions).length, 0);
 });
+test('A saved catalogue piece is still that piece when its parameters are stored in another order', () => {
+  // A saved track's definitions go through validateDefinition, which writes the parameters in its own
+  // order (type, widthMm, lengthMm …); the catalogue keeps the pack's order. Same values: same piece.
+  const reordered = {
+    ...straight,
+    parameters: Object.fromEntries(Object.entries(straight.parameters).reverse()) as SF.PieceParameters,
+  };
+  assert.notEqual(Object.keys(reordered.parameters).join(), Object.keys(straight.parameters).join());
+  const merged = F.mergeDefinitions({ [straight.id]: reordered }, [F.pose(reordered)], { ...defs });
+  assert.equal(merged.pieces[0].definitionId, straight.id, 'no imported copy');
+  assert.equal(Object.keys(merged.definitions).length, 0);
+});
 test('Browser shortcut modifiers cannot accidentally rotate or mirror a layout', () => {
   // Partial key events: a modifier left out is simply not held.
   assert.equal(F.shortcut({ key: 'r', ctrlKey: true } as KeyboardEvent), null);

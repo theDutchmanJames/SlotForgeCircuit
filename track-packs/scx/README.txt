@@ -15,6 +15,6 @@ The legacy black-track adapter is analogue only. This is not Hornby Scalextric.
 R4 border artwork is provisional: manufacturer catalogue has no product photo.
 Unknown inventories stay null. Carton units are never retail part counts.
 
-Rebuild: node track-packs/tools/build-scx.cjs
-Validate: node track-packs/tools/validate-scx.cjs
+Rebuild: node track-packs/tools/build-scx.cts
+Validate: node track-packs/tools/validate-scx.cts
 Design research only; no app or plugin importer has been built.

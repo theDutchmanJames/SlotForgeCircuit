@@ -78,7 +78,7 @@ Files are written to dist/desktop/v<version>/.`);
   }
   if (process.getuid?.() === 0) throw Error('Run the builder as your normal user, without sudo.');
   if (Number(process.versions.node.split('.')[0]) < 24) throw Error('Node.js 24 or newer is required.');
-  // VERSION in app/integration.js is the only place the version is set.
+  // VERSION in app/integration.ts is the only place the version is set.
   const synced = require('./sync-version.cts').sync();
   if (synced.changed) console.log(`package.json version updated ${synced.previous} → ${synced.version}.`);
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));

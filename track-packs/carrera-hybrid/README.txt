@@ -11,4 +11,4 @@ Measurement gaps:
 - Standard straight and standard curve envelope use manufacturer dimensions. R2 dimensions use the cited independent examination. Special surfaces / accessories have incomplete footprints and remain schematic.
 
 Sources and per-piece evidence: pack.json. Open index.html for original SVG artwork.
-Rebuild: node track-packs/tools/build-additional-packs.cjs
+Rebuild: node track-packs/tools/build-additional-packs.cts

@@ -3,10 +3,14 @@ from pathlib import Path
 import hashlib
 import json
 import re
+import subprocess
 import zipfile
 
 root = Path(__file__).resolve().parents[1]
-version = re.search(r"VERSION='([^']+)'", (root / 'app/integration.js').read_text(encoding='utf-8')).group(1)
+# The page loads scripts built from the TypeScript (app/*.bundle.js); build them first.
+# Needs Node.js 24 and npm install. The local helper (Node) runs the .ts/.cts files directly.
+subprocess.run(['node', str(root / 'desktop/build-app.cts')], check=True, cwd=root)
+version = re.search(r"VERSION\s*=\s*'([^']+)'", (root / 'app/integration.ts').read_text(encoding='utf-8')).group(1)
 files = [root / name for name in (
     'SlotForge Circuit.html', 'SlotForge Track Builder.html', 'index.html', 'START-HERE.txt',
     'Create Windows shortcut.vbs', 'README.txt', 'PROJECT-PLAN.txt', 'FREEFORM-PLAN.txt', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'Install Windows.cmd', 'Install macOS.command', 'Install Linux.sh')]
@@ -17,8 +21,8 @@ for folder in ('app', 'designs', 'track-packs', 'integration', 'installer'):
         rel = file.relative_to(root).as_posix()
         if 'backups' in file.relative_to(root).parts or file.name in ('workspace.json', 'sqlite-storage.json') or '.sqlite' in file.name:
             continue  # A locally configured data folder is never distributable.
-        if file.suffix.lower() in ('.pyc', '.lnk', '.tmp', '.pdf'):
-            continue
+        if file.suffix.lower() in ('.pyc', '.lnk', '.tmp', '.pdf', '.map') or file.name.endswith('.d.ts'):
+            continue  # Source maps and type declarations are for development only.
         if file.suffix.lower() == '.zip':
             continue
         if folder == 'app' and file.suffix.lower() == '.png' and file.name != 'icon.png':
@@ -27,6 +31,8 @@ for folder in ('app', 'designs', 'track-packs', 'integration', 'installer'):
             continue
         files.append(file)
 files = sorted(set(files))
+for built in ('app/circuit.bundle.js', 'app/theme.bundle.js'):
+    assert root / built in files, built + ' is missing'
 dist = root / 'dist'
 dist.mkdir(exist_ok=True)
 output = dist / f'SlotForge-Circuit-v{version}-complete.zip'

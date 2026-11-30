@@ -17,6 +17,7 @@ const types: Record<string, string> = {
   '.zip': 'application/zip',
   '.txt': 'text/plain; charset=utf-8',
   '.ttf': 'font/ttf',
+  '.map': 'application/json; charset=utf-8', // source maps of the bundles, for developer tools
 };
 function createHandler(directory: string, options: HandlerOptions = {}) {
   // Native realpath matches fs.promises.realpath below, including expanded Windows 8.3 short names.

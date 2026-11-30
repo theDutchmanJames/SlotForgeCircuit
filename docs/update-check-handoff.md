@@ -69,10 +69,14 @@ files are built after publishing, so those copies hear about it a little later.
 
 | File in Circuit                 | Where it runs       | Copy                                     |
 | ------------------------------- | ------------------- | ---------------------------------------- |
-| `desktop/update-check.cts`      | main process        | as is                                    |
-| `app/update-ui.js`              | the page (renderer) | as is                                    |
+| `desktop/update-check.cts`      | main process        | as `update-check.cjs` (see below)        |
+| `app/update-ui.ts`              | the page (renderer) | as `update-ui.js` (see below)            |
 | `app/update-window.css`         | the page            | as is                                    |
 | `desktop/update-check.test.cts` | `node --test`       | as is; it also tests another app's names |
+
+Circuit is written in TypeScript. For an app in plain JavaScript, `npm run build:timing` writes the two files as
+plain JavaScript to `integration/slotforge-timing/runtime/`: `update-check.cjs` (for `require()`) and `update-ui.js`
+(a page script that sets `window.UpdateUI`, as before). Copy those; an app in TypeScript can copy the sources.
 
 **Plus small additions to three existing files** (section 4):
 
@@ -188,8 +192,8 @@ updateCheck: (action, payload) => ipcRenderer.invoke('update:action', String(act
 onUpdateChange: callback => ipcRenderer.on('update:changed', () => callback()),
 ```
 
-`update-ui.js` reads these from `window.slotforgeDesktop`. If your app exposes another name, change
-the one line `const desktop = root.slotforgeDesktop;` in `update-ui.js`, and note the change here.
+`update-ui.ts` reads these from `window.slotforgeDesktop`. If your app exposes another name, change
+the one line `const desktop = globalThis.slotforgeDesktop;` in `update-ui.ts` (and rebuild), and note the change here.
 
 ### The page
 

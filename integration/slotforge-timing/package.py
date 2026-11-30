@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import re
+import subprocess
 import zipfile
 
 root = Path(__file__).resolve().parents[2]
@@ -21,14 +22,14 @@ def collect_files():
                 continue
             if not file.is_file() or any(p.startswith('.') or p == '__pycache__' for p in relative.parts):
                 continue
-            if file.suffix.lower() in ('.zip', '.pdf', '.pyc', '.lnk', '.tmp'):
+            if file.suffix.lower() in ('.zip', '.pdf', '.pyc', '.lnk', '.tmp', '.map'):
                 continue
             if folder == 'app' and (file.name == 'package-files.json' or file.suffix.lower() == '.png' and file.name != 'icon.png'):
                 continue
             source.append(file)
     handoff = [root / name for name in (
         'LICENSE', 'THIRD-PARTY-NOTICES.txt',
-        'app/table-stock.ts', 'app/table-boards.ts', 'app/table-shape.ts', 'app/freeform-review.test.cts', 'app/freeform-shapes.test.cts', 'app/elevation.ts', 'app/elevation.test.cts', 'app/freeform.ts', 'app/freeform.test.cts', 'app/design-library.ts', 'app/integration.ts', 'app/core.ts', 'app/planning-data.ts', 'app/design-tools.ts', 'app/design-tools.test.cts', 'app/freeform-tools.ts', 'app/freeform-tools.test.cts', 'app/plastic-lanes.ts', 'app/plastic-lanes.test.cts', 'app/preview-car.ts', 'app/preview-car.test.cts', 'app/geometry.js', 'app/routed.ts',
+        'app/table-stock.ts', 'app/table-boards.ts', 'app/table-shape.ts', 'app/freeform-review.test.cts', 'app/freeform-shapes.test.cts', 'app/elevation.ts', 'app/elevation.test.cts', 'app/freeform.ts', 'app/freeform.test.cts', 'app/design-library.ts', 'app/integration.ts', 'app/core.ts', 'app/planning-data.ts', 'app/design-tools.ts', 'app/design-tools.test.cts', 'app/freeform-tools.ts', 'app/freeform-tools.test.cts', 'app/plastic-lanes.ts', 'app/plastic-lanes.test.cts', 'app/preview-car.ts', 'app/preview-car.test.cts', 'app/routed.ts',
         'app/routed-checks.ts', 'app/routed.test.cts', 'app/track-exports.ts',
         'app/routed-edge-order.test.cts', 'app/fold-override.test.cts', 'app/lane-spread.test.cts', 'app/routed-spline.ts', 'app/routed-spline.test.cts', 'app/routed-squeeze.test.cts', 'app/track-drawing.ts', 'app/cad-export.ts',
         'app/integration.test.cts', 'app/integration-fixtures.cts',
@@ -46,8 +47,15 @@ def collect_files():
     return source, handoff
 
 
+def prepare_runtime():
+    # The app is TypeScript: the page scripts (app/*.bundle.js) and the plain-JavaScript runtime Timing loads
+    # (integration/slotforge-timing/runtime/) are built from it. Needs Node.js 24 and npm install.
+    for script in ('desktop/build-app.cts', 'desktop/build-timing-runtime.cts'):
+        subprocess.run(['node', str(root / script)], check=True, cwd=root)
+
+
 def build(output_dir, version=None, force=False):
-    current = re.search(r"VERSION='([^']+)'", (root / 'app/integration.ts').read_text(encoding='utf-8')).group(1)
+    current = re.search(r"VERSION\s*=\s*'([^']+)'", (root / 'app/integration.ts').read_text(encoding='utf-8')).group(1)
     label = version or current + '-development'
     if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?', label):
         raise ValueError('Use a semantic version label without path characters.')
@@ -56,6 +64,7 @@ def build(output_dir, version=None, force=False):
                output_dir / f'SlotForge-Timing-integration-v{label}-handoff.zip']
     if not force and any(p.exists() for p in outputs):
         raise FileExistsError('An archive already exists. Choose another output directory or pass --force deliberately.')
+    prepare_runtime()
     groups = collect_files()
     output_dir.mkdir(parents=True, exist_ok=True)
     for output, files, intro in zip(outputs, groups, (root / 'START-HERE.txt', base / 'START-HERE.txt')):
@@ -75,6 +84,7 @@ def build(output_dir, version=None, force=False):
             assert archive.testzip() is None
             assert 'app/routed-spline.ts' in archive.namelist()
             assert 'track-packs/tools/geometry.ts' in archive.namelist()
+            assert 'integration/slotforge-timing/runtime/slotforge-circuit-runtime.js' in archive.namelist()
             print(f'{output.name}: {len(archive.namelist())} files, {output.stat().st_size} bytes; CRC verified')
     return outputs
 

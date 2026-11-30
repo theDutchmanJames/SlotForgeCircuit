@@ -25,6 +25,7 @@
     "installer/*.cts",
     "track-packs/tools/*.ts",
     "track-packs/tools/*.cts",
+    "integration/slotforge-timing/*.ts",
     "integration/slotforge-timing/*.cts",
     "designs/*.cts"
   ],

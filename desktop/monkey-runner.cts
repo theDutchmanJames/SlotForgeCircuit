@@ -16,6 +16,9 @@ const { spawnSync } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 
 const root = path.resolve(__dirname, '..');
+// Test the current source: bundle the app modules (and the preload) first.
+if (spawnSync(process.execPath, [path.join(__dirname, 'build-app.cts')], { stdio: 'inherit' }).status !== 0)
+  process.exit(1);
 const arg = (name: string) => {
   const i = process.argv.indexOf('--' + name);
   return i < 0 ? null : process.argv[i + 1];

@@ -2,7 +2,7 @@
 const fs = require('node:fs'),
   path = require('node:path');
 function themeTools(appPath: string, active?: string) {
-  return `<div class="sf-header-tools"><a class="sf-settings-link sf-nav-link" data-section="settings" href="${appPath}#settings" aria-label="Settings"${active === 'settings' ? ' aria-current="page"' : ''}><span aria-hidden="true">⚙</span><span class="settings-label">Settings</span></a><div class="theme-switch" role="group" aria-label="Quick colour themes"><button type="button" data-theme-choice="light" aria-pressed="false"><span aria-hidden="true">☀</span> Light</button><button type="button" data-theme-choice="dark" aria-pressed="true"><span aria-hidden="true">☾</span> Dark</button></div><span class="sf-version">v${require('../../app/integration.js').VERSION}</span></div>`;
+  return `<div class="sf-header-tools"><a class="sf-settings-link sf-nav-link" data-section="settings" href="${appPath}#settings" aria-label="Settings"${active === 'settings' ? ' aria-current="page"' : ''}><span aria-hidden="true">⚙</span><span class="settings-label">Settings</span></a><div class="theme-switch" role="group" aria-label="Quick colour themes"><button type="button" data-theme-choice="light" aria-pressed="false"><span aria-hidden="true">☀</span> Light</button><button type="button" data-theme-choice="dark" aria-pressed="true"><span aria-hidden="true">☾</span> Dark</button></div><span class="sf-version">v${(require('../../app/integration.ts') as typeof import('../../app/integration.ts')).VERSION}</span></div>`;
 }
 function header(appPath: string, packsPath: string, active = 'packs') {
   const links = [
@@ -36,10 +36,12 @@ function install(directory: string) {
 function themeAssets(html: string, app: string) {
   if (!html.includes('data-theme-choice'))
     html = html.replace(/<span class="sf-version">[^<]*<\/span>/, themeTools(app + '/index.html'));
-  if (!html.includes('/theme.js'))
-    html = html.replace(/(<meta charset="utf-8">)/, `$1<script src="${app}/theme.js"></script>`);
-  if (!html.includes('/theme-model.js'))
-    html = html.replace(/<script src="[^"]*\/theme.js"><\/script>/, `<script src="${app}/theme-model.js"></script>$&`);
+  // The theme is one script built from app/theme.ts (with theme-model.ts): app/theme.bundle.js. Pages written
+  // before that loaded theme-model.js and theme.js, which no longer exist; they are moved to the bundle.
+  html = html.replace(/<script src="[^"]*\/theme-model\.js"><\/script>/, '');
+  html = html.replace(/<script src="[^"]*\/theme\.js"><\/script>/, `<script src="${app}/theme.bundle.js"></script>`);
+  if (!html.includes('/theme.bundle.js'))
+    html = html.replace(/(<meta charset="utf-8">)/, `$1<script src="${app}/theme.bundle.js"></script>`);
   if (!html.includes('/theme.css')) {
     const css = `<link rel="stylesheet" href="${app}/theme.css">`;
     html = html.includes('</head>')

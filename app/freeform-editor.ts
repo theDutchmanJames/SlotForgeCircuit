@@ -56,17 +56,25 @@ export interface FreeFormEditorHost {
 }
 
 /** A pointer drag on the canvas: panning, moving points, or pulling a handle. */
-interface Gesture {
-  type: 'pan' | 'point' | 'handle' | 'draw';
-  pointerId?: number;
-  start: number[];
-  client?: number[];
-  view?: View;
-  handle?: 'in' | 'out';
-  before?: string;
-  original?: FreeformNode;
-  originals?: FreeformNode[];
-}
+type Gesture =
+  | { type: 'pan'; pointerId?: number; start: number[]; client: number[]; view: View }
+  | {
+      type: 'point' | 'handle';
+      pointerId?: number;
+      start: number[];
+      handle?: 'in' | 'out';
+      before: string;
+      original?: FreeformNode;
+      originals: FreeformNode[];
+    }
+  | {
+      type: 'draw';
+      pointerId?: number;
+      start: number[];
+      handle?: 'in' | 'out';
+      before: string;
+      original?: FreeformNode;
+    };
 
 interface View {
   x: number;
@@ -204,10 +212,10 @@ function init(h: FreeFormEditorHost) {
   editButton.className = 'btn small';
   editButton.textContent = 'Edit FreeForm…';
   editButton.hidden = true;
-  document.querySelector('.canvas-top').append(editButton);
+  document.querySelector('.canvas-top')!.append(editButton);
   let editorActive = false,
-    baseKey: string = null,
-    cleanSnapshot: string = null;
+    baseKey: string | null = null,
+    cleanSnapshot: string | null = null;
   const builderKey = () => {
     const s = h.get();
     return JSON.stringify([
@@ -309,7 +317,7 @@ function init(h: FreeFormEditorHost) {
       $('ff-panel-' + key).hidden = !active;
       if (active && focus) tab.focus();
     }
-    dialog.querySelector('.ff-panel-scroll').scrollTop = 0;
+    dialog.querySelector('.ff-panel-scroll')!.scrollTop = 0;
   }
   for (const [i, name] of panelNames.entries()) {
     const tab = $('ff-tab-' + name);
@@ -381,27 +389,29 @@ function init(h: FreeFormEditorHost) {
     $('ff-profile').append(l);
   }
   let planning = F.Planning.validate(),
-    advanced: ReturnType<typeof FreeFormToolsUI.init> = null;
+    advanced: ReturnType<typeof FreeFormToolsUI.init> | null = null;
+  // model, profile and table are set when the editor opens (open()), before anything else reads them;
+  // the few checks that run earlier (track preview, render) test for null first.
   let editorOffset = [0, 0],
-    model: FreeformModel = null,
-    profile: SF.RoutedProfile = null,
-    table: SpaceGuide = null,
+    model: FreeformModel = null!,
+    profile: SF.RoutedProfile = null!,
+    table: SpaceGuide = null!,
     source: SF.PlacedPiece | null = null,
     mark: FreeFormMark | null = null,
     selected: string | null = null,
     selectedIds: string[] = [],
-    lastDrawDown: { time: number; x: number; y: number } = null,
+    lastDrawDown: { time: number; x: number; y: number } | null = null,
     mode = 'draw',
     view: View = { x: 0, y: 0, w: 3400, h: 2000 },
-    gesture: Gesture = null,
+    gesture: Gesture | null = null,
     dragFrame = 0,
     /** The reference picture, kept with the markup it was parsed from. */
-    referenceLayer: SVGGElement & { markup?: string } = null,
+    referenceLayer: (SVGGElement & { markup?: string }) | null = null,
     space = false,
     /** Undo and redo: snapshots of the editor (snapshot()). */
     history: string[] = [],
     future: string[] = [],
-    draft: FreeformDefinition = null,
+    draft: FreeformDefinition | null = null,
     pendingSqueeze: string | null = null;
   // Snap to grid: points land on a 10 mm grid while drawing and dragging (remembered).
   let snapOn = false;
@@ -493,18 +503,18 @@ function init(h: FreeFormEditorHost) {
       editorOffset.map(v => Number(v.toFixed(1))).join(', ') +
       ' mm in the builder. Point coordinates below are relative to this origin.';
     const elevation = F.Elevation.settings(model.elevation, profile.boardThicknessMm);
-    $('ff-deck').value = elevation.thicknessMm as unknown as string;
-    $('ff-clearance').value = elevation.clearanceMm as unknown as string;
-    $('ff-count').value = model.laneCount as unknown as string;
+    $('ff-deck').value = String(elevation.thicknessMm);
+    $('ff-clearance').value = String(elevation.clearanceMm);
+    $('ff-count').value = String(model.laneCount);
     refs();
-    $('ff-reference').value = model.referenceLane as unknown as string;
-    $('ff-side').value = model.side as unknown as string;
+    $('ff-reference').value = String(model.referenceLane);
+    $('ff-side').value = String(model.side);
     for (const b of $('ff-side-seg').querySelectorAll('button'))
       b.setAttribute('aria-pressed', String(b.dataset.side === String(model.side)));
-    $('ff-spacing').value = profile.laneSpacingMm as unknown as string;
-    $('ff-table-length').value = table.lengthMm as unknown as string;
-    $('ff-table-width').value = table.widthMm as unknown as string;
-    for (const [key] of fields) ($('ff-profile-' + key) as HTMLInputElement).value = profile[key] as unknown as string;
+    $('ff-spacing').value = String(profile.laneSpacingMm);
+    $('ff-table-length').value = String(table.lengthMm);
+    $('ff-table-width').value = String(table.widthMm);
+    for (const [key] of fields) ($('ff-profile-' + key) as HTMLInputElement).value = String(profile[key]);
     $('ff-conductor').value = profile.conductor;
     tableShape.fill(table);
   }
@@ -703,7 +713,7 @@ function init(h: FreeFormEditorHost) {
               >
             )[e.key],
             step = e.shiftKey ? 10 : 1;
-          node().p = node().p.map((v, k) => Math.max(-50000, Math.min(50000, v + delta[k] * step)));
+          node()!.p = node()!.p.map((v, k) => Math.max(-50000, Math.min(50000, v + delta[k] * step)));
           model = FF.automatic(model);
         });
         [...handles.querySelectorAll<SVGElement>('[data-node]')]
@@ -715,8 +725,8 @@ function init(h: FreeFormEditorHost) {
       create(
         'circle',
         {
-          cx: issue.point[0],
-          cy: issue.point[1],
+          cx: issue.point![0],
+          cy: issue.point![1],
           r: 12 * u,
           fill: 'none',
           stroke: '#238447',
@@ -747,11 +757,13 @@ function init(h: FreeFormEditorHost) {
     if ($('ff-squeeze-mode').dataset.key !== spacingKey) {
       $('ff-squeeze-mode').dataset.key = spacingKey;
       $('ff-squeeze-mode').value = n?.squeeze?.mode === 'spread' ? 'spread' : 'squeeze';
-      $('ff-squeeze-spacing').value = (n?.squeeze?.spacingMm ??
-        Math.max(
-          2 * (profile.slotWidthMm / 2 + profile.conductorGapMm + profile.conductorWidthMm) + 1,
-          profile.laneSpacingMm * 0.8
-        )) as unknown as string;
+      $('ff-squeeze-spacing').value = String(
+        n?.squeeze?.spacingMm ??
+          Math.max(
+            2 * (profile.slotWidthMm / 2 + profile.conductorGapMm + profile.conductorWidthMm) + 1,
+            profile.laneSpacingMm * 0.8
+          )
+      );
     }
     $('ff-squeeze-mode').disabled = !hasNext || !!n?.locked || model.laneCount < 2;
     $('ff-squeeze-note').textContent =
@@ -794,15 +806,13 @@ function init(h: FreeFormEditorHost) {
       for (const key of ['height', 'x', 'y', 'in-x', 'in-y', 'out-x', 'out-y'])
         ($('ff-' + key) as HTMLInputElement).value = '';
     if (n) {
-      $('ff-height').value = (n.heightMm || 0) as unknown as string;
-      $('ff-x').value = Number(n.p[0].toFixed(4)) as unknown as string;
-      $('ff-y').value = Number(n.p[1].toFixed(4)) as unknown as string;
+      $('ff-height').value = String(n.heightMm || 0);
+      $('ff-x').value = String(Number(n.p[0].toFixed(4)));
+      $('ff-y').value = String(Number(n.p[1].toFixed(4)));
       $('ff-linked').checked = n.mode !== 'manual';
       for (const dir of ['in', 'out'] as const)
         for (let i = 0; i < 2; i++)
-          ($('ff-' + dir + '-' + (i ? 'y' : 'x')) as HTMLInputElement).value = Number(
-            n[dir][i].toFixed(4)
-          ) as unknown as string;
+          ($('ff-' + dir + '-' + (i ? 'y' : 'x')) as HTMLInputElement).value = String(Number(n[dir][i].toFixed(4)));
     }
     $('ff-straight').disabled = !hasNext || !!n?.locked;
     // Lane spacing from this point: Normal, Squeeze or Spread (the choice shows its fields).
@@ -906,7 +916,7 @@ function init(h: FreeFormEditorHost) {
     view.h = (view.w * (r.height || 600)) / (r.width || 800);
     svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '));
     for (const [k, v] of Object.entries({ x: view.x, y: view.y, width: view.w, height: view.h }))
-      $('ff-background').setAttribute(k, v as unknown as string);
+      $('ff-background').setAttribute(k, String(v));
     $('ff-zoom-level').textContent = Math.round((100 * 1000) / view.w) + '%';
   }
   function fit() {
@@ -939,7 +949,7 @@ function init(h: FreeFormEditorHost) {
       constructionMode: 'table',
     });
     const frame = d
-      ? FF.editingFrame(d.parameters.freeform, source)
+      ? FF.editingFrame(d.parameters.freeform!, source!)
       : {
           model: FF.empty(profile.laneCount),
           offset:
@@ -956,7 +966,7 @@ function init(h: FreeFormEditorHost) {
     table.x -= editorOffset[0];
     table.y -= editorOffset[1];
     baseKey = builderKey();
-    mark = d && state.state.startFinish?.pieceId === source.id ? FF.locate(d, state.state.startFinish.fraction) : null;
+    mark = d && state.state.startFinish?.pieceId === source!.id ? FF.locate(d, state.state.startFinish.fraction) : null;
     history = [];
     future = [];
     $('ff-name').value = d ? state.title : 'My FreeForm circuit';
@@ -993,7 +1003,7 @@ function init(h: FreeFormEditorHost) {
       open(p);
     } catch (e) {
       editorActive = false;
-      h.message(e.message, true);
+      h.message((e as Error).message, true);
       location.hash = 'builder';
     }
   }
@@ -1088,16 +1098,18 @@ function init(h: FreeFormEditorHost) {
       for (const n of model.nodes) if (ids.has(n.id)) n.heightMm = value;
     });
   $('ff-squeeze-mode').onchange = () => {
-    $('ff-squeeze-spacing').value = ($('ff-squeeze-mode').value === 'spread'
-      ? Math.min(300, profile.laneSpacingMm * 1.2)
-      : Math.max(
-          2 * (profile.slotWidthMm / 2 + profile.conductorGapMm + profile.conductorWidthMm) + 1,
-          profile.laneSpacingMm * 0.8
-        )) as unknown as string;
+    $('ff-squeeze-spacing').value = String(
+      $('ff-squeeze-mode').value === 'spread'
+        ? Math.min(300, profile.laneSpacingMm * 1.2)
+        : Math.max(
+            2 * (profile.slotWidthMm / 2 + profile.conductorGapMm + profile.conductorWidthMm) + 1,
+            profile.laneSpacingMm * 0.8
+          )
+    );
   };
   $('ff-squeeze-apply').onclick = () =>
     act(() => {
-      const n = node();
+      const n = node()!;
       n.squeeze = FF.squeeze(
         {
           ...($('ff-squeeze-mode').value === 'spread' ? { version: 2, mode: 'spread' } : { version: 1 }),
@@ -1110,7 +1122,7 @@ function init(h: FreeFormEditorHost) {
     });
   $('ff-squeeze-remove').onclick = () =>
     act(() => {
-      delete node().squeeze;
+      delete node()!.squeeze;
     });
   $('ff-squeeze-all').onclick = () =>
     act(() => {
@@ -1131,7 +1143,7 @@ function init(h: FreeFormEditorHost) {
       const next = { ...table, lengthMm: number('ff-table-length'), widthMm: number('ff-table-width') };
       delete next.shape;
       const shape = tableShape.read();
-      table = F.validateSpaceGuide({ ...next, ...(shape ? { shape } : {}) });
+      table = F.validateSpaceGuide({ ...next, ...(shape ? { shape } : {}) })!;
     });
   function number(id: string) {
     const value = ($(id) as HTMLInputElement).value.trim();
@@ -1158,30 +1170,30 @@ function init(h: FreeFormEditorHost) {
   function undo() {
     if (!history.length) return;
     future.push(snapshot());
-    restore(history.pop());
+    restore(history.pop()!);
   }
   function redo() {
     if (!future.length) return;
     history.push(snapshot());
-    restore(future.pop());
+    restore(future.pop()!);
   }
   $('ff-undo').onclick = undo;
   $('ff-redo').onclick = redo;
   $('ff-position').onclick = () =>
     act(() => {
-      const n = node();
+      const n = node()!;
       n.p = [number('ff-x'), number('ff-y')];
       FF.validate(model);
       model = FF.automatic(model);
     });
   $('ff-smooth').onclick = () =>
     act(() => {
-      node().mode = 'auto';
+      node()!.mode = 'auto';
       model = FF.automatic(model);
     });
   $('ff-linked').onchange = () =>
     act(() => {
-      const n = node();
+      const n = node()!;
       n.mode = $('ff-linked').checked ? 'smooth' : 'manual';
       if (n.mode === 'smooth') {
         const v = n.out,
@@ -1192,7 +1204,7 @@ function init(h: FreeFormEditorHost) {
     });
   $('ff-lock').onclick = () =>
     act(() => {
-      node().locked = !node().locked;
+      node()!.locked = !node()!.locked;
     });
   $('ff-delete').onclick = () =>
     act(() => {
@@ -1215,7 +1227,7 @@ function init(h: FreeFormEditorHost) {
     });
   $('ff-straight').onclick = () =>
     act(() => {
-      const a = node(),
+      const a = node()!,
         i = model.nodes.indexOf(a),
         b = model.nodes[(i + 1) % model.nodes.length];
       if (!b || (!model.closed && i === model.nodes.length - 1))
@@ -1228,14 +1240,14 @@ function init(h: FreeFormEditorHost) {
     });
   $('ff-handles').onclick = () =>
     act(() => {
-      const n = node();
+      const n = node()!;
       n.in = [number('ff-in-x'), number('ff-in-y')];
       n.out = [number('ff-out-x'), number('ff-out-y')];
       n.mode = 'manual';
       FF.validate(model);
     });
   function nearest(pos: number[]) {
-    let best: { index: number; t: number; d: number } = null;
+    let best: { index: number; t: number; d: number } | null = null;
     for (let i = 0; i < model.nodes.length - (model.closed ? 0 : 1); i++) {
       const c = FF.controls(model, i);
       for (let j = 1; j < 64; j++) {
@@ -1273,7 +1285,7 @@ function init(h: FreeFormEditorHost) {
       selected = id;
       if (!selectedIds.includes(id)) selectedIds = [id];
       render();
-      if (node().locked || (!handle && model.nodes.some(n => selectedIds.includes(n.id) && n.locked))) {
+      if (node()!.locked || (!handle && model.nodes.some(n => selectedIds.includes(n.id) && n.locked))) {
         error('Unlock selected points before moving them.');
         return;
       }
@@ -1314,12 +1326,12 @@ function init(h: FreeFormEditorHost) {
       const before = snapshot();
       try {
         model = FF.append(model, snap(pos));
-        selected = model.nodes.at(-1).id;
+        selected = model.nodes.at(-1)!.id;
         selectedIds = [selected];
         gesture = { type: 'draw', before, start: pos, original: structuredClone(node()) };
         render();
       } catch (error) {
-        error && h.message(error.message, true);
+        error && h.message((error as Error).message, true);
         return;
       }
     } else {
@@ -1336,7 +1348,7 @@ function init(h: FreeFormEditorHost) {
     const pos = world(e);
     if (!gesture) {
       if (mode === 'draw' && model.nodes.length && !model.closed) {
-        const n = model.nodes.at(-1),
+        const n = model.nodes.at(-1)!,
           c = [n.p[0] + n.out[0], n.p[1] + n.out[1]];
         $('ff-ghost').setAttribute('d', 'M ' + n.p + ' C ' + c + ' ' + pos + ' ' + pos);
       }
@@ -1354,9 +1366,9 @@ function init(h: FreeFormEditorHost) {
     if (!n) return;
     try {
       if (gesture.type === 'point') {
-        const delta = pos.map((v, i) => v - gesture.start[i]);
+        const delta = pos.map((v, i) => v - gesture!.start[i]);
         for (const old of gesture.originals) {
-          const target = model.nodes.find(n => n.id === old.id);
+          const target = model.nodes.find(n => n.id === old.id)!;
           target.p = snap(old.p.map((v, i) => Math.max(-50000, Math.min(50000, v + delta[i]))));
         }
         model = FF.automatic(model);
@@ -1407,7 +1419,7 @@ function init(h: FreeFormEditorHost) {
         render();
       }
     }
-    if (svg.hasPointerCapture(g.pointerId)) svg.releasePointerCapture(g.pointerId);
+    if (svg.hasPointerCapture(g.pointerId!)) svg.releasePointerCapture(g.pointerId!);
   }
   svg.addEventListener('pointerup', () => finish());
   svg.addEventListener('pointercancel', () => finish(true));
@@ -1474,7 +1486,7 @@ function init(h: FreeFormEditorHost) {
       e.preventDefault();
       redo();
     }
-    if (e.key === 'Delete' && node() && !node().locked) {
+    if (e.key === 'Delete' && node() && !node()!.locked) {
       e.preventDefault();
       $('ff-delete').click();
     }
@@ -1547,7 +1559,7 @@ function init(h: FreeFormEditorHost) {
   // Stretch and Smooth join the Shape group; the View & measure menu becomes Tools, with the
   // whole-drawing moves and new starts; the curvature key floats over the canvas.
   {
-    const shape = dialog.querySelector('.ff-shape');
+    const shape = dialog.querySelector('.ff-shape')!;
     const stretch = $('ff-stretch-tools'),
       smoothJoins = $('ff-smooth-selection');
     if (stretch) {
@@ -1560,15 +1572,15 @@ function init(h: FreeFormEditorHost) {
       smoothJoins.title = 'Smooth the joins between the selected points';
       shape.append(smoothJoins);
     }
-    const toolbar = dialog.querySelector('.ff-toolbar');
+    const toolbar = dialog.querySelector('.ff-toolbar')!;
     toolbar.append($('ff-snap'));
     const menu = dialog.querySelector('.ff-design-menu') as HTMLDetailsElement;
     if (menu) {
       toolbar.append(menu);
-      const summaryEl = menu.querySelector('summary');
+      const summaryEl = menu.querySelector('summary')!;
       summaryEl.textContent = 'Tools';
       summaryEl.id = 'ff-tools-menu';
-      const host = menu.querySelector('div');
+      const host = menu.querySelector('div')!;
       const label = (text: string) => {
         const p = document.createElement('p');
         p.className = 'menu-label';
@@ -1600,7 +1612,7 @@ function init(h: FreeFormEditorHost) {
       for (const b of host.querySelectorAll('button')) b.addEventListener('click', () => (menu.open = false));
     }
     const legend = dialog.querySelector('.ff-curvature-legend');
-    if (legend) dialog.querySelector('.ff-stage').append(legend);
+    if (legend) dialog.querySelector('.ff-stage')!.append(legend);
     $('ff-start-reference').onclick = () =>
       [...(dialog.querySelectorAll('.ff-design-menu button') as NodeListOf<HTMLButtonElement>)]
         .find(b => /Reference image/.test(b.textContent))
@@ -1713,7 +1725,7 @@ function init(h: FreeFormEditorHost) {
     ],
   };
   {
-    const stage = dialog.querySelector('.ff-stage'),
+    const stage = dialog.querySelector('.ff-stage')!,
       bar = document.createElement('div'),
       drawer = document.createElement('div');
     bar.id = 'ff-steps';
@@ -1746,7 +1758,7 @@ function init(h: FreeFormEditorHost) {
     stage.append(bar, drawer);
     bar.onclick = e => {
       const b = (e.target as Element).closest('[data-step]') as HTMLElement;
-      if (b) goStep(b.dataset.step);
+      if (b) goStep(b.dataset.step!);
     };
     $('ffd-back').onclick = () => goStep(guide.steps[Math.max(0, stepIndex() - 1)][0]);
     $('ffd-next').onclick = () => {
@@ -1806,7 +1818,7 @@ function init(h: FreeFormEditorHost) {
         done = stepDone(key, checks);
       b.classList.toggle('done', done && key !== guide.step);
       b.setAttribute('aria-selected', String(key === guide.step));
-      b.querySelector('i').textContent =
+      b.querySelector('i')!.textContent =
         done && key !== guide.step ? '✓' : String(guide.steps.findIndex(([k]) => k === key) + 1);
     }
     $('ff-drawer').setAttribute('aria-labelledby', 'ff-step-' + guide.step);
@@ -1857,7 +1869,7 @@ function init(h: FreeFormEditorHost) {
         },
         'btn ffd-toggle'
       );
-      snap.setAttribute('aria-pressed', $('ff-snap').getAttribute('aria-pressed'));
+      snap.setAttribute('aria-pressed', $('ff-snap').getAttribute('aria-pressed')!);
       body.append(gField('Placing', snap));
     } else if (guide.step === 'close') {
       if (model.closed) {
@@ -2008,8 +2020,8 @@ function init(h: FreeFormEditorHost) {
         else render();
         return;
       }
-      pendingSqueeze = want;
-      $('ff-squeeze-mode').value = want;
+      pendingSqueeze = want!;
+      $('ff-squeeze-mode').value = want!;
       $('ff-squeeze-mode').dispatchEvent(new Event('change'));
       render();
     };
@@ -2017,14 +2029,14 @@ function init(h: FreeFormEditorHost) {
   // Lanes: − / + and Left / Right.
   const countBy = (by: number) => {
     const next = Math.max(1, Math.min(8, (Number($('ff-count').value) || 1) + by));
-    $('ff-count').value = next as unknown as string;
+    $('ff-count').value = String(next);
     refs();
   };
   $('ff-count-down').onclick = () => countBy(-1);
   $('ff-count-up').onclick = () => countBy(1);
   for (const b of $('ff-side-seg').querySelectorAll('button'))
     b.onclick = () => {
-      $('ff-side').value = b.dataset.side;
+      $('ff-side').value = b.dataset.side!;
       for (const o of $('ff-side-seg').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b));
     };
   // Undo history: the last steps in words; choosing one undoes back to before it.
@@ -2046,7 +2058,7 @@ function init(h: FreeFormEditorHost) {
     if (m.laneCount !== n.laneCount) return 'Set ' + n.laneCount + (n.laneCount === 1 ? ' lane' : ' lanes');
     const was = new Map<string, FreeformNode>(m.nodes.map((p: FreeformNode) => [p.id, p]));
     const count = (test: (o: FreeformNode, p: FreeformNode) => boolean) =>
-      n.nodes.filter((p: FreeformNode) => was.get(p.id) && test(was.get(p.id), p)).length;
+      n.nodes.filter((p: FreeformNode) => was.get(p.id) && test(was.get(p.id)!, p)).length;
     const moved = count((o, p) => o.p[0] !== p.p[0] || o.p[1] !== p.p[1]);
     if (moved) return 'Moved ' + points(moved);
     if (count((o, p) => (o.heightMm || 0) !== (p.heightMm || 0))) return 'Changed a height';
@@ -2092,7 +2104,7 @@ function init(h: FreeFormEditorHost) {
   button.textContent = 'Edit FreeForm';
   button.onclick = launch;
   summary.append(label, button);
-  document.querySelector('.catalogue-panel').append(summary);
+  document.querySelector('.catalogue-panel')!.append(summary);
   const api = {
     render() {
       const s = h.get(),
@@ -2102,13 +2114,13 @@ function init(h: FreeFormEditorHost) {
       summary.hidden = !p;
       document.body.dataset.freeform = String(!!p);
       if (p) {
-        document.querySelector('.catalogue-panel h2').textContent = 'FreeForm circuit';
+        document.querySelector('.catalogue-panel h2')!.textContent = 'FreeForm circuit';
         label.textContent =
-          d.parameters.freeform.nodes.length +
+          d!.parameters.freeform!.nodes.length +
           ' anchors · ' +
-          d.parameters.freeform.laneCount +
-          (d.parameters.freeform.laneCount === 1 ? ' lane · ' : ' lanes · ') +
-          (d.geometry.closed ? 'Closed circuit' : 'Editable draft');
+          d!.parameters.freeform!.laneCount +
+          (d!.parameters.freeform!.laneCount === 1 ? ' lane · ' : ' lanes · ') +
+          (d!.geometry.closed ? 'Closed circuit' : 'Editable draft');
         $('duplicate').disabled = true;
       }
     },

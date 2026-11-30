@@ -85,7 +85,7 @@ export interface PieceEvidence<S = string> {
 }
 
 /** Dimensions as the sources state them, apart from the nominal model. */
-export type PublishedDimensions = Record<string, number | number[] | string>;
+export type PublishedDimensions = Record<string, number | number[] | string | null>;
 
 /** Sources that disagree on a value; the piece keeps every value until one is confirmed. */
 export interface DataConflict {
@@ -100,20 +100,20 @@ export interface DataConflict {
  */
 export interface PackPiece<S = string> {
   id: string;
-  revision?: number;
+  revision: number;
   name: string;
   manufacturerSku: string;
   category: string;
-  kind?: string;
-  systems?: string[];
+  kind: string;
+  systems: string[];
   asset: string;
-  physicalTrackPieces?: number;
-  physicalAccessoryPieces?: number;
+  physicalTrackPieces: number | null;
+  physicalAccessoryPieces: number | null;
   geometry: NominalGeometry | null;
-  preview?: PiecePreview;
+  preview: PiecePreview;
   capabilities: Record<string, boolean>;
-  mirror?: PieceMirror;
-  evidence?: PieceEvidence<S>;
+  mirror: PieceMirror;
+  evidence: PieceEvidence<S>;
   notes: string[];
   publishedDimensions?: PublishedDimensions;
   assemblyInventory?: ProductComponent[];
@@ -173,8 +173,8 @@ export interface PieceOptions<S = string> {
   sources?: S[];
   /** Carrera: catalogue page of the default source. */
   page?: number;
-  trackCount?: number;
-  accessoryCount?: number;
+  trackCount?: number | null;
+  accessoryCount?: number | null;
   /** Whether the piece is road (snaps, has lanes) rather than a border or accessory. */
   road?: boolean;
   representation?: string;

@@ -96,9 +96,9 @@ function start() {
     console.error('The run itself crashed:\n' + report.crashed);
     process.exit(1);
   }
-  const m = report.monkey;
+  const m = report.monkey!; // a monkey run always reports this (or crashed, above)
   if (m.partial)
-    console.log(`The run stopped early, after ${m.stats.steps} steps. Last steps: ${m.recent.join(' | ')}`);
+    console.log(`The run stopped early, after ${m.stats.steps} steps. Last steps: ${m.recent!.join(' | ')}`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(m, null, 2));
   // Downloads made during the run went to the temp folder as circuit-ui-<time>-<name> files

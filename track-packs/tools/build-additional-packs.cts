@@ -23,14 +23,15 @@ function road(
   p: SF.PieceParameters,
   brand: string,
   { start = false, cross = false, squeeze = false, bank = false }: RoadOptions = {}
-): Artwork {
+): Artwork & { planning: SF.PieceParameters } {
   const g = G.derive(p),
     w = p.widthMm,
-    L = p.lengthMm,
+    // Straights only: curve drawing never reads it.
+    L = p.lengthMm!,
     curve = p.type === 'curve',
     hybrid = brand === 'hybrid',
     afx = brand === 'afx';
-  const line = (y: number) => (curve ? arc(p.innerRadiusMm + y, p.angleDeg) : `M 0 ${y} H ${L}`);
+  const line = (y: number) => (curve ? arc(p.innerRadiusMm! + y, p.angleDeg!) : `M 0 ${y} H ${L}`);
   let body = P(
     g.outlineSvgPath,
     hybrid ? '#272b2e' : brand === 'fleischmann' ? '#262829' : afx ? '#1c1e20' : '#303236',
@@ -43,15 +44,15 @@ function road(
       [w - 10.5, '#da4149'],
     ] as [number, string][]) {
       body += P(line(y), 'none', '#eeeae4', 21);
-      const length = curve ? ((p.innerRadiusMm + y) * p.angleDeg * Math.PI) / 180 : L;
+      const length = curve ? ((p.innerRadiusMm! + y) * p.angleDeg! * Math.PI) / 180 : L;
       for (let d = 22; d < length - 10; d += 45) {
-        const a = curve ? d / (p.innerRadiusMm + y) : 0,
-          pos = curve ? G.pt(p.innerRadiusMm + y, a) : [d, y];
+        const a = curve ? d / (p.innerRadiusMm! + y) : 0,
+          pos = curve ? G.pt(p.innerRadiusMm! + y, a) : [d, y];
         body += `<g transform="translate(${pos}) rotate(${(a * 180) / Math.PI})">${P('M -10 -9 H 2 L 12 0 L 2 9 H -10 L -2 0 Z', color)}</g>`;
       }
     }
   } else {
-    for (const y of G.resolve(p).laneOffsetsMm) {
+    for (const y of G.resolve(p).laneOffsetsMm!) {
       let d = line(y);
       if (cross) d = `M 0 ${y} C ${L * 0.4} ${y} ${L * 0.6} ${w - y} ${L} ${w - y}`;
       if (squeeze)
@@ -82,7 +83,7 @@ function road(
     for (let y = 0, i = 0; y < w; y += cell, i++)
       body += rect(x + (i % 2) * cell, y, cell, Math.min(cell, w - y), '#171a1c');
   }
-  if (bank) body += `<text x="8" y="${-p.innerRadiusMm - 12}" font-size="12" fill="#e6c76e">BANKED · reference</text>`;
+  if (bank) body += `<text x="8" y="${-p.innerRadiusMm! - 12}" font-size="12" fill="#e6c76e">BANKED · reference</text>`;
   return {
     body,
     bounds: g.boundsMm,
@@ -126,7 +127,7 @@ interface PackSpec {
   scale: string;
   kind?: string;
   width: number;
-  spacing: number;
+  spacing: number | null;
   color: string;
   sources: Source[];
   issues: SourceIssue[];
@@ -135,13 +136,13 @@ interface PackSpec {
 }
 /** Options of a pack's add(): `qty` null means no product of its own; `mirror` false forbids reflection. */
 interface AddOptions {
-  params?: SF.PieceParameters;
+  params?: SF.PieceParameters | null;
   sku?: string;
   qty?: number | null;
   notes?: string[];
   dimensions?: PublishedDimensions;
   sources?: string[];
-  roadCount?: number;
+  roadCount?: number | null;
   mirror?: boolean;
 }
 function make({

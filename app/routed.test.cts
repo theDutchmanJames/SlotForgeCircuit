@@ -53,8 +53,8 @@ test('Circular conversion preserves angle, per-lane endpoints and asymmetric edg
         entry = F.ports(p, defs)[0],
         q = F.join({ ...F.pose(b), flip: converted.flip }, b, 0, { ...entry, angle: F.wrap(entry.angle + 180) });
       assert.equal(converted.flip, !flip);
-      assert.equal(b.parameters.routed.innerClearanceMm, 50);
-      assert.equal(b.parameters.routed.outerClearanceMm, 200);
+      assert.equal(b.parameters.routed!.innerClearanceMm, 50);
+      assert.equal(b.parameters.routed!.outerClearanceMm, 200);
       for (let i = 0; i < 4; i++) {
         close(F.dist(F.point(a.geometry.lanePaths[i].start, p), F.point(b.geometry.lanePaths[i].start, q)), 0);
         close(F.dist(F.point(a.geometry.lanePaths[i].end, p), F.point(b.geometry.lanePaths[i].end, q)), 0);
@@ -62,8 +62,8 @@ test('Circular conversion preserves angle, per-lane endpoints and asymmetric edg
       }
       for (const fraction of [0, 1]) {
         const oldEdges = [
-            F.G.pt(a.parameters.innerRadiusMm, F.rad(45 * fraction)),
-            F.G.pt(a.parameters.innerRadiusMm + a.parameters.widthMm, F.rad(45 * fraction)),
+            F.G.pt(a.parameters.innerRadiusMm!, F.rad(45 * fraction)),
+            F.G.pt(a.parameters.innerRadiusMm! + a.parameters.widthMm, F.rad(45 * fraction)),
           ],
           newEdges = R.Spline.crossSection(b.parameters, b.geometry, fraction);
         for (let i = 0; i < 2; i++) close(F.dist(F.point(oldEdges[i], p), F.point(newEdges[i], q)), 0);
@@ -104,7 +104,7 @@ test('Rotated circular routing footprint checks include the exact conductor extr
       { ...R.defaults, constructionMode: 'table', laneCount: 4 },
       { type: 'curve', slotRadiusMm: 9000, angleDeg: 45 }
     ),
-    outer = d.parameters.innerRadiusMm + d.parameters.widthMm;
+    outer = d.parameters.innerRadiusMm! + d.parameters.widthMm;
   for (const flip of [false, true]) {
     const p = { ...F.pose(d), x: 1234, y: -567, angle: flip ? -76.63 : 76.63, flip },
       table = {
@@ -122,7 +122,7 @@ test('Routed catalogue retains editable corners even with generous verges', () =
   const p = R.pack(R.settings({ ...R.defaults, innerClearanceMm: 1000 }));
   assert.equal(p.pieces.length, 12);
   for (const d of p.pieces) F.validateDefinition(d);
-  assert.ok(p.pieces.filter(d => d.parameters.type === 'curve').every(d => d.parameters.innerRadiusMm > 0));
+  assert.ok(p.pieces.filter(d => d.parameters.type === 'curve').every(d => d.parameters.innerRadiusMm! > 0));
 });
 
 test('The supplied routed handoff example validates, closes and round-trips with a timing line', () => {
@@ -132,8 +132,8 @@ test('The supplied routed handoff example validates, closes and round-trips with
   assert.deepEqual(out, example);
   assert.equal(out.integration.contractVersion, I.ROUTED_CONTRACT);
   assert.equal(out.track.laneCount, 2);
-  assert.equal(out.timing.startFinish.pieceId, 'routed-example-1');
-  assert.ok(!C.checks(out.pieces, F.validateLayout(out).definitions, out.workspace.spaceGuide).length);
+  assert.equal(out.timing.startFinish!.pieceId, 'routed-example-1');
+  assert.ok(!C.checks(out.pieces, F.validateLayout(out).definitions, out.workspace!.spaceGuide).length);
   close(Math.min(...out.track.lanes.map(l => l.lengthMm)), 2000 + 2 * Math.PI * 300);
 });
 
@@ -144,7 +144,7 @@ test('Routed radii are measured at the slot; independent verges determine the co
   assert.equal(d.parameters.innerRadiusMm, 225);
   assert.deepEqual(d.parameters.laneOffsetsMm, [75, 165, 255]);
   assert.deepEqual(
-    d.geometry.lanePaths.map(l => l.segments[0].radiusMm),
+    d.geometry.lanePaths.map(l => (l.segments[0] as SF.ArcSegment).radiusMm),
     [300, 390, 480]
   );
   assert.deepEqual(d.geometry.connectors[0].position, [0, -390]);
@@ -183,15 +183,11 @@ test('Routed metadata and table settings survive autosave/library/JSON normaliza
   assert.deepEqual(again, out);
   assert.equal(out.integration.contractVersion, '1.0.0-draft.3');
   assert.equal(out.version, 1);
-  assert.equal(out.workspace.spaceGuide.kind, 'table');
-  assert.equal(out.workspace.routed.display, 'slots');
+  assert.equal(out.workspace!.spaceGuide!.kind, 'table');
+  assert.equal(out.workspace!.routed!.display, 'slots');
   assert.deepEqual(out.definitions[0].parameters.routed, m.s);
   assert.equal(out.track.laneCount, 2);
-  assert.ok(
-    out.preparedGeometry.routes.every((r: { segments: SF.LaneSegment[] }) =>
-      r.segments.every(s => ['line', 'arc'].includes(s.type))
-    )
-  );
+  assert.ok(out.preparedGeometry.routes.every(r => r.segments!.every(s => ['line', 'arc'].includes(s.type))));
   assert.equal(
     I.prepare({ format: 'slotforge.layout', version: 1, definitions: [], pieces: [] }).integration.contractVersion,
     '1.0.0-draft.2'
@@ -202,7 +198,7 @@ test('Routed construction data is sanitized; unsupported workspace and contract 
     r = raw(m);
   r.definitions[0].parameters.routed.unknown = '<script>';
   const clean = I.prepare(r);
-  assert.equal('unknown' in clean.definitions.find(d => d.id === r.definitions[0].id).parameters.routed, false);
+  assert.equal('unknown' in clean.definitions.find(d => d.id === r.definitions[0].id)!.parameters.routed!, false);
   assert.throws(() => I.prepare({ ...r, workspace: { routed: { display: 'invalid' } } }));
   assert.throws(() => I.prepare({ ...r, integration: { contractVersion: '99.0.0' } }));
   assert.throws(() => I.prepare({ ...r, units: 'inches' }));
@@ -269,7 +265,7 @@ test('Coincident surfaces still count as overlap after reversing their vertex or
   const m = oval(),
     a = m.items[0],
     q = m.defs[a.definitionId].parameters,
-    b = { ...a, id: 'reversed', x: a.x + q.lengthMm, y: a.y + q.widthMm, angle: 180 };
+    b = { ...a, id: 'reversed', x: a.x + q.lengthMm!, y: a.y + q.widthMm, angle: 180 };
   assert.ok(C.checks([a, b], m.defs, null).some(i => i.code === 'overlap'));
 });
 test('Minimum radius checks are configurable guidelines, not geometry restrictions', () => {

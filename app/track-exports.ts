@@ -16,7 +16,7 @@ function build(raw: any) {
   for (const p of pieces) {
     const d = definitions[p.definitionId];
     if (!inventory.has(d.id)) inventory.set(d.id, { d, count: 0 });
-    inventory.get(d.id).count++;
+    inventory.get(d.id)!.count++;
     if (d.parameters.foldOverride) {
       references++;
       planning++;

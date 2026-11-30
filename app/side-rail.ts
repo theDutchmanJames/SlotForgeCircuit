@@ -22,8 +22,8 @@ const ICONS: Record<string, string> = {
   share:
     '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/>',
 };
-const icon = (name: string) =>
-  `<svg class="rail-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+const icon = (name?: string) =>
+  `<svg class="rail-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name!] || ''}</svg>`;
 
 /** One section in the rail: its key, label, optional icon and the page elements it shows. */
 export type RailItem = { key: string; text: string; icon?: string; sections: HTMLElement[] };
@@ -48,7 +48,8 @@ function mount(
     onSelect?: (key: string, fromUser: boolean) => void;
   } = {}
 ) {
-  const items = groups.flatMap(g => g.items).filter(i => i.sections.some(Boolean));
+  // NOTE: possibly undefined: mount() without groups or title would fail; nothing calls it without them.
+  const items = groups!.flatMap(g => g.items).filter(i => i.sections.some(Boolean));
   if (!view || !items.length) return null;
   const managed = new Set(items.flatMap(i => i.sections.filter(Boolean)));
 
@@ -56,10 +57,10 @@ function mount(
   shell.className = 'rail-shell';
   const nav = document.createElement('nav');
   nav.className = 'rail';
-  nav.setAttribute('aria-label', label || title);
+  nav.setAttribute('aria-label', (label || title)!);
   const head = document.createElement('div');
   head.className = 'rail-title';
-  head.textContent = title;
+  head.textContent = title!;
   nav.append(head);
   const list = document.createElement('div');
   list.setAttribute('role', 'tablist');
@@ -73,7 +74,7 @@ function mount(
   view.classList.add('has-rail');
 
   const buttons = new Map<any, any>();
-  for (const group of groups) {
+  for (const group of groups!) {
     const shown = group.items.filter(i => items.includes(i));
     if (!shown.length) continue;
     const box = document.createElement('div');
@@ -92,7 +93,7 @@ function mount(
       b.dataset.railKey = item.key;
       b.setAttribute('role', 'tab');
       b.innerHTML = `${icon(item.icon)}<span class="rail-text"></span><span class="rail-count" hidden></span>`;
-      b.querySelector('.rail-text').textContent = item.text;
+      b.querySelector('.rail-text')!.textContent = item.text;
       b.onclick = () => select(item.key, true);
       b.onkeydown = e => {
         const keys = [...buttons.keys()],
@@ -111,7 +112,7 @@ function mount(
   }
 
   let active: string | null = null;
-  function select(key: string, fromUser = false) {
+  function select(key: string | null | undefined, fromUser = false) {
     const item = items.find(i => i.key === key) || items[0];
     active = item.key;
     const visible = new Set(item.sections.filter(Boolean));

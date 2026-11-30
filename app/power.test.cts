@@ -30,7 +30,7 @@ function oval(repeat = 1) {
   seq.push(...Array(6).fill(curve));
   for (const d of seq) {
     let p = F.pose(d);
-    if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1), defs)[1]);
+    if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1)!, defs)[1]);
     items.push(p);
   }
   return items;
@@ -44,33 +44,33 @@ test('plastic track: a single feed on an 18-joint oval is past the 15-joint rule
   assert.equal(a.kind, 'plastic');
   assert.deepEqual(a.rules, { maxMetres: 10, maxJoints: 15 });
   assert.equal(a.state, 'problems');
-  assert.equal(a.stretches.length, 1);
-  assert.equal(a.stretches[0].joints, 18);
-  assert.deepEqual(a.stretches[0].reasons, ['joints'], 'about 5.5 m is within 10 m; the joints are not');
+  assert.equal(a.stretches!.length, 1);
+  assert.equal(a.stretches![0].joints, 18);
+  assert.deepEqual(a.stretches![0].reasons, ['joints'], 'about 5.5 m is within 10 m; the joints are not');
   assert.ok(
-    Math.abs(a.stretches[0].worst.mm - Math.max(...net.routes.map(r => r.lengthMm))) < 1e-6,
+    Math.abs(a.stretches![0].worst.mm - Math.max(...net.routes.map(r => r.lengthMm))) < 1e-6,
     'the outer lane counts'
   );
-  assert.equal(a.suggestions.length, 1);
-  const at = items.findIndex(p => p.id === a.suggestions[0]);
+  assert.equal(a.suggestions!.length, 1);
+  const at = items.findIndex(p => p.id === a.suggestions![0]);
   assert.ok(at >= 9 && at <= 11, 'the suggested tap is on the far straight, half way round');
   assert.equal(defs[items[at].definitionId].parameters.type, 'straight');
   // Following the suggestion clears it, and the test points sit half way between the feeds.
-  const fixed = P.analyse(net, items, defs, P.mark(power, a.suggestions[0], 'tap'));
+  const fixed = P.analyse(net, items, defs, P.mark(power, a.suggestions![0], 'tap'));
   assert.equal(fixed.state, 'ok');
   assert.deepEqual(
-    fixed.feeds.map(f => f.label),
+    fixed.feeds!.map(f => f.label),
     ['B', 'T1']
   );
-  assert.equal(fixed.stretches.length, 2);
-  assert.ok(fixed.stretches.every(x => x.joints <= 15 && !x.tooLong));
+  assert.equal(fixed.stretches!.length, 2);
+  assert.ok(fixed.stretches!.every(x => x.joints <= 15 && !x.tooLong));
   assert.equal(
-    fixed.stretches.map(x => x.joints).reduce((s, v) => s + v),
+    fixed.stretches!.map(x => x.joints).reduce((s, v) => s + v),
     18,
     'the stretches cover the lap once'
   );
   assert.deepEqual(
-    fixed.stretches.map(x => x.test.label),
+    fixed.stretches!.map(x => x.test.label),
     ['P1', 'P2']
   );
 });
@@ -80,13 +80,13 @@ test('the metre rule, routed conductors and custom limits', () => {
     net = F.routes(items, defs),
     power = P.mark(undefined, items[0].id, 'base');
   const a = P.analyse(net, items, defs, power);
-  assert.deepEqual(a.stretches[0].reasons, ['metres', 'joints']);
-  assert.ok(a.suggestions.length >= 3, 'enough taps for both rules: ' + a.suggestions.length);
+  assert.deepEqual(a.stretches![0].reasons, ['metres', 'joints']);
+  assert.ok(a.suggestions!.length >= 3, 'enough taps for both rules: ' + a.suggestions!.length);
   const after = P.analyse(
     net,
     items,
     defs,
-    a.suggestions.reduce((s, id) => P.mark(s, id, 'tap'), power)
+    a.suggestions!.reduce((s, id) => P.mark(s, id, 'tap'), power)
   );
   assert.equal(after.state, 'ok', 'adding every suggestion clears every stretch');
   // A custom limit replaces the usual one; joints can be switched off.
@@ -108,7 +108,7 @@ test('open tracks, no feeds and removed pieces', () => {
   assert.equal(P.analyse(F.routes(open, defs), open, defs, undefined).state, 'open');
   const none = P.analyse(F.routes(items, defs), items, defs, undefined);
   assert.equal(none.state, 'none');
-  assert.match(none.message, /Power base here/);
+  assert.match(none.message!, /Power base here/);
   // Only taps: checked, but asks which one is the power base.
   const taps = P.analyse(
     F.routes(items, defs),
@@ -148,7 +148,7 @@ test('test sheet: a reading more than 1 V below the power base is flagged', () =
     net = F.routes(items, defs);
   let s = P.mark(P.mark(undefined, items[1].id, 'base'), items[10].id, 'tap');
   const a = P.analyse(net, items, defs, s),
-    [p1, p2] = a.stretches.map(x => x.test.pieceId);
+    [p1, p2] = a.stretches!.map(x => x.test.pieceId);
   s = P.reading(s, 'lane-1', 'base', 12);
   s = P.reading(s, 'lane-1', p1, 11.4);
   s = P.reading(s, 'lane-1', p2, 10.8);
@@ -158,7 +158,7 @@ test('test sheet: a reading more than 1 V below the power base is flagged', () =
     lane1.rows.map(r => r.ok),
     [true, false]
   );
-  assert.ok(Math.abs(lane1.rows[1].drop - 1.2) < 1e-9);
+  assert.ok(Math.abs(lane1.rows[1].drop! - 1.2) < 1e-9);
   assert.deepEqual(
     lane2.rows.map(r => r.ok),
     [null, null],
@@ -180,7 +180,7 @@ test('saved power data is checked like the rest of the workspace', () => {
     { version: 1, readings: { 'lane-1': { base: 99 } } },
     { version: 1, readings: { 'lane-1': { points: { a: -1 } } } },
   ])
-    assert.throws(() => P.settings(bad), undefined, JSON.stringify(bad));
+    assert.throws(() => P.settings(bad), undefined as never, JSON.stringify(bad)); // no predicate, just the message
   // Duplicate taps, and a tap that is also the base, are cleaned up.
   assert.deepEqual(P.settings({ version: 1, base: 'a', taps: ['a', 'b', 'b'] }).taps, ['b']);
   // validateLayout keeps it in the workspace.
@@ -193,7 +193,7 @@ test('saved power data is checked like the rest of the workspace', () => {
       definitions: Object.values(defs),
       workspace: { power: { version: 1, base: items[0].id, taps: [items[9].id] } },
     };
-  assert.deepEqual(F.validateLayout(raw).workspace.power, { version: 1, base: items[0].id, taps: [items[9].id] });
+  assert.deepEqual(F.validateLayout(raw).workspace!.power, { version: 1, base: items[0].id, taps: [items[9].id] });
   assert.throws(() => F.validateLayout({ ...raw, workspace: { power: { version: 1, base: 'x y' } } }));
 });
 

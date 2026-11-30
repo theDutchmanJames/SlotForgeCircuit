@@ -33,7 +33,7 @@ function validPlan(plan: StockPlan, boards: Board[]) {
       const source = boards.find(b => b.id === p.id);
       assert.deepEqual(
         [p.lengthMm, p.widthMm],
-        p.rotationDeg === 90 ? [source.widthMm, source.lengthMm] : [source.lengthMm, source.widthMm]
+        p.rotationDeg === 90 ? [source!.widthMm, source!.lengthMm] : [source!.lengthMm, source!.widthMm]
       );
       assert.ok(p.x >= s.marginMm - 1e-6 && p.y >= s.marginMm - 1e-6);
       assert.ok(
@@ -111,7 +111,7 @@ test('Stock nesting uses rotation only when allowed and respects exact margins a
     s = settings({ sheetLengthMm: 2440, sheetWidthMm: 1220, transportLengthMm: 50000, transportWidthMm: 50000 });
   const plan = S.pack(boards, s);
   assert.equal(plan.unplaced.length, 0);
-  assert.equal(plan.sheets[0].placements.find(p => p.id === 'turn').rotationDeg, 90);
+  assert.equal(plan.sheets[0].placements.find(p => p.id === 'turn')!.rotationDeg, 90);
   validPlan(plan, boards);
   assert.equal(S.pack(boards, { ...s, allowRotation: false }).unplaced.length, 1);
   assert.deepEqual(S.pack(boards, s), plan);
@@ -161,16 +161,16 @@ test('Saved sheet settings round-trip without changing track, routes or physical
   const raw = fixture(),
     before = I.prepare(raw),
     changed = structuredClone(before);
-  changed.workspace.spaceGuide.shape.planning.gapMm = 10;
+  changed.workspace!.spaceGuide!.shape!.planning.gapMm = 10;
   const out = I.prepare(changed);
   assert.equal(out.integration.contractVersion, I.PANELS_CONTRACT);
   assert.equal(out.design.revision, before.design.revision);
   assert.deepEqual(out.preparedGeometry, before.preparedGeometry);
   assert.deepEqual(
-    I.importLayout(out).workspace.spaceGuide.shape.planning,
-    changed.workspace.spaceGuide.shape.planning
+    I.importLayout(out).workspace!.spaceGuide!.shape!.planning,
+    changed.workspace!.spaceGuide!.shape!.planning
   );
-  changed.workspace.spaceGuide.shape.planning.gapMm = -1;
+  changed.workspace!.spaceGuide!.shape!.planning.gapMm = -1;
   assert.throws(() => I.importLayout(changed));
 });
 test('Stock export transforms the clipped paths rigidly including arcs and panel outlines', () => {
@@ -190,14 +190,14 @@ test('Stock export transforms the clipped paths rigidly including arcs and panel
       rotated ||= placement.rotationDeg === 90;
       for (const path of original.paths) {
         const actual = m.paths.find(p => p.id === 'panel-' + placement.number + '-' + path.id);
-        assert.deepEqual(actual.bulges, path.bulges);
+        assert.deepEqual(actual!.bulges, path.bulges);
         for (let i = 0; i < path.points.length; i++) {
           const [x, y] = path.points[i],
             expected =
               placement.rotationDeg === 90
                 ? [placement.x + original.bounds[3] - y, placement.y + x]
                 : [placement.x + x, placement.y + y];
-          near(F.dist(actual.points[i], expected), 0);
+          near(F.dist(actual!.points[i], expected), 0);
         }
       }
     }
@@ -206,7 +206,7 @@ test('Stock export transforms the clipped paths rigidly including arcs and panel
   }
   assert.ok(rotated);
   const manifest = P.stockManifest(prepared, result);
-  assert.equal(manifest.stock.sheets.length, result.drawings.length);
+  assert.equal(manifest.stock!.sheets.length, result.drawings.length);
   assert.equal(
     PDF.create(prepared, { stock: result }).pages,
     1 + prepared.table.shape.boards.length + result.drawings.length

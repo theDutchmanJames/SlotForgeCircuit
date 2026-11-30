@@ -98,7 +98,7 @@ function inventory(items: SF.PlacedPiece[], defs: SF.Definitions, owned: Record<
         owned: owned[key] ?? 0,
         pieceIds: [],
       });
-    const row = map.get(key);
+    const row = map.get(key)!;
     row.used++;
     row.pieceIds.push(p.id);
   }
@@ -177,7 +177,7 @@ function gapSuggestions(
     queue: { placed: SF.PlacedPiece[]; port: Port }[] = [{ placed: [], port: start }];
   let visited = 0;
   while (queue.length && visited < budget) {
-    const current = queue.shift();
+    const current = queue.shift()!;
     for (const d of pool)
       for (const flip of d.mirror ? [false, true] : [false]) {
         if (++visited > budget) break;
@@ -224,7 +224,8 @@ function chain(items: SF.PlacedPiece[], defs: SF.Definitions, ids: string[]) {
     entry = first.index;
   while (!seen.has(id)) {
     seen.add(id);
-    const p = subset.find(p => p.id === id);
+    // Every id in the walk is a piece of the subset (its first open end or a link between its pieces).
+    const p = subset.find(p => p.id === id)!;
     order.push({ p, entry, d: defs[p.definitionId] });
     const link = net.links.get(id + ':' + (1 - entry));
     if (!link) break;
@@ -240,7 +241,8 @@ function ramp(items: SF.PlacedPiece[], defs: SF.Definitions, ids: string[], star
     throw Error('Heights must be within ±5,000 mm.');
   const { order, closed } = chain(items, defs, ids);
   if (closed && start !== end) throw Error('Choose an open stretch for a ramp.');
-  const lengths = order.map(q => q.d.geometry.centrelineLengthMm),
+  // A missing length makes the total NaN, which the check below rejects.
+  const lengths = order.map(q => q.d.geometry.centrelineLengthMm!),
     total = lengths.reduce((a, b) => a + b, 0);
   if (!total) throw Error('This selection has no calculated road length.');
   let pos = 0;
@@ -263,8 +265,8 @@ function ramp(items: SF.PlacedPiece[], defs: SF.Definitions, ids: string[], star
     items: items.map(p => next.get(p.id) || p),
     maxGradientPct: Math.max(
       ...order.map(({ p, d }) => {
-        const e = next.get(p.id).elevation;
-        return (Math.abs(e.endMm - e.startMm) / d.geometry.centrelineLengthMm) * 100;
+        const e = next.get(p.id)!.elevation!;
+        return (Math.abs(e.endMm - e.startMm) / d.geometry.centrelineLengthMm!) * 100;
       })
     ),
     lengthMm: total,
@@ -279,7 +281,7 @@ function issues(items: SF.PlacedPiece[], defs: SF.Definitions, table: SpaceGuide
         'Open end ' +
         (p.index ? 'B' : 'A') +
         ' — ' +
-        defs[p.pieceId ? items.find(i => i.id === p.pieceId).definitionId : ''].name,
+        defs[p.pieceId ? items.find(i => i.id === p.pieceId)!.definitionId : ''].name,
       point: p.position,
       pieceIds: [p.pieceId],
     });
@@ -291,7 +293,7 @@ function issues(items: SF.PlacedPiece[], defs: SF.Definitions, table: SpaceGuide
     if (d.parameters.type === 'freeform')
       out.push(
         ...F.FreeForm.check(d, table, p).map(i => {
-          const node = d.parameters.freeform.nodes.find((n: FreeformNode) => n.id === i.nodeId);
+          const node = d.parameters.freeform!.nodes.find((n: FreeformNode) => n.id === i.nodeId);
           return { ...i, ...(!i.point && node ? { point: F.point(node.p, p) } : {}), pieceIds: [p.id] };
         })
       );
@@ -328,7 +330,7 @@ function sample(items: SF.PlacedPiece[], defs: SF.Definitions, step = 25): LaneS
           pts: LanePoint[] = [];
         for (let j = 0; j <= n; j++) {
           const t = j / n;
-          let q: Omit<LanePoint, 'heightMm'>;
+          let q: Omit<LanePoint, 'heightMm'> | undefined;
           if (s.type === 'polyline') q = F.Routed.Spline.at(s, len * t);
           else if (s.type === 'line')
             q = {
@@ -436,7 +438,8 @@ function clearance(
     count = 0;
   for (const route of net.routes) for (const s of route.sections) routes.set(s.pieceId + ':' + s.laneIndex, route.id);
   for (const lane of lanes) {
-    const p = items.find(p => p.id === lane.pieceId),
+    // Lanes are sampled from these items.
+    const p = items.find(p => p.id === lane.pieceId)!,
       d = defs[p.definitionId],
       e = F.Elevation.settings(
         d.parameters.freeform?.elevation || p.elevation,
@@ -504,7 +507,8 @@ function clearance(
             if (
               !rec.route &&
               rec.pieceId !== other.pieceId &&
-              Math.abs(F.wrap(q.heading - other.heading)) < 30 &&
+              // Set on every sample before it goes in the grid.
+              Math.abs(F.wrap(q.heading - other.heading!)) < 30 &&
               distance(rec.p, other.p) < size.lengthMm
             ) {
               const cross = Math.abs((other.p[0] - q.x) * s - (other.p[1] - q.y) * c);
@@ -526,7 +530,7 @@ function clearance(
       rec.heading = q.heading;
       const key = x + ',' + y;
       if (!grid.has(key)) grid.set(key, []);
-      grid.get(key).push(rec);
+      grid.get(key)!.push(rec);
     }
   }
   return issues;

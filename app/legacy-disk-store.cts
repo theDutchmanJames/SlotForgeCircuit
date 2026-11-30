@@ -149,7 +149,7 @@ function layoutSignature(value: SavedLayout) {
   );
 }
 function packSignature(value: ReturnType<typeof CP.exportPack>) {
-  return I.hash(I.canonical({ ...value, pieces: value.pieces.map(({ id, ...rest }: SF.PieceDefinition) => rest) }));
+  return I.hash(I.canonical({ ...value, pieces: value.pieces.map(({ id, ...rest }) => rest) }));
 }
 function validate(state: any): WorkspaceState {
   if (
@@ -205,7 +205,7 @@ class DiskStore {
         throw error('Workspace file is invalid or too large. Original retained.', 500);
       return validate(JSON.parse(await fs.readFile(this.file, 'utf8')));
     } catch (e) {
-      if (e.code === 'ENOENT')
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT')
         return {
           format: 'slotforge.disk-workspace',
           version: 1,
@@ -215,7 +215,7 @@ class DiskStore {
           designs: [],
           trash: [],
         };
-      if (e.status) throw e;
+      if ((e as StorageError).status) throw e;
       throw error('Cannot read workspace.json. Original retained; restore a copy from backups.', 500);
     }
   }
@@ -254,12 +254,12 @@ class DiskStore {
             } catch {}
           };
         } catch (e) {
-          if (linkable && NO_LINKS.has(e.code)) {
+          if (linkable && NO_LINKS.has((e as NodeJS.ErrnoException).code!)) {
             linkable = false;
             i--;
             continue;
           }
-          if (e.code !== 'EEXIST') throw e;
+          if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
         }
         try {
           const before = await fs.lstat(file),
@@ -276,11 +276,11 @@ class DiskStore {
               // whose number now belongs to a different program was left by a crash.
               if (typeof value.program === 'string') {
                 if (!checked.has(value.pid)) checked.set(value.pid, programOf(value.pid));
-                const now = checked.get(value.pid);
+                const now = checked.get(value.pid) as string | null; // set just above
                 abandoned = now !== null && !sameProgram(now, value.program);
               }
             } catch (check) {
-              abandoned = check.code === 'ESRCH';
+              abandoned = (check as NodeJS.ErrnoException).code === 'ESRCH';
             }
           }
           // Older copies of Circuit created the lock first and filled it after, so a crash in
@@ -313,7 +313,7 @@ class DiskStore {
       try {
         const state = await this.read(),
           result = (await fn(state)) as T & Partial<Unchanged<T>>;
-        if (result?.[NO_WRITE]) return clone(result.value);
+        if (result?.[NO_WRITE]) return clone(result.value as T);
         state.revision = revision();
         state.trash = state.trash.slice(-20);
         let text = JSON.stringify(state, null, 2) + '\n';
@@ -330,7 +330,7 @@ class DiskStore {
             backup = path.join(this.directory, 'backups', Date.now() + '-' + revision() + '.json');
             await fs.copyFile(this.file, backup);
           } catch (e) {
-            if (e.code !== 'ENOENT') throw e;
+            if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
           }
           const handle = await fs.open(temp, 'wx', 0o600);
           try {

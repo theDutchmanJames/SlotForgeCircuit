@@ -91,7 +91,7 @@ test('Export contains only selected pack and importing creates one complete name
   const out = C.exportPack(a);
   assert.equal(out.name, 'Club A');
   assert.equal(out.pieces.length, 2);
-  assert.ok(!out.pieces.some((p: SF.PieceDefinition) => p.id === 'custom:c'));
+  assert.ok(!out.pieces.some(p => p.id === 'custom:c'));
   const imported = C.importPack(JSON.parse(JSON.stringify(out)), library);
   assert.equal(imported.name, 'Club A');
   assert.equal(imported.pieces.length, 2);

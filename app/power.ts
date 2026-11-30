@@ -87,7 +87,11 @@ function settings(raw: any): SF.PowerData {
 function prune(raw: any, pieceIds: Iterable<string>): SF.PowerData {
   const s = settings(raw),
     has = new Set(pieceIds),
-    out: SF.PowerData = { version: 1, base: has.has(s.base) ? s.base : null, taps: s.taps.filter(t => has.has(t)) };
+    out: SF.PowerData = {
+      version: 1,
+      base: (has as Set<string | null>).has(s.base) ? s.base : null,
+      taps: s.taps.filter(t => has.has(t)),
+    };
   if (s.rules) out.rules = s.rules;
   if (s.readings) {
     out.readings = {};
@@ -117,12 +121,12 @@ function kind(items: SF.PlacedPiece[], defs: SF.Definitions): SF.PowerKind | nul
   const params = items.map(p => defs[p.definitionId]?.parameters || ({} as Partial<SF.PieceParameters>));
   if (params.some(q => q.type === 'freeform')) return 'freeform';
   const routed = params.find(q => q.routed);
-  if (routed) return routed.routed.conductor === 'tape' ? 'tape' : 'braid';
+  if (routed) return routed.routed!.conductor === 'tape' ? 'tape' : 'braid';
   return 'plastic';
 }
 
 function rules(s: SF.PowerData, k: SF.PowerKind | null): SF.PowerRules {
-  return s.rules || (RULES as Record<string, SF.PowerRules>)[k] || RULES.plastic;
+  return s.rules || (RULES as Record<string, SF.PowerRules>)[k as string] || RULES.plastic;
 }
 
 // Marks or unmarks a piece.
@@ -153,7 +157,12 @@ function analyse(
   const s = settings(raw),
     k = kind(items, defs),
     limit = rules(s, k),
-    base = { kind: k, rules: limit, usual: (RULES as Record<string, SF.PowerRules>)[k] || RULES.plastic, settings: s };
+    base = {
+      kind: k,
+      rules: limit,
+      usual: (RULES as Record<string, SF.PowerRules>)[k as string] || RULES.plastic,
+      settings: s,
+    };
   if (!items.length) return { ...base, state: 'empty', message: 'Place track pieces first.' };
   if (k === 'freeform')
     return {
@@ -168,13 +177,14 @@ function analyse(
     order = lanes[0].sections.map(x => x.pieceId),
     at = new Map<string, number>(order.map((id, i) => [id, i])),
     n = order.length,
-    name = (id: string) => defs[items.find(p => p.id === id)?.definitionId]?.name || 'piece';
+    name = (id: string) => defs[items.find(p => p.id === id)?.definitionId!]?.name || 'piece'; // a piece not found has no definition
+  // Feeds are labelled and named below.
   const feeds: SF.PowerFeed[] = [];
-  if (s.base && at.has(s.base)) feeds.push({ pieceId: s.base, role: 'base', index: at.get(s.base) });
+  if (s.base && at.has(s.base)) feeds.push({ pieceId: s.base, role: 'base', index: at.get(s.base)! } as SF.PowerFeed);
   s.taps
     .filter(t => at.has(t))
-    .sort((a, b) => at.get(a) - at.get(b))
-    .forEach(t => feeds.push({ pieceId: t, role: 'tap', index: at.get(t) }));
+    .sort((a, b) => at.get(a)! - at.get(b)!)
+    .forEach(t => feeds.push({ pieceId: t, role: 'tap', index: at.get(t)! } as SF.PowerFeed));
   // Labels: B for the power base, then T1, T2 … in driving order starting after the base.
   const start = feeds.find(f => f.role === 'base')?.index ?? feeds[0]?.index ?? 0,
     ahead = (i: number) => (i - start + n) % n;
@@ -243,7 +253,7 @@ function analyse(
         // Prefer a straight beside the ideal piece: wires are easier to fit there.
         const straight = [idx, (idx + 1) % n, (idx - 1 + n) % n].find(
           j =>
-            defs[items.find(q => q.id === order[j])?.definitionId]?.parameters?.type === 'straight' &&
+            defs[items.find(q => q.id === order[j])?.definitionId!]?.parameters?.type === 'straight' &&
             !taken.has(order[j])
         );
         if (straight !== undefined) idx = straight;
@@ -317,7 +327,7 @@ function reading(raw: any, laneId: string, pointId: string, value: number | null
     if (!Object.keys(lane.points).length) delete lane.points;
   }
   if (!Object.keys(lane).length) delete readings[laneId];
-  const out = { ...s, readings };
+  const out: SF.PowerData = { ...s, readings };
   if (!Object.keys(readings).length) delete out.readings;
   return settings(out);
 }
@@ -344,7 +354,10 @@ function marks(
       return s ? s.startMm + s.lengthMm / 2 : null;
     },
     place = (id: string) => {
-      const pts = routes.map(r => (centre(r, id) === null ? null : at(r, centre(r, id)))).filter(Boolean);
+      const pts = routes.map(r => (centre(r, id) === null ? null : at(r, centre(r, id)!))).filter(Boolean) as {
+        x: number;
+        y: number;
+      }[];
       return pts.length
         ? [pts.reduce((s, q) => s + q.x, 0) / pts.length, pts.reduce((s, q) => s + q.y, 0) / pts.length]
         : null;
@@ -359,20 +372,21 @@ function marks(
         : { lane, a, span: (b - a + lane.lengthMm) % lane.lengthMm || lane.lengthMm };
     });
     if (parts.some(p => !p)) continue;
-    const steps = Math.max(2, Math.ceil(parts[0].span / 40)),
+    const steps = Math.max(2, Math.ceil(parts[0]!.span / 40)),
       pts = Array.from({ length: steps + 1 }, (_, i) => {
-        const qs = parts.map(p => at(p.lane, p.a + (p.span * i) / steps));
+        const qs = parts.map(p => at(p!.lane, p!.a + (p!.span * i) / steps));
         return [qs.reduce((s, q) => s + q.x, 0) / qs.length, qs.reduce((s, q) => s + q.y, 0) / qs.length];
       });
-    const first = parts.map(p => at(p.lane, p.a)),
-      width = first.length > 1 ? Math.hypot(first[0].x - first.at(-1).x, first[0].y - first.at(-1).y) + 40 : 40;
+    const first = parts.map(p => at(p!.lane, p!.a)),
+      width = first.length > 1 ? Math.hypot(first[0].x - first.at(-1)!.x, first[0].y - first.at(-1)!.y) + 40 : 40;
     out.weak.push({ points: pts, width });
   }
   for (const x of analysis.stretches) {
     const q = place(x.test.pieceId);
     if (q) out.points.push({ label: x.test.label, x: q[0], y: q[1] });
   }
-  for (const f of analysis.feeds) {
+  // feeds is set whenever stretches is.
+  for (const f of analysis.feeds!) {
     const q = place(f.pieceId);
     if (q) out.feeds.push({ label: f.label, role: f.role, x: q[0], y: q[1] });
   }

@@ -158,7 +158,7 @@ test('Starting or reusing a server awaits browser handoff and records the usable
   assert.deepEqual(opened, [a.url, a.url]);
   const log = await fs.readFile(path.join(home, 'data/launcher.log'), 'utf8');
   assert.match(log, /App ready: http:\/\/127\.0\.0\.1:/);
-  assert.equal(log.match(/handoff completed/g).length, 2);
+  assert.equal(log.match(/handoff completed/g)!.length, 2);
 });
 test('Fatal startup errors leave a diagnostic log instead of disappearing silently', async t => {
   const home = await fixture(t);

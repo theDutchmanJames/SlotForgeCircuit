@@ -103,7 +103,7 @@ if (process.argv[2] === 'child') {
         lines: string[] = [];
       let buffer = '',
         errors = '',
-        timer: ReturnType<typeof setTimeout> = null,
+        timer: ReturnType<typeof setTimeout> | null = null,
         killed = false;
       const kill = () => {
         if (killed) return;
@@ -122,7 +122,7 @@ if (process.argv[2] === 'child') {
       p.stderr.on('data', d => (errors += d));
       p.on('error', reject);
       p.on('exit', code => {
-        clearTimeout(timer);
+        clearTimeout(timer as ReturnType<typeof setTimeout>); // clearTimeout(null) does nothing
         // Lines written just before the kill still count: the parent saw them, so the save returned.
         if (buffer.trim()) lines.push(buffer.trim());
         if (!killed && code !== 0) return reject(Error(`child stopped by itself (${code}): ${errors}`));

@@ -32,7 +32,7 @@ function harness(win: BrowserWindow) {
           last = await h.js(code);
           if (last) return last;
         } catch (e) {
-          last = e.message;
+          last = (e as Error).message;
         }
         await sleep(100);
       }
@@ -97,7 +97,7 @@ function harness(win: BrowserWindow) {
   return h;
 }
 
-const assert = (ok: unknown, message: string) => {
+const assert: (ok: unknown, message: string) => asserts ok = (ok, message) => {
   if (!ok) throw Error(message);
 };
 
@@ -586,7 +586,7 @@ test('dialog family: every window has the same head and foot; Save offers update
   assert(shape.length >= 15, `only ${shape.length} windows in the family`);
   const bad = shape.filter(s => !(s.dlg && s.first && s.tile && s.title));
   assert(!bad.length, `windows without the family head: ${JSON.stringify(bad)}`);
-  assert(!shape.find(s => s.id === 'storage-upgrade').close, 'the library upgrade window offers ×');
+  assert(!shape.find(s => s.id === 'storage-upgrade')!.close, 'the library upgrade window offers ×');
   assert(
     shape.filter(s => s.id !== 'storage-upgrade').every(s => s.close),
     'a window has no ×'
@@ -650,7 +650,7 @@ test('Open the gallery shows a pack gallery in its own window; its app links com
   await h.js(`document.querySelector('#wb-packs [data-pack="slotforge.ninco"]').click();`);
   await h.sleep(200);
   const before = BrowserWindow.getAllWindows().length,
-    mainUrl = h.context.app && (await h.js('return location.href;'));
+    mainUrl = h.context!.app && (await h.js('return location.href;'));
   const clicked = await h.js(
     `const b = [...document.querySelectorAll('#wb-pack-bar button')].find(b => b.textContent.trim() === 'Open the gallery'); if (b) b.click(); return !!b;`
   );
@@ -664,9 +664,9 @@ test('Open the gallery shows a pack gallery in its own window; its app links com
   assert(BrowserWindow.getAllWindows().length === before + 1, 'not exactly one new window');
   assert((await h.js('return location.href;')) === mainUrl, 'the main window left the app');
   await new Promise<void>(r =>
-    gallery.webContents.isLoading() ? gallery.webContents.once('did-finish-load', () => r()) : r()
+    gallery!.webContents.isLoading() ? gallery!.webContents.once('did-finish-load', () => r()) : r()
   );
-  const closed = new Promise<void>(r => gallery.once('closed', r));
+  const closed = new Promise<void>(r => gallery!.once('closed', r));
   // Clicked a moment later: the click closes this window, so it could not answer a call that waits.
   await gallery.webContents.executeJavaScript(
     `setTimeout(() => document.querySelector('a.sf-nav-link[data-section="library"]').click(), 50); true`
@@ -1206,7 +1206,7 @@ test('an exported track appears under Recent and opens again like a double-click
   await h.js(
     `document.getElementById('track-name').value = 'Something else'; document.getElementById('track-name').dispatchEvent(new Event('change'));`
   );
-  h.context.trackFiles.deliver(file);
+  h.context!.trackFiles!.deliver(file);
   await h.waitFor(`return document.getElementById('confirm-dialog').open;`, 'replace confirmation');
   await h.click('#confirm-go');
   await h.waitFor(`return document.getElementById('track-name').value === 'Club circuit';`, 'the opened track');
@@ -1215,9 +1215,9 @@ test('an exported track appears under Recent and opens again like a double-click
 
 test('a damaged track file shows a clear message instead of failing silently', async h => {
   const fs = require('node:fs'),
-    file = require('node:path').join(h.context.app.getPath('temp'), 'circuit-ui-broken.slotforge');
+    file = require('node:path').join(h.context!.app!.getPath('temp'), 'circuit-ui-broken.slotforge');
   fs.writeFileSync(file, '{ not json');
-  h.context.trackFiles.deliver(file);
+  h.context!.trackFiles!.deliver(file);
   const message = await h.waitFor(
     `const t = document.getElementById('toast'); return !t.hidden && t.textContent;`,
     'error message'
@@ -1702,7 +1702,7 @@ test("a newer release opens the update window: What's new, Skip, and Download in
     os = require('node:os'),
     path = require('node:path'),
     crypto = require('node:crypto');
-  const u = h.context.updateCheck;
+  const u = h.context!.updateCheck!; // main.cts hands over the update check
   const real = { fetch: u.fetch, downloads: u.downloads, edition: u.edition };
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-downloads-'));
   const bytes = Buffer.from('a pretend installer');
@@ -1794,7 +1794,7 @@ test("a newer release opens the update window: What's new, Skip, and Download in
     u.download = { state: 'idle' };
     fs.rmSync(folder, { recursive: true, force: true });
     // Leave the profile as a fresh install would have it.
-    fs.rmSync(path.join(h.context.app.getPath('userData'), 'update-check.json'), { force: true });
+    fs.rmSync(path.join(h.context!.app!.getPath('userData'), 'update-check.json'), { force: true });
     Object.assign(u.state, u.load());
   }
 });
@@ -1804,7 +1804,7 @@ test("a newer release opens the update window: What's new, Skip, and Download in
 test('Live preview drives one car per lane', async h => {
   // Routed example layouts, opened as a double-clicked file would be.
   const open = async (name: string) => {
-    h.context.trackFiles.deliver(
+    h.context!.trackFiles!.deliver(
       require('node:path').join(__dirname, '..', 'integration/slotforge-timing/routed-examples', name)
     );
     await h.waitFor(`return document.getElementById('confirm-dialog').open;`, 'replace confirmation');
@@ -1854,12 +1854,12 @@ async function run(win: BrowserWindow, context: UiContext = {}): Promise<UiRepor
       if (h.errors.length) throw Error('Console errors: ' + h.errors.join(' | '));
       results.push({ name: t.name, ok: true, ms: Date.now() - started });
     } catch (e) {
-      results.push({ name: t.name, ok: false, error: e.message, ms: Date.now() - started });
+      results.push({ name: t.name, ok: false, error: (e as Error).message, ms: Date.now() - started });
     }
     try {
       await h.reload();
     } catch (e) {
-      results.push({ name: '(reload after ' + t.name + ')', ok: false, error: e.message });
+      results.push({ name: '(reload after ' + t.name + ')', ok: false, error: (e as Error).message });
       break;
     }
   }
@@ -1871,7 +1871,7 @@ module.exports = { run, tests, test, harness };
 export type UiContext = {
   app?: import('electron').App;
   where?: import('./data-location.cts').DataLocation;
-  origin?: string;
+  origin?: string | null;
   trackFiles?: import('./track-files.cts').TrackFiles;
   updateCheck?: InstanceType<import('./update-check.cts').UpdateCheckModule['UpdateCheck']>;
 };

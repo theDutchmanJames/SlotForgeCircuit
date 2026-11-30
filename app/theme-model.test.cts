@@ -15,11 +15,11 @@ test('Legacy light/dark choices migrate; damaged preferences cannot inject CSS c
     },
   };
   const result = T.read(JSON.stringify(raw));
-  assert.equal(result.customColors.bg, T.DEFAULT.bg);
-  assert.equal(result.customColors.panel, '#aabbcc');
-  assert.equal(result.customColors.ink, T.DEFAULT.ink);
-  assert.equal(result.customColors.accent, '#32c5b2');
-  assert.equal('extra' in result.customColors, false);
+  assert.equal(result.customColors!.bg, T.DEFAULT.bg);
+  assert.equal(result.customColors!.panel, '#aabbcc');
+  assert.equal(result.customColors!.ink, T.DEFAULT.ink);
+  assert.equal(result.customColors!.accent, '#32c5b2');
+  assert.equal('extra' in result.customColors!, false);
   for (const broken of ['{broken', null, [], 42, { theme: 'missing', customColors: [] }] as unknown[])
     assert.equal(T.read(broken).theme, 'dark');
 });
@@ -30,7 +30,7 @@ test('A saved custom palette survives switching to a preset and back', () => {
   assert.equal(preset.theme, 'ocean');
   assert.deepEqual(preset.customColors, custom.customColors);
   const restored = T.read({ ...preset, theme: 'custom' });
-  assert.equal(restored.customColors.accent, '#55aa44');
+  assert.equal(restored.customColors!.accent, '#55aa44');
   assert.deepEqual(restored, custom);
 });
 

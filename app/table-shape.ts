@@ -41,9 +41,9 @@ function polygon(g: SpaceGuide): Pt[] {
   let points = s
     ? [
         [0, 0],
-        [l - s.cutoutLengthMm, 0],
-        [l - s.cutoutLengthMm, s.cutoutWidthMm],
-        [l, s.cutoutWidthMm],
+        [l - s.cutoutLengthMm!, 0],
+        [l - s.cutoutLengthMm!, s.cutoutWidthMm!],
+        [l, s.cutoutWidthMm!],
         [l, w],
         [0, w],
       ]
@@ -54,8 +54,8 @@ function polygon(g: SpaceGuide): Pt[] {
         [0, w],
       ];
   if (s) {
-    if (s.corner.endsWith('left')) points = points.map(([x, y]) => [l - x, y]);
-    if (s.corner.startsWith('bottom')) points = points.map(([x, y]) => [x, w - y]);
+    if (s.corner!.endsWith('left')) points = points.map(([x, y]) => [l - x, y]);
+    if (s.corner!.startsWith('bottom')) points = points.map(([x, y]) => [x, w - y]);
   }
   return points.map(([x, y]) => [x + g.x, y + g.y]);
 }
@@ -75,9 +75,9 @@ function contains(g: SpaceGuide, p: Pt, tol = 1e-7) {
   if (x < -tol || y < -tol || x > g.lengthMm + tol || y > g.widthMm + tol) return false;
   const s = g.shape;
   if (!s) return true;
-  const xx = s.corner.endsWith('right') ? g.lengthMm - x : x,
-    yy = s.corner.startsWith('bottom') ? g.widthMm - y : y;
-  return !(xx < s.cutoutLengthMm - tol && yy < s.cutoutWidthMm - tol);
+  const xx = s.corner!.endsWith('right') ? g.lengthMm - x : x,
+    yy = s.corner!.startsWith('bottom') ? g.widthMm - y : y;
+  return !(xx < s.cutoutLengthMm! - tol && yy < s.cutoutWidthMm! - tol);
 }
 function distanceSegment(p: Pt, a: Pt, b: Pt) {
   const dx = b[0] - a[0],
@@ -115,11 +115,11 @@ function fits(g: SpaceGuide, points: Pt[], closed = false, margin = 0) {
 }
 function resized(g: SpaceGuide, l: number, w: number): SpaceGuide {
   if (g.shape?.type === 'boards') {
-    if (g.shape.boards.some(b => b.locked) && (l !== g.lengthMm || w !== g.widthMm))
+    if (g.shape.boards!.some(b => b.locked) && (l !== g.lengthMm || w !== g.widthMm))
       throw Error('Unlock the individual boards before scaling the whole table.');
     const shape = {
       ...g.shape,
-      boards: g.shape.boards.map(b => ({
+      boards: g.shape.boards!.map(b => ({
         ...b,
         x: (b.x * l) / g.lengthMm,
         y: (b.y * w) / g.widthMm,
@@ -142,8 +142,8 @@ function resized(g: SpaceGuide, l: number, w: number): SpaceGuide {
       ? {
           shape: {
             ...g.shape,
-            cutoutLengthMm: Math.max(10, Math.min(l - 10, (g.shape.cutoutLengthMm * l) / g.lengthMm)),
-            cutoutWidthMm: Math.max(10, Math.min(w - 10, (g.shape.cutoutWidthMm * w) / g.widthMm)),
+            cutoutLengthMm: Math.max(10, Math.min(l - 10, (g.shape.cutoutLengthMm! * l) / g.lengthMm)),
+            cutoutWidthMm: Math.max(10, Math.min(w - 10, (g.shape.cutoutWidthMm! * w) / g.widthMm)),
           },
         }
       : {}),
@@ -151,7 +151,7 @@ function resized(g: SpaceGuide, l: number, w: number): SpaceGuide {
 }
 const description = (g: SpaceGuide) =>
   g.shape?.type === 'boards'
-    ? g.shape.boards.length + ' boards · ' + g.lengthMm + ' × ' + g.widthMm + ' mm'
+    ? g.shape.boards!.length + ' boards · ' + g.lengthMm + ' × ' + g.widthMm + ' mm'
     : g.shape
       ? 'L-shaped table · ' +
         g.lengthMm +
@@ -167,8 +167,8 @@ const description = (g: SpaceGuide) =>
       : g.lengthMm + ' × ' + g.widthMm + ' mm';
 const boardPath = (g: SpaceGuide) =>
   g.shape?.type === 'boards'
-    ? g.shape.boards
-        .map(
+    ? g.shape
+        .boards!.map(
           (b: B.Board) =>
             'M ' +
             B.rectangle({ ...b, x: b.x + g.x, y: b.y + g.y })

@@ -37,8 +37,8 @@ test('Six lanes can be generated around the drawn Lane 3 without moving the refe
       d = definition(m, s);
     assert.equal(d.geometry.valid, true);
     for (let i = 0; i < 6; i++) {
-      const seg = d.geometry.lanePaths[i].segments[0],
-        ref = d.geometry.lanePaths[2].segments[0];
+      const seg = d.geometry.lanePaths[i].segments[0] as SF.PolylineSegment,
+        ref = d.geometry.lanePaths[2].segments[0] as SF.PolylineSegment;
       for (let j = 0; j < seg.points.length; j += 17) {
         const k = (ref.headingsDeg[j] * Math.PI) / 180,
           v = [-Math.sin(k), Math.cos(k)],
@@ -46,7 +46,7 @@ test('Six lanes can be generated around the drawn Lane 3 without moving the refe
         near(F.dist(seg.points[j], [ref.points[j][0] + v[0] * offset, ref.points[j][1] + v[1] * offset]), 0, 1e-6);
       }
     }
-    assert.deepEqual(d.geometry.lanePaths[2].segments[0].points, d.geometry.reference.points);
+    assert.deepEqual((d.geometry.lanePaths[2].segments[0] as SF.PolylineSegment).points, d.geometry.reference.points);
   }
 });
 test('Reverse numbering relabels physical paths without changing their stable identities', () => {
@@ -54,7 +54,7 @@ test('Reverse numbering relabels physical paths without changing their stable id
     m = FF.configure(FF.oval(s), 6, 3, 1),
     a = definition(m, s),
     b = definition(FF.reverseNumbers(m), s);
-  assert.equal(b.parameters.freeform.referenceLane, 4);
+  assert.equal(b.parameters.freeform!.referenceLane, 4);
   for (let i = 0; i < 6; i++) {
     assert.equal(a.geometry.lanePaths[i].id, b.geometry.lanePaths[5 - i].id);
     assert.deepEqual(a.geometry.lanePaths[i].segments, b.geometry.lanePaths[5 - i].segments);
@@ -86,7 +86,7 @@ test('Rotating the anchor list and harmless point edits do not force lane remapp
     m = FF.oval(s),
     a = definition(m, s),
     before = I.prepare(raw(a));
-  m.nodes.push(m.nodes.shift());
+  m.nodes.push(m.nodes.shift()!);
   const b = I.prepare({ ...raw(definition(m, s)), design: before.design, timing: before.timing });
   assert.deepEqual(
     b.track.lanes.map(l => l.id),
@@ -156,11 +156,11 @@ test('FreeForm metadata is strict and definitions do not trust supplied geometry
     { laneIds: ['same', 'same', 'same', 'same'] },
   ]) {
     const bad = structuredClone(d);
-    Object.assign(bad.parameters.freeform, change);
+    Object.assign(bad.parameters.freeform!, change);
     assert.throws(() => F.validateDefinition(bad));
   }
   const bad = structuredClone(d);
-  bad.parameters.freeform.nodes[0].p[0] = NaN;
+  bad.parameters.freeform!.nodes[0].p[0] = NaN;
   assert.throws(() => F.validateDefinition(bad));
   const poisoned = structuredClone(d);
   poisoned.geometry.lanePaths[0].lengthMm = 1;
@@ -169,11 +169,11 @@ test('FreeForm metadata is strict and definitions do not trust supplied geometry
 test('FreeForm definition merging preserves distinct authoring data', () => {
   const a = definition(),
     m = structuredClone(a.parameters.freeform);
-  m.nodes[0].p[0] += 20;
+  m!.nodes[0].p[0] += 20;
   const b = definition(m),
     merge = F.mergeDefinitions({ [b.id]: b }, raw(b).pieces, { [a.id]: a });
   assert.notEqual(merge.pieces[0].definitionId, a.id);
-  assert.equal(a.parameters.freeform.nodes[0].p[0], 800);
+  assert.equal(a.parameters.freeform!.nodes[0].p[0], 800);
 });
 test('Timing line, reverse animation and sampled routes share actual FreeForm slot geometry', () => {
   const d = definition(),
@@ -188,7 +188,7 @@ test('Timing line, reverse animation and sampled routes share actual FreeForm sl
   for (const route of net.routes) {
     const offset = I.offsets(net, state.startFinish).find(
         (o: { routeId: string; offsetMm: number }) => o.routeId === route.id
-      ).offsetMm,
+      )!.offsetMm,
       q = I.atTravel(route, 0, offset, -1);
     assert.ok([q.x, q.y, q.heading, q.curvature].every(Number.isFinite));
     assert.ok(Number.isFinite(I.travelPlan(route, F.presets.Balanced, offset, -1)(20)));
@@ -199,12 +199,13 @@ test('Timing marks can survive inserting a point before or after their location'
   const m = FF.oval(profile()),
     d = definition(m),
     mark = FF.locate(d, 0.12);
-  near(FF.fraction(d, mark), 0.12, 1e-8);
-  const index = m.nodes.findIndex(n => n.id === mark.nodeId),
+  near(FF.fraction(d, mark!)!, 0.12, 1e-8);
+  const index = m.nodes.findIndex(n => n.id === mark!.nodeId),
     t = 0.4,
     result = FF.split(m, index, t),
-    next = mark.t <= t ? { nodeId: mark.nodeId, t: mark.t / t } : { nodeId: result.nodeId, t: (mark.t - t) / (1 - t) };
-  near(FF.fraction(definition(result.model), next), 0.12, 1e-5);
+    next =
+      mark!.t <= t ? { nodeId: mark!.nodeId, t: mark!.t / t } : { nodeId: result.nodeId, t: (mark!.t - t) / (1 - t) };
+  near(FF.fraction(definition(result.model), next)!, 0.12, 1e-5);
 });
 test('SVG/DXF export continuous closed paths and preserve conductor widths', () => {
   const d = definition(),

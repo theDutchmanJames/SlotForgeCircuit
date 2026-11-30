@@ -132,7 +132,7 @@ test('Report accepts accented names and retains source identity without modifyin
 test('PDF boundaries reject missing drawings, empty tracks and unsupported imported units', () => {
   const raw = fixture();
   assert.throws(() => P.create(raw, diagram, { orientation: 'auto' }), /portrait or landscape/);
-  assert.throws(() => P.create(raw, null), /picture/);
+  assert.throws(() => P.create(raw, null as never), /picture/); // invalid on purpose
   assert.throws(() => P.create(raw, { ...diagram, width: NaN }), /picture/);
   assert.throws(() => P.create({ ...raw, pieces: [] }, diagram), /Add pieces/);
   assert.throws(() => P.create({ ...raw, units: 'inches' }, diagram));

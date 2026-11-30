@@ -69,7 +69,7 @@ function border(p: SF.PieceParameters): Artwork {
   const d =
     p.type === 'straight-border'
       ? `M 0 ${B - 3} H ${p.lengthMm}`
-      : arc(p.side === 'outer' ? p.innerRadiusMm + B - 3 : p.innerRadiusMm + 3, p.angleDeg);
+      : arc(p.side === 'outer' ? p.innerRadiusMm! + B - 3 : p.innerRadiusMm! + 3, p.angleDeg!);
   body += P(d, 'none', '#090a0b', 5) + P(d, 'none', '#41464b', 1.4);
   return { body, bounds: g.boundsMm };
 }
@@ -140,7 +140,8 @@ function add(id: string, name: string, category: string, v: Artwork, opts: Piece
   products.push({
     sku,
     name,
-    contents: [{ pieceId: p.id, quantity: opts.qty }],
+    // Every policar piece states its retail quantity (the SKU is built from it too).
+    contents: [{ pieceId: p.id, quantity: opts.qty! }],
     sourceIds: ['manufacturer-track', 'catalogue-2025'],
     notes: opts.productNotes || [],
   });
@@ -554,12 +555,12 @@ for (let i = 0; i < featured.length; i++) {
   const [id, title, sub] = featured[i],
     x = 28 + (i % 3) * 490,
     y = 182 + Math.floor(i / 3) * 270,
-    p = pieces.find(p => p.id === 'policar:' + id);
+    p = pieces.find(p => p.id === 'policar:' + id)!;
   board +=
     rect(x, y, 474, 252, '#222831', '#343b47', 8) +
     text(x + 18, y + 31, title, 20) +
     text(x + 18, y + 56, sub, 14, '#98a0ab') +
-    fit(art.get(id), x + 20, y + 76, 434, 133) +
+    fit(art.get(id)!, x + 20, y + 76, 434, 133) +
     text(
       x + 18,
       y + 232,
@@ -587,7 +588,7 @@ pieces.forEach((p, i) => {
     y = 60 + Math.floor(i / 5) * 220;
   contact +=
     rect(x, y, 266, 208, '#222831', '#343b47', 8) +
-    fit(art.get(p.id.slice(8)), x + 10, y + 10, 246, 145) +
+    fit(art.get(p.id.slice(8))!, x + 10, y + 10, 246, 145) +
     text(x + 12, y + 178, p.manufacturerSku, 14) +
     text(x + 12, y + 198, p.category, 12, '#98a0ab');
 });

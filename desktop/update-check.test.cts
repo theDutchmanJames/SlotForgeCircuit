@@ -346,7 +346,7 @@ test('Download saves the checked file in Downloads and nowhere else', async t =>
   const release = latest('v1.7.0', {
     assets: [{ name: 'SlotForgeCircuit-1.7.0-Setup-x64.exe', size: bytes.length, digest: `sha256:${sha(bytes)}` }],
   });
-  const f = fixture(t, { reply: url => (url.includes('/releases/download/') ? stream(bytes) : answer(release)) });
+  const f = fixture(t, { reply: url => (url!.includes('/releases/download/') ? stream(bytes) : answer(release)) });
   await f.u.check();
   const s = await f.u.startDownload();
   assert.equal(f.calls[1].url, `${HOME}/releases/download/v1.7.0/SlotForgeCircuit-1.7.0-Setup-x64.exe`);
@@ -365,7 +365,7 @@ test('a download that does not match the release is removed', async t => {
     [{ size: 4 }, /larger/],
   ]) {
     const release = latest('v1.7.0', { assets: [{ name: 'SlotForgeCircuit-1.7.0-Setup-x64.exe', ...asset }] });
-    const f = fixture(t, { reply: url => (url.includes('/releases/download/') ? stream(bytes) : answer(release)) });
+    const f = fixture(t, { reply: url => (url!.includes('/releases/download/') ? stream(bytes) : answer(release)) });
     await f.u.check();
     await assert.rejects(f.u.startDownload(), message);
     assert.equal(f.u.status().download.state, 'failed');
@@ -400,7 +400,7 @@ test('a connection that drops halfway leaves no partial file, keeps an earlier d
   };
   const f = fixture(t, {
     reply: url => {
-      if (!url.includes('/releases/download/')) return answer(release);
+      if (!url!.includes('/releases/download/')) return answer(release);
       if (mode === 'offline') throw Error('getaddrinfo ENOTFOUND github.com');
       return mode === 'drop' ? dropping : stream(bytes);
     },
@@ -426,7 +426,7 @@ test('a download can be cancelled, and there is none without a file for this cop
   const release = latest('v1.7.0');
   const f = fixture(t, {
     reply: (url, init) =>
-      url.includes('/releases/download/')
+      url!.includes('/releases/download/')
         ? Promise.resolve({
             ok: true,
             status: 200,

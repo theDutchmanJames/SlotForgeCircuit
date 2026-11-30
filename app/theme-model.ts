@@ -36,7 +36,7 @@ const DEFAULT = {
   line: '#343b47',
   accent: '#e5484d',
 };
-const validTheme = (value: unknown): boolean => THEMES.some(([key]) => key === value);
+const validTheme = (value: unknown): value is string => THEMES.some(([key]) => key === value);
 /** The colour as #rrggbb, or '' when it is not a hex colour. */
 function hex(value: unknown): string {
   if (typeof value !== 'string') return '';
@@ -112,7 +112,7 @@ function toURL(url: URL, value: unknown): URL {
   url.searchParams.set('sfTheme', state.theme);
   // Retain custom colours when visiting another file while a preset is active.
   if (state.customColors)
-    url.searchParams.set('sfColors', COLORS.map(([key]) => state.customColors[key].slice(1)).join(','));
+    url.searchParams.set('sfColors', COLORS.map(([key]) => state.customColors![key].slice(1)).join(','));
   else url.searchParams.delete('sfColors');
   return url;
 }

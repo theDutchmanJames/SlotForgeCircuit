@@ -28,11 +28,11 @@ test('New flowing presets match circular lane/clearance order without changing l
   assert.ok(old.geometry.minRadiiMm[0] > old.geometry.minRadiiMm[3]);
   for (const name of ['bend', 's-bend', 'transition']) {
     const template = R.pack(profile).pieces.find(d => d.id === 'routed:template-' + name);
-    assert.equal(template.catalogueFlip, true);
-    assert.deepEqual(template.parameters.controlPointsMm, R.startingShape(name, profile).shape.controlPointsMm);
+    assert.equal(template!.catalogueFlip, true);
+    assert.deepEqual(template!.parameters.controlPointsMm, R.startingShape(name, profile).shape.controlPointsMm);
   }
   const pack = CP.addRouted(CP.empty(), d, { flip: start.flip });
-  assert.equal(CP.read(CP.serialize(pack.library)).packs.at(-1).pieces[0].catalogueFlip, true);
+  assert.equal(CP.read(CP.serialize(pack.library)).packs.at(-1)!.pieces[0].catalogueFlip, true);
 });
 test('New straight and straight-transition joins align asymmetric verges at either end and reflection', () => {
   const corner = R.definition(profile, { type: 'curve', slotRadiusMm: 600, angleDeg: 90 }, 'corner'),

@@ -43,12 +43,17 @@ declare namespace SF {
    */
   interface PieceParameters {
     type: string;
-    widthMm?: number;
+    /** Every piece has a width (core.ts validateDefinition() checks it). */
+    widthMm: number;
+    /** Straights, straight borders and reference pieces. */
     lengthMm?: number;
+    /** Curves and curve borders. */
     innerRadiusMm?: number;
     angleDeg?: number;
+    /** Lanes as saved: a count and spacing, or explicit offsets (geometry.ts resolve() turns the first into the second). */
     laneCount?: number;
     laneSpacingMm?: number;
+    /** Every piece with slots once resolved; borders and reference pieces have none. */
     laneOffsetsMm?: number[];
     /** Routed wood only: the routing profile. */
     routed?: RoutedProfile;
@@ -132,7 +137,8 @@ declare namespace SF {
     boundsMm: number[];
     lanePaths: LanePath[];
     connectors: Connector[];
-    centrelineLengthMm?: number;
+    /** Length along the middle of the road; 0 for borders, reference pieces and an open FreeForm circuit. */
+    centrelineLengthMm: number;
     /** Lane changers: the crossing routes (track-packs/tools/geometry.ts switchingPaths()). */
     alternateLanePaths?: AlternateLanePath[];
     previewRouting?: string;
@@ -144,46 +150,74 @@ declare namespace SF {
     [key: string]: any;
   }
 
-  /**
-   * One part of a lane path, in the piece's own coordinates (points are [x, y] in millimetres). Which fields are set depends on `type`:
-   * 'line' (from, to), 'arc' (center, radiusMm, startAngleDeg, sweepDeg), 'cubic' (from, control1,
-   * control2, to) or 'polyline' (sampled points with distances, headings and curvatures).
-   */
-  interface LaneSegment {
-    type: string;
+  /** A straight part of a lane path, from `from` to `to` (points are [x, y] in millimetres). */
+  interface LineSegment {
+    type: 'line';
+    from: number[];
+    to: number[];
+    /** Set on route segments (core.ts worldSegments()) and lane changer routes; piece lanes leave it out. */
     lengthMm?: number;
-    from?: number[];
-    to?: number[];
-    control1?: number[];
-    control2?: number[];
-    center?: number[];
-    radiusMm?: number;
-    startAngleDeg?: number;
-    sweepDeg?: number;
-    points?: number[][];
-    distancesMm?: number[];
-    headingsDeg?: number[];
-    curvaturesPerMm?: number[];
-    /** Where each sample sits along the reference line, 0 to 1. */
-    referenceFractions?: number[];
-    samplingTargetMm?: number;
-    [key: string]: any;
   }
 
-  /** The path of one slot across a piece, from connector a to connector b. */
-  interface LanePath {
+  /** A circular part of a lane path: centre, radius, and the angles it starts at and turns through (degrees). */
+  interface ArcSegment {
+    type: 'arc';
+    center: number[];
+    radiusMm: number;
+    startAngleDeg: number;
+    sweepDeg: number;
+    /** Set on route segments (core.ts worldSegments()); piece lanes leave it out. */
+    lengthMm?: number;
+  }
+
+  /** The crossing of a lane changer: a cubic Bézier curve (track-packs/tools/geometry.ts switchingPaths()). */
+  interface CubicSegment {
+    type: 'cubic';
+    from: number[];
+    control1: number[];
+    control2: number[];
+    to: number[];
+    lengthMm: number;
+  }
+
+  /** A sampled lane (flowing routed curves, FreeForm, plastic track with moved slots). */
+  interface PolylineSegment {
+    type: 'polyline';
+    samplingTargetMm: number;
+    points: number[][];
+    distancesMm: number[];
+    headingsDeg: number[];
+    curvaturesPerMm: number[];
+    /** Where each sample sits along the reference line, 0 to 1. */
+    referenceFractions: number[];
+    lengthMm: number;
+  }
+
+  /** One part of a lane path, in the piece's own coordinates (or the world's, on a route); `type` says which. */
+  type LaneSegment = LineSegment | ArcSegment | PolylineSegment;
+
+  /** One part of a lane changer's crossing route (AlternateLanePath). */
+  type SwitchSegment = LineSegment | CubicSegment;
+
+  /** What every slot path across a piece has: from connector a to connector b. */
+  interface LanePathBase {
     id: string;
     start: number[];
     end: number[];
-    segments: LaneSegment[];
     lengthMm: number;
     /** SVG path data. */
     d: string;
     [key: string]: any;
   }
 
+  /** The path of one slot across a piece, from connector a to connector b. */
+  interface LanePath extends LanePathBase {
+    segments: LaneSegment[];
+  }
+
   /** A lane changer's crossing from one lane to the other. */
-  interface AlternateLanePath extends LanePath {
+  interface AlternateLanePath extends LanePathBase {
+    segments: SwitchSegment[];
     fromLaneIndex: number;
     toLaneIndex: number;
     switchSvgPath: string;
@@ -218,12 +252,24 @@ declare namespace SF {
   }
 
   /** The artwork of a planning piece (core.ts validatePlanning): a straight or a curve. */
-  interface PlanningArtwork {
-    type: string;
+  type PlanningArtwork = PlanningStraight | PlanningCurve;
+
+  interface PlanningStraight {
+    type: 'straight';
     widthMm: number;
-    lengthMm?: number;
-    innerRadiusMm?: number;
-    angleDeg?: number;
+    lengthMm: number;
+    innerRadiusMm?: undefined;
+    angleDeg?: undefined;
+    reflectX: boolean;
+    artworkPaddingMm: number;
+  }
+
+  interface PlanningCurve {
+    type: 'curve';
+    widthMm: number;
+    lengthMm?: undefined;
+    innerRadiusMm: number;
+    angleDeg: number;
     reflectX: boolean;
     artworkPaddingMm: number;
   }
@@ -251,9 +297,10 @@ declare namespace SF {
     role: 'base' | 'tap';
     /** Place of the piece in driving order. */
     index: number;
-    label?: string;
+    /** B, T1, T2 … */
+    label: string;
     /** The piece's name. */
-    name?: string;
+    name: string;
   }
 
   /** The track between two feeds, and the test point half way along it. */

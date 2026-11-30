@@ -94,7 +94,7 @@ function contains(shape: BoardShape, p: Pt, tol = EPS) {
 // Union of axis-aligned boards. Only exposed edges enter clearance checks;
 // touching board seams are construction joins, not outside table boundaries.
 function contours(shape: BoardShape): Pt[][] {
-  if (cache.has(shape)) return cache.get(shape);
+  if (cache.has(shape)) return cache.get(shape)!;
   const xs = [...new Set<number>(shape.boards.flatMap(b => [b.x, b.x + b.lengthMm]))].sort((a, b) => a - b),
     ys = [...new Set<number>(shape.boards.flatMap(b => [b.y, b.y + b.widthMm]))].sort((a, b) => a - b),
     nx = xs.length - 1,
@@ -112,7 +112,7 @@ function contours(shape: BoardShape): Pt[][] {
     edges.push({ a, b });
     const k = key(a);
     if (!at.has(k)) at.set(k, []);
-    at.get(k).push(i);
+    at.get(k)!.push(i);
   }
   for (let y = 0; y < ny; y++)
     for (let x = 0; x < nx; x++)

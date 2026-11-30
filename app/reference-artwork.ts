@@ -170,7 +170,7 @@ async function prepare<I>(
   if (!source.referenceImage && !source.asset) return undefined;
   const reshape = needsRemap(previous, next);
   if (source.referenceImage && !reshape) return source.referenceImage;
-  const image = await load(source.referenceImage || source.asset);
+  const image = await load((source.referenceImage || source.asset)!);
   if (!stillCurrent()) return undefined;
   return reshape ? encode(remap(pixels(image), previous, next)) : capture(image);
 }

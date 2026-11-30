@@ -122,7 +122,7 @@ if (!app.requestSingleInstanceLock()) {
       }
       throw Error('Unknown update action.');
     } catch (e) {
-      return { error: e.message, code: e.code };
+      return { error: (e as NodeJS.ErrnoException).message, code: (e as NodeJS.ErrnoException).code };
     }
   });
   // macOS hands over files (Finder double-click, Dock) through this event, possibly before start-up.
@@ -140,7 +140,7 @@ if (!app.requestSingleInstanceLock()) {
           if (server?.options.startup) await server.options.startup.close();
           else await server?.store.close();
         } catch (e) {
-          log('Storage close failed: ' + e.message);
+          log('Storage close failed: ' + (e as Error).message);
         }
         await new Promise<void>(resolve => {
           if (!server) return resolve();
@@ -165,7 +165,7 @@ if (!app.requestSingleInstanceLock()) {
     if (shutdown?.done) return;
     event.preventDefault();
     close().finally(() => {
-      shutdown.done = true;
+      shutdown!.done = true;
       app.quit();
     });
   });
@@ -195,7 +195,7 @@ if (!app.requestSingleInstanceLock()) {
     } catch (e) {
       return fail(
         'SlotForge Circuit cannot save here',
-        `Circuit could not create its data folder:\n${where.workspace}\n\n${e.message}\n\n` +
+        `Circuit could not create its data folder:\n${where.workspace}\n\n${(e as Error).message}\n\n` +
           (where.mode === 'portable'
             ? 'Move the portable app to a folder you can write to, such as Documents or a USB drive.'
             : 'Check the folder permissions and try again.')
@@ -235,13 +235,13 @@ if (!app.requestSingleInstanceLock()) {
         options.onQuit = () => app.quit(); // Storage > Stop local app closes the desktop app.
         listening = { http: instance, options, store };
       } catch (e) {
-        if (e.code !== 'EADDRINUSE') {
+        if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE') {
           await store.close();
           throw e;
         }
       }
     }
-    server = listening;
+    server = listening!; // the last try takes any free port (0), so one listens
     origin = `http://127.0.0.1:${server.options.port}`;
     log(`Serving ${origin}/app/`);
     openWindow();
@@ -319,9 +319,10 @@ if (!app.requestSingleInstanceLock()) {
         const hash = intoApp(url);
         if (hash) {
           event.preventDefault();
-          win.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
-          if (win.isMinimized()) win.restore();
-          win.focus();
+          // NOTE: possibly null: this extra window can stay open after the main window closed.
+          win!.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
+          if (win!.isMinimized()) win!.restore();
+          win!.focus();
           child.close();
         } else if (!sameOrigin(url)) {
           event.preventDefault();
@@ -350,7 +351,7 @@ if (!app.requestSingleInstanceLock()) {
       closing = false;
       if (wasClosing && !closeRetried) {
         closeRetried = true;
-        win.webContents
+        win!.webContents
           .executeJavaScript(
             'window.LocalWorkspace ? LocalWorkspace.flush().then(() => true, () => false) : true',
             true
@@ -362,7 +363,7 @@ if (!app.requestSingleInstanceLock()) {
         return;
       }
       closeRetried = false;
-      const choice = dialog.showMessageBoxSync(win, {
+      const choice = dialog.showMessageBoxSync(win!, {
         type: 'question',
         buttons: ['Leave without saving', 'Stay'],
         defaultId: 1,
@@ -374,7 +375,7 @@ if (!app.requestSingleInstanceLock()) {
       if (choice === 0) event.preventDefault();
     });
     win.once('ready-to-show', () => {
-      if (!automated) win.show();
+      if (!automated) win!.show();
     });
     win.on('closed', () => {
       win = null;
@@ -384,9 +385,9 @@ if (!app.requestSingleInstanceLock()) {
       // Interface tests (desktop/ui-tests.cts) are only present in the source tree, not in builds.
       win.webContents.once('did-finish-load', () =>
         (require('./ui-tests.cts') as UiTestsModule)
-          .run(win, { app, where, origin, trackFiles, updateCheck })
-          .then(result => fs.writeFileSync(process.env.SLOTFORGE_UI_TESTS, JSON.stringify(result, null, 2)))
-          .catch(e => fs.writeFileSync(process.env.SLOTFORGE_UI_TESTS, JSON.stringify({ crashed: e.stack })))
+          .run(win!, { app, where, origin, trackFiles, updateCheck })
+          .then(result => fs.writeFileSync(process.env.SLOTFORGE_UI_TESTS!, JSON.stringify(result, null, 2)))
+          .catch(e => fs.writeFileSync(process.env.SLOTFORGE_UI_TESTS!, JSON.stringify({ crashed: e.stack })))
           .finally(() => app.quit())
       );
     trackFiles.handleDownloads(ses);
@@ -398,14 +399,14 @@ if (!app.requestSingleInstanceLock()) {
   // Automated check used by desktop/smoke.cts: report what the page shows, then quit.
   function smoke(resultFile: string) {
     const errors: string[] = [];
-    win.webContents.on('console-message', event => {
+    win!.webContents.on('console-message', event => {
       if (event.level === 'error') errors.push(event.message);
     });
-    win.webContents.once('did-finish-load', async () => {
+    win!.webContents.once('did-finish-load', async () => {
       let page = null;
       for (let i = 0; i < 60 && !(page?.storage || '').startsWith('Storage: disk'); i++) {
         await new Promise(r => setTimeout(r, 250));
-        page = await win.webContents
+        page = await win!.webContents
           .executeJavaScript(
             `({href: location.href, ready: document.readyState, title: document.title, storage: document.getElementById('storage-open')?.textContent, stop: document.getElementById('storage-stop')?.textContent, desktop: !!window.slotforgeDesktop, packs: document.querySelectorAll('#pack option').length})`
           )

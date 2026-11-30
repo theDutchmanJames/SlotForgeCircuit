@@ -7,12 +7,14 @@ const SPECIAL = /grid|pit|adapter|single|start|personal|counter|chicane|cross|la
 const divides = (whole: number, part: number) => part > 0 && Math.abs(whole / part - Math.round(whole / part)) < 1e-6;
 
 // The pack's everyday pieces: its standard straight and curve families by radius.
-/** A pack's standard straight and its two usual curve radii (null when the pack has none). */
+/** A pack's standard straight (undefined when it has none) and its two usual curve radii (null when it has none). */
 export interface TemplateParts {
-  straight: SF.PieceDefinition;
+  straight: SF.PieceDefinition | undefined;
   curve: SF.PieceDefinition | null;
   wideCurve: SF.PieceDefinition | null;
 }
+/** The pieces a template is built from: forPack() uses a template only when the pack has the ones it needs. */
+type TemplatePieces = { [K in keyof TemplateParts]: NonNullable<TemplateParts[K]> };
 /** A starting layout: the sequence of pieces it is made of. */
 export interface TemplateKind {
   id: string;
@@ -20,7 +22,7 @@ export interface TemplateKind {
   text: string;
   /** Needs the pack's wider curve. */
   needsWide?: boolean;
-  sequence: (parts: TemplateParts) => SF.PieceDefinition[];
+  sequence: (parts: TemplatePieces) => SF.PieceDefinition[];
 }
 /** A catalogue pack: its pieces by definition id. */
 type TemplatePack = { pieces: { id: string }[] };
@@ -38,20 +40,20 @@ function standardPieces(pack: TemplatePack, defs: SF.Definitions): TemplateParts
     );
   const straights = usable.filter(d => d.parameters.type === 'straight');
   const laneCounts = straights.map(d => d.parameters.laneCount);
-  const lanes = laneCounts.includes(2) ? 2 : laneCounts.sort((a, b) => b - a)[0];
+  const lanes = laneCounts.includes(2) ? 2 : laneCounts.sort((a, b) => b! - a!)[0]; // catalogue straights give a lane count
   const sameLanes = (d: SF.PieceDefinition) => d.parameters.laneCount === lanes;
   const straight =
     straights.filter(sameLanes).find(d => /standard/i.test(d.name)) ||
-    straights.filter(sameLanes).sort((a, b) => b.parameters.lengthMm - a.parameters.lengthMm)[0];
+    straights.filter(sameLanes).sort((a, b) => b.parameters.lengthMm! - a.parameters.lengthMm!)[0];
   const curves = usable.filter(
-    d => d.parameters.type === 'curve' && sameLanes(d) && divides(90, d.parameters.angleDeg)
+    d => d.parameters.type === 'curve' && sameLanes(d) && divides(90, d.parameters.angleDeg!)
   );
-  const radii = [...new Set<number>(curves.map(d => d.parameters.innerRadiusMm))].sort((a, b) => a - b);
+  const radii = [...new Set<number>(curves.map(d => d.parameters.innerRadiusMm!))].sort((a, b) => a - b);
   // Largest angle per radius means fewest pieces per corner.
   const family = (radius: number) =>
     curves
       .filter(d => d.parameters.innerRadiusMm === radius)
-      .sort((a, b) => b.parameters.angleDeg - a.parameters.angleDeg)[0] || null;
+      .sort((a, b) => b.parameters.angleDeg! - a.parameters.angleDeg!)[0] || null;
   const named = (n: number) => curves.find(d => new RegExp(`\\bR${n}\\b`).test(d.name))?.parameters.innerRadiusMm;
   const r2 = named(2) ?? radii[1] ?? radii[0],
     r3 = named(3) ?? radii[radii.indexOf(r2) + 1];
@@ -59,7 +61,7 @@ function standardPieces(pack: TemplatePack, defs: SF.Definitions): TemplateParts
 }
 
 const repeat = (d: SF.PieceDefinition, n: number): SF.PieceDefinition[] => Array(Math.max(0, Math.round(n))).fill(d);
-const turn = (curve: SF.PieceDefinition, degrees: number) => repeat(curve, degrees / curve.parameters.angleDeg);
+const turn = (curve: SF.PieceDefinition, degrees: number) => repeat(curve, degrees / curve.parameters.angleDeg!);
 
 const KINDS: TemplateKind[] = [
   {
@@ -109,14 +111,14 @@ function forPack(
     id: k.id,
     name: k.name,
     text: k.text,
-    definitionIds: k.sequence(parts).map(d => d.id),
+    definitionIds: k.sequence(parts as TemplatePieces).map(d => d.id),
   }));
 }
 
 // Places the pieces end to end, each joined to the previous piece's far end.
 function place(definitionIds: string[], defs: SF.Definitions, F: typeof Forge): SF.PlacedPiece[] {
   const items: SF.PlacedPiece[] = [];
-  let last: SF.PlacedPiece = null;
+  let last: SF.PlacedPiece | null = null;
   for (const id of definitionIds) {
     const d = defs[id];
     let p = F.pose(d, 0, 0);

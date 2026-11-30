@@ -29,12 +29,12 @@ function sectionEdges(d: SF.PieceDefinition, index: number): number[][] {
     ? F.Routed.Spline.crossSection(q, d.geometry, index)
     : q.type === 'straight'
       ? [
-          [index ? q.lengthMm : 0, 0],
-          [index ? q.lengthMm : 0, q.widthMm],
+          [index ? q.lengthMm! : 0, 0],
+          [index ? q.lengthMm! : 0, q.widthMm],
         ]
       : [
-          F.G.pt(q.innerRadiusMm, F.rad(index ? q.angleDeg : 0)),
-          F.G.pt(q.innerRadiusMm + q.widthMm, F.rad(index ? q.angleDeg : 0)),
+          F.G.pt(q.innerRadiusMm!, F.rad(index ? q.angleDeg! : 0)),
+          F.G.pt(q.innerRadiusMm! + q.widthMm, F.rad(index ? q.angleDeg! : 0)),
         ];
 }
 // Straight sections can swap sides without changing the route's direction.
@@ -47,9 +47,11 @@ function joinStraight(
   defs: SF.Definitions
 ): SF.PlacedPiece {
   const original = F.join(p, def, index, target),
-    other = defs[target.definitionId];
+    // A target without a definition id finds no definition: `other?.` below returns the plain join.
+    other = defs[target.definitionId!];
+  // Only read for a flowing section, which always has control points.
   const q = def.parameters,
-    c = q.controlPointsMm,
+    c = q.controlPointsMm!,
     straight =
       q.type === 'straight' ||
       (q.type === 'routed-spline' && !q.squeeze && c.every(v => Math.abs(cross(c[0], c[3], v)) < 1e-7));
@@ -62,7 +64,7 @@ function joinStraight(
     !target.placement
   )
     return original;
-  const edges = sectionEdges(other, target.index).map(q => F.point(q, target.placement)),
+  const edges = sectionEdges(other, target.index).map(q => F.point(q, target.placement!)),
     score = (pose: SF.Pose) => {
       const a = sectionEdges(def, index).map(q => F.point(q, pose));
       return Math.min(F.dist(a[0], edges[0]) + F.dist(a[1], edges[1]), F.dist(a[0], edges[1]) + F.dist(a[1], edges[0]));
@@ -77,7 +79,7 @@ function reflow(
   items: SF.PlacedPiece[],
   defs: SF.Definitions,
   replacements: Map<string, SF.PieceDefinition>,
-  anchorId?: string,
+  anchorId?: string | null,
   flips = new Map<string, boolean>()
 ) {
   const nextDefs = { ...defs },
@@ -87,14 +89,15 @@ function reflow(
     visited = new Set<string>();
   for (const [id, d] of replacements) {
     nextDefs[d.id] = d;
-    byId.get(id).definitionId = d.id;
-    if (flips.has(id)) byId.get(id).flip = flips.get(id);
+    byId.get(id)!.definitionId = d.id;
+    if (flips.has(id)) byId.get(id)!.flip = flips.get(id)!;
   }
   const seeds = [...replacements.keys()].sort((a, b) => (a === anchorId ? -1 : b === anchorId ? 1 : 0));
   for (const id of seeds) {
     if (visited.has(id)) continue;
-    const seed = byId.get(id),
-      previous = items.find(p => p.id === id),
+    // Replacements are keyed by the ids of placed pieces.
+    const seed = byId.get(id)!,
+      previous = items.find(p => p.id === id)!,
       oldPort = F.ports(previous, defs)[0],
       newPort = F.ports(seed, nextDefs)[0];
     seed.x += oldPort.position[0] - newPort.position[0];
@@ -102,11 +105,11 @@ function reflow(
     visited.add(id);
     const queue = [seed];
     while (queue.length) {
-      const p = queue.shift();
+      const p = queue.shift()!;
       for (const port of F.ports(p, nextDefs)) {
         const link = old.links.get(p.id + ':' + port.index);
         if (!link || visited.has(link.pieceId)) continue;
-        const child = byId.get(link.pieceId);
+        const child = byId.get(link.pieceId)!;
         if (!nextDefs[child.definitionId].parameters.routed) continue;
         const childPort = F.ports(child, nextDefs)[link.index];
         if (!F.compatible(childPort, port)) continue;
@@ -160,7 +163,7 @@ function polygonBounds(poly: Vec[]) {
   }
   return [x, y, xx - x, yy - y];
 }
-function arcExtrema(segment: SF.LaneSegment, placement: SF.Pose): SF.Point[] {
+function arcExtrema(segment: SF.ArcSegment, placement: SF.Pose): SF.Point[] {
   const angles = [segment.startAngleDeg, segment.startAngleDeg + segment.sweepDeg],
     sign = Math.sign(segment.sweepDeg) || 1;
   for (const world of [0, 90, 180, 270]) {
@@ -249,7 +252,7 @@ function checks(items: SF.PlacedPiece[], defs: SF.Definitions, table?: SpaceGuid
     );
   const tooTight = roads.filter(p =>
     F.Routed.minimumRadii(defs[p.definitionId]).some(
-      r => r !== null && r < defs[p.definitionId].parameters.routed.minRadiusMm
+      r => r !== null && r < defs[p.definitionId].parameters.routed!.minRadiusMm
     )
   );
   if (tooTight.length)
@@ -264,13 +267,13 @@ function checks(items: SF.PlacedPiece[], defs: SF.Definitions, table?: SpaceGuid
       poly = F.outline(d).map(q => F.point(q, p)),
       extrema =
         q.type === 'curve'
-          ? [q.innerRadiusMm, q.innerRadiusMm + q.widthMm].flatMap(radiusMm =>
-              arcExtrema({ ...d.geometry.lanePaths[0].segments[0], radiusMm }, p)
+          ? [q.innerRadiusMm!, q.innerRadiusMm! + q.widthMm].flatMap(radiusMm =>
+              arcExtrema({ ...(d.geometry.lanePaths[0].segments[0] as SF.ArcSegment), radiusMm }, p)
             )
           : poly;
     return { p, poly, extrema, b: F.bounds([p], defs) };
   });
-  const tabletop = roads.filter(p => defs[p.definitionId].parameters.routed.constructionMode === 'table');
+  const tabletop = roads.filter(p => defs[p.definitionId].parameters.routed!.constructionMode === 'table');
   if (table) {
     const outside = outlines.filter(
       ({ extrema, poly }) =>
@@ -289,7 +292,7 @@ function checks(items: SF.PlacedPiece[], defs: SF.Definitions, table?: SpaceGuid
     const close: string[] = [];
     for (const p of tabletop) {
       const d = defs[p.definitionId],
-        s = d.parameters.routed;
+        s = d.parameters.routed!;
       for (const [index, clearance] of [
         [0, s.innerClearanceMm],
         [s.laneCount - 1, s.outerClearanceMm],
@@ -384,21 +387,22 @@ function checks(items: SF.PlacedPiece[], defs: SF.Definitions, table?: SpaceGuid
         ? F.Routed.Spline.crossSection(q, d.geometry, index)
         : q.type === 'straight'
           ? [
-              [index ? q.lengthMm : 0, 0],
-              [index ? q.lengthMm : 0, q.widthMm],
+              [index ? q.lengthMm! : 0, 0],
+              [index ? q.lengthMm! : 0, q.widthMm],
             ]
           : [
-              F.G.pt(q.innerRadiusMm, F.rad(index ? q.angleDeg : 0)),
-              F.G.pt(q.innerRadiusMm + q.widthMm, F.rad(index ? q.angleDeg : 0)),
+              F.G.pt(q.innerRadiusMm!, F.rad(index ? q.angleDeg! : 0)),
+              F.G.pt(q.innerRadiusMm! + q.widthMm, F.rad(index ? q.angleDeg! : 0)),
             ]
     ).map(v => F.point(v, p));
   };
   for (const a of net.all) {
     const b = net.links.get(a.pieceId + ':' + a.index);
     if (!b) continue;
-    const pa = items.find(p => p.id === a.pieceId),
-      pb = items.find(p => p.id === b.pieceId);
-    if ([pa, pb].some(p => defs[p.definitionId].parameters.routed.constructionMode === 'table')) continue;
+    // Both ends belong to placed routed pieces (the network is built from them).
+    const pa = items.find(p => p.id === a.pieceId)!,
+      pb = items.find(p => p.id === b.pieceId)!;
+    if ([pa, pb].some(p => defs[p.definitionId].parameters.routed!.constructionMode === 'table')) continue;
     const key = [a.pieceId + ':' + a.index, b.pieceId + ':' + b.index].sort().join('|');
     if (done.has(key)) continue;
     done.add(key);
@@ -416,7 +420,7 @@ function checks(items: SF.PlacedPiece[], defs: SF.Definitions, table?: SpaceGuid
         ' join(s) have a step in the surface edges. Equal verges avoid this; blend unequal verges during construction.'
     );
   const proud = roads.filter(p => {
-    const s = defs[p.definitionId].parameters.routed;
+    const s = defs[p.definitionId].parameters.routed!;
     return s.conductorThicknessMm + s.adhesiveThicknessMm - (s.conductor === 'tape' ? 0 : s.recessDepthMm) > 0.05;
   });
   if (proud.length)
@@ -452,7 +456,7 @@ function bridgeDraft(items: SF.PlacedPiece[], defs: SF.Definitions, selectedIds:
     h = length / 3,
     exit = F.rad(b.angle + 180 - a.angle);
   return {
-    settings: defs[roads[0].definitionId].parameters.routed,
+    settings: defs[roads[0].definitionId].parameters.routed!,
     controlPointsMm: [[0, 0], [h, 0], [end[0] - h * Math.cos(exit), end[1] - h * Math.sin(exit)], end],
     pose: { x: a.position[0], y: a.position[1], angle: a.angle, flip: false },
     targets: [a, b],
@@ -481,7 +485,7 @@ function openRoutedChain(items: SF.PlacedPiece[], defs: SF.Definitions) {
   const visited = new Set<string>(),
     queue = [roads[0].id];
   while (queue.length) {
-    const id = queue.shift();
+    const id = queue.shift()!;
     if (visited.has(id)) continue;
     visited.add(id);
     for (const port of net.all.filter(p => p.pieceId === id)) {
@@ -512,7 +516,7 @@ function fittedConnection(a: Port, b: Port, settings: SF.RoutedProfile, flip: bo
   ];
   // Try a bounded set of handle lengths. Prefer the user's minimum radius;
   // if it cannot be met, keep the valid candidate with the gentlest tight bend.
-  let best: number[][] = null,
+  let best: number[][] | null = null,
     score = -Infinity;
   for (const [u, v] of [
     [1 / 3, 1 / 3],
@@ -545,9 +549,13 @@ function fittedConnection(a: Port, b: Port, settings: SF.RoutedProfile, flip: bo
     targets: [a, b],
   };
 }
-function closeLoopDraft(items: SF.PlacedPiece[], defs: SF.Definitions, replaceId: string = null): RoutedConnection {
+function closeLoopDraft(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  replaceId: string | null = null
+): RoutedConnection {
   const { roads, net } = openRoutedChain(items, defs);
-  let a: Port, b: Port, source: SF.PlacedPiece, flip: boolean;
+  let a: Port, b: Port, source: SF.PlacedPiece | undefined, flip: boolean;
   if (replaceId) {
     source = roads.find(p => p.id === replaceId);
     if (!source) throw Error('Select one routed section at an open end to reshape.');
@@ -564,12 +572,13 @@ function closeLoopDraft(items: SF.PlacedPiece[], defs: SF.Definitions, replaceId
   } else {
     if (items.length >= 500) throw Error('The layout already has 500 pieces. Reshape an end section instead.');
     [a, b] = net.open;
-    source = roads.find(p => p.id === a.pieceId);
+    // An open end belongs to one of the routed pieces.
+    source = roads.find(p => p.id === a.pieceId)!;
     flip = Boolean(
       (source.flip ? 1 : 0) ^ (defs[source.definitionId].parameters.type === 'curve' ? 1 : 0) ^ (a.index === 0 ? 1 : 0)
     );
   }
-  const connection = fittedConnection(a, b, defs[source.definitionId].parameters.routed, flip);
+  const connection = fittedConnection(a, b, defs[source.definitionId].parameters.routed!, flip);
   return {
     ...connection,
     ...(replaceId && defs[source.definitionId].parameters.squeeze
@@ -585,15 +594,15 @@ function connectionPlacement(
   defs: SF.Definitions,
   connection: RoutedConnection,
   d: SF.PieceDefinition,
-  previous: SF.PlacedPiece = null
+  previous: SF.PlacedPiece | null = null
 ): SF.PlacedPiece {
   const p = { ...(previous || F.pose(d)), ...connection.pose, definitionId: d.id },
     targets = connection.targets.map(t => items.find(p => p.id === t.pieceId));
   if (previous?.elevation || targets.some(p => p?.elevation) || connection.targets.some(t => t.heightMm)) {
-    const base = F.Elevation.settings(previous?.elevation, d.parameters.routed.boardThicknessMm),
-      settings = targets
-        .filter(Boolean)
-        .map(p => F.Elevation.settings(p.elevation, defs[p.definitionId].parameters.routed?.boardThicknessMm || 10));
+    const base = F.Elevation.settings(previous?.elevation, d.parameters.routed!.boardThicknessMm),
+      settings = (targets.filter(Boolean) as SF.PlacedPiece[]).map(p =>
+        F.Elevation.settings(p.elevation, defs[p.definitionId].parameters.routed?.boardThicknessMm || 10)
+      );
     p.elevation = {
       ...base,
       startMm: connection.targets[0].heightMm || 0,

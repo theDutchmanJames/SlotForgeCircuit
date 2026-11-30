@@ -160,7 +160,7 @@ function kindOf(edition: Edition = {}) {
   if (platform === 'linux') return appImage ? 'appimage' : 'deb';
   return null;
 }
-const KIND_LABEL: Record<ReturnType<typeof kindOf>, string> = {
+const KIND_LABEL: Record<NonNullable<ReturnType<typeof kindOf>>, string> = {
   setup: 'Windows · installer',
   portable: 'Windows · portable app',
   mac: 'macOS',
@@ -177,7 +177,7 @@ function fileFor(latest: Release | null, edition: Edition = {}, prefix = PREFIX)
     mac: ['mac-universal.dmg', `mac-${arch}.dmg`],
     appimage: [`linux-${arch === 'x64' ? 'x86_64' : arch}.AppImage`],
     deb: [`linux-${arch === 'x64' ? 'amd64' : arch}.deb`],
-  }[kind];
+  }[kind!]; // no kind finds nothing: checked below
   if (!wanted) return null;
   for (const end of wanted) {
     const found = latest.assets.find(a => a.name === `${prefix}-${latest.version}-${end}`);
@@ -222,7 +222,7 @@ class UpdateCheck {
       this.repo = repository(o.homepage);
     } catch (e) {
       this.repo = null; // Never stop the app from opening over this; Settings explains it.
-      this.unavailable = e.message;
+      this.unavailable = (e as Error).message;
     }
     this.fetch = o.fetch;
     this.automatic = o.automatic !== false;
@@ -297,7 +297,7 @@ class UpdateCheck {
       automatic: this.automatic && !!this.repo,
       current: this.current,
       kind,
-      kindLabel: KIND_LABEL[kind] || null,
+      kindLabel: KIND_LABEL[kind!] || null,
       latest: newer ? { version: latest.version, publishedAt: latest.publishedAt, notes: latest.notes, file } : null,
       upToDate: !!latest && !newer,
       // The pop-up: only once the file for this copy is attached to the release (the macOS and
@@ -322,7 +322,7 @@ class UpdateCheck {
 
   /** Resolves with the status after the check has finished (checking is false by then). */
   check() {
-    if (!this.repo) return Promise.reject(fault(this.unavailable, 'NO_REPOSITORY'));
+    if (!this.repo) return Promise.reject(fault(this.unavailable!, 'NO_REPOSITORY'));
     if (this.stopped) return Promise.reject(fault(`${this.app} is closing.`));
     if (!this.checking) {
       this.checking = this.request().finally(() => {
@@ -376,7 +376,7 @@ class UpdateCheck {
       }
       found = release(json, this.prefix);
     } catch (e) {
-      this.state.lastError = e.message;
+      this.state.lastError = (e as Error).message;
       try {
         this.persist();
       } catch {
@@ -422,7 +422,8 @@ class UpdateCheck {
   /** The release page: built from the repository and the validated version tag only. */
   releaseUrl() {
     if (!this.status().latest) throw fault('There is no newer version to download.');
-    return pageUrl(this.repo, this.state.latest.tag);
+    // NOTE: possibly null: a saved newer release with no repository (unusable homepage) gives github.com/null.
+    return pageUrl(this.repo!, this.state.latest!.tag);
   }
 
   setDownload(next: Download) {
@@ -447,12 +448,12 @@ class UpdateCheck {
     this.downloadController = controller;
     let stall: ReturnType<typeof setTimeout> | null = null;
     const watch = () => {
-      clearTimeout(stall);
+      clearTimeout(stall!); // null does nothing
       stall = setTimeout(() => controller.abort(), STALL_MS);
     };
     this.setDownload({
       state: 'downloading',
-      version: s.latest.version,
+      version: s.latest!.version,
       name: file.name,
       received: 0,
       total: file.size,
@@ -462,7 +463,7 @@ class UpdateCheck {
       watch();
       let response;
       try {
-        response = await this.fetch(fileUrl(this.repo, this.state.latest.tag, file.name), {
+        response = await this.fetch(fileUrl(this.repo!, this.state.latest!.tag, file.name), {
           headers: { 'User-Agent': this.agent },
           signal: controller.signal,
         });
@@ -503,7 +504,7 @@ class UpdateCheck {
       if (file.sha256 && hash.digest('hex') !== file.sha256)
         throw fault('The downloaded file does not match the release. It was removed; try again.', 'BAD_FILE');
       fs.renameSync(part, target);
-      this.setDownload({ state: 'done', version: s.latest.version, name: file.name, file: target, total: file.size });
+      this.setDownload({ state: 'done', version: s.latest!.version, name: file.name, file: target, total: file.size });
       return this.status();
     } catch (e) {
       const cancelled = controller.signal.aborted && this.download.cancelled;
@@ -511,11 +512,11 @@ class UpdateCheck {
         ? 'Download cancelled.'
         : controller.signal.aborted && !this.stopped
           ? 'The download stopped. Check the internet connection and try again.'
-          : e.message;
+          : (e as Error).message;
       this.setDownload({ state: cancelled ? 'idle' : 'failed', name: file.name, error: cancelled ? null : message });
-      throw fault(message, cancelled ? 'CANCELLED' : e.code);
+      throw fault(message, cancelled ? 'CANCELLED' : (e as NodeJS.ErrnoException).code);
     } finally {
-      clearTimeout(stall);
+      clearTimeout(stall!); // null does nothing
       if (out !== null)
         try {
           fs.closeSync(out);

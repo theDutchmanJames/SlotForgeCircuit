@@ -10,22 +10,23 @@ function check(name: string, fn: () => void) {
   fn();
   checks.push({ name, result: 'passed' });
 }
-function near(a: number, b: number) {
-  assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`);
+// a, b: computed or stored values; a missing one gives NaN, which fails the check.
+function near(a: number | undefined, b: number | undefined) {
+  assert.ok(Math.abs(a! - b!) < 1e-5, `${a} != ${b}`);
 }
 const base = { type: 'curve', innerRadiusMm: 200, widthMm: 198, angleDeg: 60, laneCount: 2, laneSpacingMm: 100 };
 check('Lane spacing is independent of road width', () => {
   const g = G.derive(base);
-  near(g.lanePaths[0].segments[0].radiusMm, 249);
-  near(g.lanePaths[1].segments[0].radiusMm, 349);
+  near((g.lanePaths[0].segments[0] as SF.ArcSegment).radiusMm, 249);
+  near((g.lanePaths[1].segments[0] as SF.ArcSegment).radiusMm, 349);
   const h = G.derive({ ...base, laneSpacingMm: 90 });
-  near(h.lanePaths[0].segments[0].radiusMm, 254);
+  near((h.lanePaths[0].segments[0] as SF.ArcSegment).radiusMm, 254);
   assert.equal(h.outlineSvgPath, g.outlineSvgPath);
   near(g.lanePaths[1].lengthMm - g.lanePaths[0].lengthMm, (100 * Math.PI) / 3);
 });
 check('Six 60 degree arcs reproduce full-circle lane lengths', () => {
   const g = G.derive(base);
-  for (const lane of g.lanePaths) near(6 * lane.lengthMm, 2 * Math.PI * lane.segments[0].radiusMm);
+  for (const lane of g.lanePaths) near(6 * lane.lengthMm, 2 * Math.PI * (lane.segments[0] as SF.ArcSegment).radiusMm);
 });
 check('Connector slot positions match paths', () => {
   const g = G.derive(base);
@@ -37,7 +38,7 @@ check('Connector slot positions match paths', () => {
 check('Nested curves share a boundary on the nominal grid', () => {
   const inner = G.resolve({ ...base, widthMm: 200 }),
     outer = G.resolve({ ...base, widthMm: 200, innerRadiusMm: 400 });
-  near(inner.innerRadiusMm + inner.widthMm, outer.innerRadiusMm);
+  near(inner.innerRadiusMm! + inner.widthMm!, outer.innerRadiusMm);
 });
 check('Invalid and ambiguous dimensions rejected', () => {
   for (const patch of [
@@ -72,8 +73,8 @@ check('Catalogue references, capability flags and assets are valid', () => {
       assert.equal(p.capabilities.nominalLaneLength, false);
     } else G.derive(p.geometry.parameters);
     if (p.mirror.mode === 'counterpart') {
-      assert.ok(ids.has(p.mirror.pieceId));
-      assert.equal(pack.pieces.find(q => q.id === p.mirror.pieceId).mirror.pieceId, p.id);
+      assert.ok(ids.has(p.mirror.pieceId!));
+      assert.equal(pack.pieces.find(q => q.id === p.mirror.pieceId)!.mirror.pieceId, p.id);
     }
   }
   for (const p of pack.products)

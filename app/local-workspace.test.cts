@@ -67,9 +67,9 @@ test('Listing and previewing library records cannot replace an editor revision b
   await api.list();
   await api.get('design');
   await assert.rejects(api.putDesign({ title: 'My unsaved edits' }, 'opened-revision'), /Stale design/);
-  assert.equal(calls.at(-1).body.expectedRevision, 'opened-revision');
+  assert.equal(calls.at(-1)!.body.expectedRevision, 'opened-revision');
   await api.remove('design', 'delete-dialog-revision');
-  assert.equal(calls.at(-1).body.expectedRevision, 'delete-dialog-revision');
+  assert.equal(calls.at(-1)!.body.expectedRevision, 'delete-dialog-revision');
 });
 test('Queued saves snapshot data and source at invocation, including when another save is pending', async () => {
   let release: (value?: unknown) => void;
@@ -92,7 +92,7 @@ test('Queued saves snapshot data and source at invocation, including when anothe
   data.title = 'Mutated later';
   source.revision = 'Mutated later';
   assert.equal(api.unsaved, true);
-  release();
+  release!();
   await Promise.all([first, second]);
   const puts = calls.filter(c => c.endpoint === 'current' && c.method === 'PUT');
   assert.equal(puts[1].body.data.title, 'Second');
@@ -125,7 +125,7 @@ test('A failed autosave prevents shutdown; a successful retry clears the unsaved
   await api.putCurrent({ title: 'Keep my work' });
   assert.equal(api.unsaved, false);
   await api.quit();
-  assert.equal(calls.at(-1).endpoint, 'quit');
+  assert.equal(calls.at(-1)!.endpoint, 'quit');
 });
 test('A conflict remains blocked until reload and cannot be cleared by a blind retry', async () => {
   const { api, calls } = client(
@@ -167,17 +167,17 @@ test('Shutdown also drains saves appended while an earlier save is still pending
   const first = api.putCurrent({ title: 'First' }),
     quit = api.quit(),
     second = api.putCurrent({ title: 'Second' });
-  releaseFirst();
+  releaseFirst!();
   await first;
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(
     calls.some(c => c.endpoint === 'quit'),
     false
   );
-  releaseSecond();
+  releaseSecond!();
   await second;
   await quit;
-  assert.equal(calls.at(-1).endpoint, 'quit');
+  assert.equal(calls.at(-1)!.endpoint, 'quit');
   assert.equal(api.current.title, 'Second');
 });
 
@@ -218,7 +218,7 @@ test('Client waits for visible migration completion before reading saved data', 
     calls.some(c => c.endpoint === 'current' || c.endpoint === 'packs'),
     false
   );
-  finish();
+  finish!();
   await opening;
   assert.equal(api.mode, 'disk');
   assert.equal(
@@ -249,5 +249,5 @@ test('Client startup failure blocks editor access but still lets users stop the 
     false
   );
   await api.quit();
-  assert.equal(calls.at(-1).endpoint, 'quit');
+  assert.equal(calls.at(-1)!.endpoint, 'quit');
 });

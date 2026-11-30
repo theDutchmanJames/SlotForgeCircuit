@@ -39,17 +39,17 @@ async function run(initial: StartupStatus, request: Request) {
     heading.textContent = 'Your library needs attention';
     message.textContent =
       'Circuit could not finish opening your saved workspace. The editor has been kept closed; nothing was reset.';
-    details.textContent = error.message;
+    details.textContent = (error as Error).message;
     stop.hidden = false;
     stop.onclick = async () => {
       stop.disabled = true;
       try {
         await request('quit', 'POST', {});
         details.textContent =
-          error.message +
+          (error as Error).message +
           ' Local app stopped. Keep the complete data folder and report this error before trying again.';
       } catch (e) {
-        details.textContent = error.message + ' ' + e.message;
+        details.textContent = (error as Error).message + ' ' + (e as Error).message;
         stop.disabled = false;
       }
     };

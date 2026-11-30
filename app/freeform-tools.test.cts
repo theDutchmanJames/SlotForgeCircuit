@@ -13,8 +13,8 @@ test('one spacing envelope crosses multiple spans without resetting at each join
     out = A.spacing(model, profile, model.nodes[0].id, model.nodes[2].id, { mode: 'squeeze', spacingMm: 70 }),
     d = FF.definition(out.model, profile);
   assert.ok(d.geometry.valid);
-  assert.deepEqual(out.model.nodes[0].squeeze.domain, [0, 0.5]);
-  assert.deepEqual(out.model.nodes[1].squeeze.domain, [0.5, 1]);
+  assert.deepEqual(out.model.nodes[0].squeeze!.domain, [0, 0.5]);
+  assert.deepEqual(out.model.nodes[1].squeeze!.domain, [0.5, 1]);
   assert.equal(model.nodes[0].squeeze, undefined);
   const raw = I.prepare({
     format: 'slotforge.layout',
@@ -36,8 +36,8 @@ test('asymmetric peak and finite transition are continuous across the closing se
     }),
     d = FF.definition(out.model, profile);
   assert.ok(d.geometry.valid);
-  assert.equal(out.model.nodes[3].squeeze.domain[0], 0);
-  assert.equal(out.model.nodes[0].squeeze.domain[1], 1);
+  assert.equal(out.model.nodes[3].squeeze!.domain[0], 0);
+  assert.equal(out.model.nodes[0].squeeze!.domain[1], 1);
   assert.equal(out.model.nodes[1].squeeze, undefined);
   assert.throws(
     () =>
@@ -80,9 +80,9 @@ test('FreeForm ramp adds shape-preserving subdivisions and exact terminal height
     before = FF.definition(model, profile),
     after = FF.definition(out.model, profile);
   assert.ok(out.model.nodes.length > model.nodes.length);
-  assert.equal(out.model.nodes.find(n => n.id === model.nodes[2].id).heightMm, 120);
+  assert.equal(out.model.nodes.find(n => n.id === model.nodes[2].id)!.heightMm, 120);
   assert.ok(out.maxGradientPct > 0);
-  assert.ok(Math.abs(before.geometry.reference.lengthMm - after.geometry.reference.lengthMm) < 0.1);
+  assert.ok(Math.abs(before.geometry.reference!.lengthMm - after.geometry.reference!.lengthMm) < 0.1);
 });
 test('routed oval converts to a closed editable circuit with explicit approximation', () => {
   const m = F.validateLayout(
@@ -107,8 +107,8 @@ test('ramp remaps the timing mark through every exact split without moving it', 
     point = F.Routed.Spline.evaluate(FF.controls(model, 0), mark.t).p,
     out = A.ramp(model, profile, model.nodes[0].id, model.nodes[2].id, 0, 80),
     mapped = A.remapMark(mark, out.splits),
-    index = out.model.nodes.findIndex(n => n.id === mapped.nodeId),
-    after = F.Routed.Spline.evaluate(FF.controls(out.model, index), mapped.t).p;
+    index = out.model.nodes.findIndex(n => n.id === mapped!.nodeId),
+    after = F.Routed.Spline.evaluate(FF.controls(out.model, index), mapped!.t).p;
   assert.ok(F.dist(point, after) < 1e-6);
   assert.equal(mark.t, 0.72);
 });
@@ -124,7 +124,7 @@ test('continuous spacing preserves slot tangents across converted straight-to-ar
       transition: 0.4,
     });
   assert.ok(FF.definition(out.model, c.profile).geometry.valid);
-  assert.equal(out.model.nodes[0].squeeze.envelope.stops.length, 1);
+  assert.equal(out.model.nodes[0].squeeze!.envelope!.stops!.length, 1);
 });
 test('conversion preserves deck/headroom settings and rejects inconsistent construction', () => {
   const m = F.validateLayout(
@@ -134,10 +134,10 @@ test('conversion preserves deck/headroom settings and rejects inconsistent const
     p => (p.elevation = { ...F.Elevation.settings(), startMm: 100, endMm: 100, thicknessMm: 18, clearanceMm: 70 })
   );
   const c = A.convert(m.pieces, m.definitions);
-  assert.equal(c.model.elevation.thicknessMm, 18);
-  assert.equal(c.model.elevation.clearanceMm, 70);
+  assert.equal(c.model.elevation!.thicknessMm, 18);
+  assert.equal(c.model.elevation!.clearanceMm, 70);
   assert.ok(c.model.nodes.every(n => n.heightMm === 100));
-  m.pieces[0].elevation.thicknessMm = 20;
+  m.pieces[0].elevation!.thicknessMm = 20;
   assert.throws(() => A.convert(m.pieces, m.definitions), /deck thickness/);
 });
 test('continuous spacing rejects malformed envelope metadata instead of normalizing it away', () => {

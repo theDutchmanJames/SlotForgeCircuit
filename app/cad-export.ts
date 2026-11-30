@@ -111,13 +111,13 @@ function edge(d: SF.PieceDefinition, offset: number): LocalPath {
     return {
       points: [
         [0, offset],
-        [p.lengthMm, offset],
+        [p.lengthMm!, offset],
       ],
       bulges: [0, 0],
     };
   if (p.type === 'curve') {
-    const r = p.innerRadiusMm + offset;
-    return { points: [F.G.pt(r, 0), F.G.pt(r, F.rad(p.angleDeg))], bulges: [Math.tan(F.rad(p.angleDeg) / 4), 0] };
+    const r = p.innerRadiusMm! + offset;
+    return { points: [F.G.pt(r, 0), F.G.pt(r, F.rad(p.angleDeg!))], bulges: [Math.tan(F.rad(p.angleDeg!) / 4), 0] };
   }
   const points = S.edgePoints(p, d.geometry, offset);
   return { points, bulges: points.map(() => 0) };
@@ -140,7 +140,7 @@ function routedProfiles(roads: SF.PlacedPiece[], defs: SF.Definitions) {
   const seen = new Map<string, Record<string, unknown>>();
   for (const placement of roads) {
     const q = defs[placement.definitionId].parameters,
-      s = q.routed,
+      s = q.routed!,
       profile: Record<string, unknown> = {};
     for (const key of PROFILE_FIELDS) if (s[key] !== undefined) profile[key] = s[key];
     // The whole road surface (FreeForm keeps its road width here too), rounded like the heights.
@@ -169,7 +169,7 @@ function pieceHeights(placement: SF.PlacedPiece, d: SF.PieceDefinition) {
   if (p.type === 'freeform') {
     const ref = g.reference;
     for (let i = 0; i < g.lanePaths.length; i++) {
-      const points = g.lanePaths[i].segments[0].points;
+      const points = (g.lanePaths[i].segments[0] as SF.PolylineSegment).points;
       lanes.push({
         points,
         heights:
@@ -186,18 +186,20 @@ function pieceHeights(placement: SF.PlacedPiece, d: SF.PieceDefinition) {
       });
     }
   } else {
-    const s = F.Elevation.settings(placement.elevation, p.routed.boardThicknessMm || 10),
+    const s = F.Elevation.settings(placement.elevation, p.routed!.boardThicknessMm || 10),
       at = (t: number) => F.Elevation.at(s, t);
-    for (const offset of p.laneOffsetsMm) {
+    for (const offset of p.laneOffsetsMm!) {
       if (p.type === 'straight' || p.type === 'curve') {
-        const length = p.type === 'straight' ? p.lengthMm : F.rad(p.angleDeg) * (p.innerRadiusMm + offset),
+        const length = p.type === 'straight' ? p.lengthMm! : F.rad(p.angleDeg!) * (p.innerRadiusMm! + offset),
           n = Math.max(1, Math.ceil(length / HEIGHT_SPACING_MM)),
           points: Vec[] = [],
           heights: number[] = [];
         for (let k = 0; k <= n; k++) {
           const t = k / n;
           points.push(
-            p.type === 'straight' ? [p.lengthMm * t, offset] : F.G.pt(p.innerRadiusMm + offset, F.rad(p.angleDeg * t))
+            p.type === 'straight'
+              ? [p.lengthMm! * t, offset]
+              : F.G.pt(p.innerRadiusMm! + offset, F.rad(p.angleDeg! * t))
           );
           heights.push(at(t));
         }
@@ -263,7 +265,7 @@ function signature(path: CadPath) {
 function simplify(path: CadPath): CadPath {
   if (path.closed || path.points.length < 3 || path.bulges.some(Boolean)) return path;
   const a = path.points[0],
-    b = path.points.at(-1),
+    b = path.points.at(-1)!,
     length = F.dist(a, b);
   if (!length) return path;
   if (
@@ -306,15 +308,15 @@ function join(paths: CadPath[]) {
     nodes.push(point);
     const key = layer + '|' + cell.join(',');
     if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key).push(i);
+    buckets.get(key)!.push(i);
     return i;
   }
   const ends = open.map((p, i) => {
     const a = node(p.points[0], p.layer),
-      b = node(p.points.at(-1), p.layer);
+      b = node(p.points.at(-1)!, p.layer);
     for (const n of [a, b]) {
       if (!adj.has(n)) adj.set(n, []);
-      adj.get(n).push(i);
+      adj.get(n)!.push(i);
     }
     return [a, b];
   });
@@ -323,7 +325,7 @@ function join(paths: CadPath[]) {
   function trace(first: number, start: number) {
     let current = first,
       at = start,
-      out: CadPath = null;
+      out: CadPath | null = null;
     const origin = start;
     while (!used.has(current)) {
       used.add(current);
@@ -336,14 +338,14 @@ function join(paths: CadPath[]) {
         out.points.push(...part.points.slice(1));
         out.bulges.push(...part.bulges.slice(1));
       }
-      if (next === origin && adj.get(next).length === 2) {
+      if (next === origin && adj.get(next)!.length === 2) {
         out.closed = true;
         out.points.pop();
         out.bulges.pop();
         break;
       }
-      if (adj.get(next).length !== 2) break;
-      const candidate = adj.get(next).find(i => !used.has(i));
+      if (adj.get(next)!.length !== 2) break;
+      const candidate = adj.get(next)!.find(i => !used.has(i));
       if (candidate === undefined) break;
       at = next;
       current = candidate;
@@ -353,7 +355,7 @@ function join(paths: CadPath[]) {
   for (let i = 0; i < open.length; i++)
     if (!used.has(i)) {
       const [a, b] = ends[i];
-      if (adj.get(a).length !== 2 || adj.get(b).length !== 2) trace(i, adj.get(a).length !== 2 ? a : b);
+      if (adj.get(a)!.length !== 2 || adj.get(b)!.length !== 2) trace(i, adj.get(a)!.length !== 2 ? a : b);
     }
   for (let i = 0; i < open.length; i++) if (!used.has(i)) trace(i, ends[i][0]);
   return { paths: result, duplicates, junctions: [...adj.values()].filter(v => v.length > 2).length };
@@ -404,7 +406,7 @@ function info(raw: any) {
     routedSections: roads.length,
     excluded: model.pieces.length - roads.length,
     surfacesAvailable: roads.some(
-      p => model.definitions[p.definitionId].parameters.routed.constructionMode !== 'table'
+      p => model.definitions[p.definitionId].parameters.routed!.constructionMode !== 'table'
     ),
     tableAvailable: model.layout.workspace?.spaceGuide?.kind === 'table',
     timingAvailable: roads.some(p => p.id === model.layout.timing.startFinish?.pieceId),
@@ -449,10 +451,10 @@ function build(raw: any, requested?: any): CadDrawing {
   for (const placement of roads) {
     const d = defs[placement.definitionId],
       p = d.parameters,
-      s = p.routed;
+      s = p.routed!;
     if (p.type === 'freeform') {
       if (!d.geometry.valid) throw Error('Repair the invalid FreeForm draft before exporting construction geometry.');
-      const closed = p.freeform.closed,
+      const closed = p.freeform!.closed,
         put = (i: number, delta: number, layer: string) => {
           let points = F.FreeForm.edge(d, i, delta);
           if (closed) points = points.slice(0, -1);
@@ -474,7 +476,7 @@ function build(raw: any, requested?: any): CadDrawing {
       }
       continue;
     }
-    for (const offset of p.laneOffsetsMm) {
+    for (const offset of p.laneOffsetsMm!) {
       if (config.slots) add(edge(d, offset), placement, 'SLOT_CENTRES');
       if (config.slotEdges)
         for (const side of [-1, 1]) add(edge(d, offset + (side * s.slotWidthMm) / 2), placement, 'SLOT_EDGES');
@@ -496,8 +498,8 @@ function build(raw: any, requested?: any): CadDrawing {
         const ends = cap(placement, index),
           link = net.links.get(placement.id + ':' + index),
           other =
-            link && defs[byId.get(link.pieceId).definitionId].parameters.routed.constructionMode !== 'table'
-              ? cap(byId.get(link.pieceId), link.index)
+            link && defs[byId.get(link.pieceId)!.definitionId].parameters.routed!.constructionMode !== 'table'
+              ? cap(byId.get(link.pieceId)!, link.index)
               : null;
         if (
           other &&
@@ -525,17 +527,18 @@ function build(raw: any, requested?: any): CadDrawing {
       f = timing.fraction,
       ends =
         p.type === 'freeform'
-          ? F.FreeForm.crossSection(d, f)
+          ? // Valid: an invalid FreeForm draft stopped the export above.
+            F.FreeForm.crossSection(d, f)!
           : p.type === 'routed-spline'
             ? S.crossSection(p, d.geometry, f)
             : p.type === 'straight'
               ? [
-                  [f * p.lengthMm, 0],
-                  [f * p.lengthMm, p.widthMm],
+                  [f * p.lengthMm!, 0],
+                  [f * p.lengthMm!, p.widthMm],
                 ]
               : [
-                  F.G.pt(p.innerRadiusMm, F.rad(p.angleDeg * f)),
-                  F.G.pt(p.innerRadiusMm + p.widthMm, F.rad(p.angleDeg * f)),
+                  F.G.pt(p.innerRadiusMm!, F.rad(p.angleDeg! * f)),
+                  F.G.pt(p.innerRadiusMm! + p.widthMm, F.rad(p.angleDeg! * f)),
                 ];
     add({ points: ends, bulges: [0, 0] }, piece, 'TIMING_LINE');
   }
@@ -573,7 +576,7 @@ function build(raw: any, requested?: any): CadDrawing {
       'Height plan exported as XY projection only. Do not route overlapping bridge paths into a single flat board. Heights, ramp lengths and slopes are not encoded as 3D CAD; spot heights are carried in the file metadata for SlotForge Foundry.',
       ...F.Elevation.checks(pieces, defs, F).map(i => i.message)
     );
-  if (roads.some(p => defs[p.definitionId].parameters.routed.constructionMode === 'table'))
+  if (roads.some(p => defs[p.definitionId].parameters.routed!.constructionMode === 'table'))
     messages.unshift(
       'Tabletop routing has no separate piece outlines. Use the table outline for the board boundary; only slots and conductor geometry are exported for tabletop sections.'
     );

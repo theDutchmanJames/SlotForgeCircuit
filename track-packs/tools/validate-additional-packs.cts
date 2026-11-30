@@ -26,7 +26,7 @@ for (const dir of ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-au
   for (const product of p.products)
     for (const d of product.contents) {
       assert.ok(ids.has(d.pieceId));
-      assert.ok(Number.isInteger(d.quantity) && d.quantity > 0);
+      assert.ok(Number.isInteger(d.quantity) && d.quantity! > 0);
     }
   const result = {
     status: 'passed',

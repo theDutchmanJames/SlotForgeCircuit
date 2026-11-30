@@ -20,7 +20,7 @@ test('Imperial readouts convert millimetres, metres, sizes, ranges and speeds', 
 test('Text without metric measurements is left exactly as it was', () => {
   for (const s of ['Ratio 1:32', 'R2 / 30° curve', '30 min', 'Physical sizes in mm', '18 pieces', 'Lane 2', ''])
     assert.equal(U.convertText(s), s);
-  assert.equal(U.convertText(null), null);
+  assert.equal(U.convertText(null as never), null); // invalid on purpose
 });
 
 test('Below a metre lengths stay in inches; from a metre they use feet and inches', () => {

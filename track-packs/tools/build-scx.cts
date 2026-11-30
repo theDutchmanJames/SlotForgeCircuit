@@ -117,7 +117,7 @@ function add(id: string, name: string, category: string, v: Artwork, o: PieceOpt
   if (o.product !== false) product(o.sku || id, name, [component(id, o.qty ?? null)], o.productNotes || []);
   return p;
 }
-const component = (id: string, quantity: number): ProductComponent => ({ pieceId: 'scx:' + id, quantity });
+const component = (id: string, quantity: number | null): ProductComponent => ({ pieceId: 'scx:' + id, quantity });
 function product(sku: string, name: string, contents: ProductComponent[], notes: string[] = []) {
   products.push({ sku, name, contents, sourceIds: ['scx-2026'], notes });
 }
@@ -281,8 +281,8 @@ function shoulder(r: number | null = null, a = 45, striped = true): Artwork {
         : { type: 'curve-border', innerRadiusMm: 55 + r * W, widthMm: 48, angleDeg: a, side: 'outer' },
     g = G.derive(p);
   let body = P(g.outlineSvgPath, r !== null && r <= 2 ? '#a93b45' : '#929ba3', '#c0c5c7', 0.8),
-    kerb = r === null ? 'M 0 9 H 180' : arc(p.innerRadiusMm + 9, a),
-    wall = r === null ? 'M 0 45 H 180' : arc(p.innerRadiusMm + 45, a);
+    kerb = r === null ? 'M 0 9 H 180' : arc(p.innerRadiusMm! + 9, a),
+    wall = r === null ? 'M 0 45 H 180' : arc(p.innerRadiusMm! + 45, a);
   if (striped) body += P(kerb, 'none', '#ededdf', 15) + P(kerb, 'none', '#d73940', 15, 'stroke-dasharray="14 14"');
   body += P(wall, 'none', '#5a636e', 7) + P(wall, 'none', '#c4c8c9', 4);
   return { body, bounds: g.boundsMm };

@@ -97,7 +97,7 @@ function arrange(dialog: HTMLDialogElement) {
   }
   close?.classList.add('dlg-close');
   // The head always comes first (some windows had fields above their title).
-  const host = head.parentElement;
+  const host = head.parentElement!;
   if (host.firstElementChild !== head) host.prepend(head);
   // The foot: the keys on the left of the buttons.
   const foot = [...dialog.querySelectorAll('.dialog-actions')].pop();

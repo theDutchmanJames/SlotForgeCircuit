@@ -8,7 +8,7 @@ const test: typeof import('node:test') = require('node:test'),
   CAD: typeof import('./cad-export.ts') = require('./cad-export.ts'),
   C: typeof import('./routed-checks.ts') = require('./routed-checks.ts');
 const near = (a: number, b: number, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
-function section(overrides = {}, shape: number[][] = null, profile = {}) {
+function section(overrides = {}, shape: number[][] | null = null, profile = {}) {
   const s = R.settings({ ...R.defaults, laneCount: 4, innerClearanceMm: 50, outerClearanceMm: 75, ...profile });
   return F.validateDefinition(
     R.definition(
@@ -42,19 +42,22 @@ test('Squeeze reaches 80 mm, returns to 100 mm with unchanged endpoints and tang
     g = d.geometry,
     ls = g.lanePaths;
   for (let i = 0; i < 4; i++) {
-    const seg = ls[i].segments[0];
+    const seg = ls[i].segments[0] as SF.PolylineSegment;
     near(seg.points[0][1], -150 + i * 100);
-    near(seg.points.at(-1)[1], -150 + i * 100);
+    near(seg.points.at(-1)![1], -150 + i * 100);
     near(seg.headingsDeg[0], 0);
-    near(seg.headingsDeg.at(-1), 0);
+    near(seg.headingsDeg.at(-1)!, 0);
     near(seg.curvaturesPerMm[0], 0);
-    near(seg.curvaturesPerMm.at(-1), 0);
-    assert.ok(seg.lengthMm > 1200);
+    near(seg.curvaturesPerMm.at(-1)!, 0);
+    assert.ok(seg.lengthMm! > 1200);
   }
   for (let j = 0; j < g.parametersT.length; j++) {
-    const x = ls[0].segments[0].points[j][0];
+    const x = (ls[0].segments[0] as SF.PolylineSegment).points[j][0];
     for (let i = 0; i < 3; i++) {
-      const spacing = F.dist(ls[i].segments[0].points[j], ls[i + 1].segments[0].points[j]);
+      const spacing = F.dist(
+        (ls[i].segments[0] as SF.PolylineSegment).points[j],
+        (ls[i + 1].segments[0] as SF.PolylineSegment).points[j]
+      );
       assert.ok(spacing >= 80 - 1e-6 && spacing <= 100 + 1e-6);
       if (x >= 300 && x <= 900) near(spacing, 80);
     }
@@ -65,7 +68,7 @@ test('A chosen lane stays exactly on its original curve; mirrored placement pres
     shape = R.flowingFromCurve(s, { type: 'curve', slotRadiusMm: 400, angleDeg: 90 }).shape,
     d = section({ anchorLane: 3 }, shape.controlPointsMm),
     g = d.geometry;
-  const lane = g.lanePaths[2].segments[0];
+  const lane = g.lanePaths[2].segments[0] as SF.PolylineSegment;
   g.parametersT.forEach((t: number, j: number) =>
     near(F.dist(lane.points[j], S.offset(S.evaluate(shape.controlPointsMm, t), 50)), 0)
   );
@@ -82,9 +85,9 @@ test('Squeezed conductor boundaries follow slot normals and preserve entered wid
     p = d.parameters,
     g = d.geometry;
   for (let lane = 0; lane < 4; lane++) {
-    const a = S.edgePoints(p, g, p.laneOffsetsMm[lane] + 2.6),
-      b = S.edgePoints(p, g, p.laneOffsetsMm[lane] + 8.6),
-      slot = g.lanePaths[lane].segments[0];
+    const a = S.edgePoints(p, g, p.laneOffsetsMm![lane] + 2.6),
+      b = S.edgePoints(p, g, p.laneOffsetsMm![lane] + 8.6),
+      slot = g.lanePaths[lane].segments[0] as SF.PolylineSegment;
     for (let j = 0; j < a.length; j++) {
       near(F.dist(a[j], b[j]), 6);
       near(
@@ -164,14 +167,15 @@ test('Squeezed layouts, saved packs and library backups round trip without flatt
   assert.equal(again.pieces[0].catalogueFlip, true);
   const backup = CP.serialize(saved.library);
   assert.equal(backup.version, 3);
-  assert.deepEqual(CP.read(backup).packs.at(-1).pieces[0].geometry, d.geometry);
+  assert.deepEqual(CP.read(backup).packs.at(-1)!.pieces[0].geometry, d.geometry);
 });
 test('Squeezed geometry drives SVG and DXF export including slots, conductors and wood outline', () => {
   const d = section(),
     model = CAD.build(raw(d), { slots: true, slotEdges: true, conductors: true, surfaces: true, table: false }),
     slots = model.paths.filter(p => p.layer === 'SLOT_CENTRES');
   assert.equal(slots.length, 4);
-  for (let i = 0; i < 4; i++) assert.deepEqual(slots[i].points, d.geometry.lanePaths[i].segments[0].points);
+  for (let i = 0; i < 4; i++)
+    assert.deepEqual(slots[i].points, (d.geometry.lanePaths[i].segments[0] as SF.PolylineSegment).points);
   assert.match(CAD.svg(raw(d), { conductors: true }), /SLOT_CENTRES/);
   assert.match(CAD.dxf(raw(d), { conductors: true }), /LWPOLYLINE/);
   assert.ok(model.paths.filter(p => p.layer === 'BRAID_EDGES').length === 16);
@@ -196,29 +200,29 @@ test('Closed-loop routes, timing offsets and reverse animation use the squeezed 
   const fixture = require('../integration/slotforge-timing/routed-examples/closed-routed-oval.slotforge.json'),
     clean = F.validateLayout(fixture),
     p = clean.pieces.find(p => clean.definitions[p.definitionId].parameters.type === 'straight'),
-    old = clean.definitions[p.definitionId],
+    old = clean.definitions[p!.definitionId],
     L = old.parameters.lengthMm;
   const d = section(
-      { transitionMm: L / 4 },
+      { transitionMm: L! / 4 },
       [
         [0, 0],
-        [L / 3, 0],
-        [(L * 2) / 3, 0],
-        [L, 0],
+        [L! / 3, 0],
+        [(L! * 2) / 3, 0],
+        [L!, 0],
       ],
       old.parameters.routed
     ),
-    next = C.reflow(clean.pieces, clean.definitions, new Map([[p.id, d]]), p.id),
+    next = C.reflow(clean.pieces, clean.definitions, new Map([[p!.id, d]]), p!.id),
     net = I.network(next.items, next.definitions);
   assert.equal(net.closed, true);
   const input = { ...fixture, definitions: Object.values(next.definitions), pieces: next.items },
     state = I.newState();
   state.direction = -1;
-  state.startFinish = { pieceId: p.id, fraction: 0.4 };
+  state.startFinish = { pieceId: p!.id, fraction: 0.4 };
   const output = I.prepare(input, state);
   assert.equal(output.preparedGeometry.closed, true);
-  assert.equal(output.track.laneCount, old.parameters.routed.laneCount);
-  assert.equal(output.timing.startFinishOffsets.length, old.parameters.routed.laneCount);
+  assert.equal(output.track.laneCount, old.parameters.routed!.laneCount);
+  assert.equal(output.timing.startFinishOffsets.length, old.parameters.routed!.laneCount);
   const again = I.prepare(output, I.importLayout(output).state);
   assert.deepEqual(again.track, output.track);
   assert.deepEqual(again.timing.startFinishOffsets, output.timing.startFinishOffsets);
@@ -234,7 +238,7 @@ test('Closed-loop routes, timing offsets and reverse animation use the squeezed 
 test('Tabletop squeeze keeps footprint clearances separate from board-edge guidelines', () => {
   const d = section({}, null, { constructionMode: 'table', innerClearanceMm: 500, outerClearanceMm: 600 }),
     g = d.geometry;
-  near(F.dist(g.sampledOutline[0], g.lanePaths[0].start), 8.6);
+  near(F.dist(g.sampledOutline![0], g.lanePaths[0].start), 8.6);
   assert.equal(I.prepare(raw(d)).integration.contractVersion, I.SQUEEZE_CONTRACT);
   const material = R.materials(raw(d).pieces, { [d.id]: d });
   near(material.sectionAreaMm2, 0);
@@ -260,7 +264,7 @@ test('All lanes at the supported eight-lane limit can anchor an S-bend squeeze',
   }
 });
 
-function apexSection(shape: number[][] = null, profile = {}, anchorLane: string | number = 'centre') {
+function apexSection(shape: number[][] | null = null, profile = {}, anchorLane: string | number = 'centre') {
   const s = R.settings({ ...R.defaults, laneCount: 4, innerClearanceMm: 50, outerClearanceMm: 75, ...profile });
   return F.validateDefinition(
     R.definition(
@@ -282,8 +286,8 @@ function apexSection(shape: number[][] = null, profile = {}, anchorLane: string 
 test('Smooth apex narrows over the whole physical section, with no plateau or endpoint kink', () => {
   const d = apexSection(),
     g = d.geometry,
-    first = g.lanePaths[0].segments[0],
-    second = g.lanePaths[1].segments[0];
+    first = g.lanePaths[0].segments[0] as SF.PolylineSegment,
+    second = g.lanePaths[1].segments[0] as SF.PolylineSegment;
   let last = 100,
     foundApex = false;
   for (let j = 0; j < first.points.length; j++) {
@@ -301,11 +305,11 @@ test('Smooth apex narrows over the whole physical section, with no plateau or en
   }
   assert.ok(foundApex);
   for (const lane of g.lanePaths) {
-    const seg = lane.segments[0];
+    const seg = lane.segments[0] as SF.PolylineSegment;
     near(seg.headingsDeg[0], 0);
-    near(seg.headingsDeg.at(-1), 0);
+    near(seg.headingsDeg.at(-1)!, 0);
     near(seg.curvaturesPerMm[0], 0);
-    near(seg.curvaturesPerMm.at(-1), 0);
+    near(seg.curvaturesPerMm.at(-1)!, 0);
   }
 });
 test('A 180-degree hairpin retains its joins and is narrowest at the apex under either reflection', () => {
@@ -327,7 +331,7 @@ test('A 180-degree hairpin retains its joins and is narrowest at the apex under 
       near(F.dist(a[k].position, ports[k].position), 0);
       for (let i = 0; i < 4; i++) near(F.dist(a[k].lanes[i], ports[k].lanes[i]), 0);
     }
-    const pts = d.geometry.lanePaths.map(l => l.segments[0].points),
+    const pts = d.geometry.lanePaths.map(l => (l.segments[0] as SF.PolylineSegment).points),
       index = d.geometry.parametersT.findIndex((t: number) => Math.abs(t - 0.5) < 1e-8);
     assert.ok(index >= 0);
     for (let i = 0; i < 3; i++) near(F.dist(pts[i][index], pts[i + 1][index]), 80);
@@ -359,17 +363,17 @@ test('Smooth apex preserves anchoring, slot-normal conductor widths and sampled 
     d = apexSection(S.preset('bend', s), s, 3),
     p = d.parameters,
     g = d.geometry,
-    seg = g.lanePaths[2].segments[0];
+    seg = g.lanePaths[2].segments[0] as SF.PolylineSegment;
   g.parametersT.forEach((t: number, j: number) =>
-    near(F.dist(seg.points[j], S.offset(S.evaluate(p.controlPointsMm, t), 50)), 0)
+    near(F.dist(seg.points[j], S.offset(S.evaluate(p.controlPointsMm!, t), 50)), 0)
   );
-  const a = S.edgePoints(p, g, p.laneOffsetsMm[0] + 2.6),
-    b = S.edgePoints(p, g, p.laneOffsetsMm[0] + 8.6);
+  const a = S.edgePoints(p, g, p.laneOffsetsMm![0] + 2.6),
+    b = S.edgePoints(p, g, p.laneOffsetsMm![0] + 8.6);
   a.forEach((pt, i) => near(F.dist(pt, b[i]), 6));
   const cad = CAD.build(raw(d), { table: false });
   cad.paths
     .filter(p => p.layer === 'SLOT_CENTRES')
-    .forEach((path, i) => assert.deepEqual(path.points, g.lanePaths[i].segments[0].points));
+    .forEach((path, i) => assert.deepEqual(path.points, (g.lanePaths[i].segments[0] as SF.PolylineSegment).points));
 });
 test('Smooth apex round trips through layouts and packs, and negotiates draft.7 without changing legacy squeezes', () => {
   const d = apexSection(),

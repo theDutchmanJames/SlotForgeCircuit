@@ -108,14 +108,14 @@ function strips(p: SF.PlacedPiece, d: SF.PieceDefinition, F: typeof Forge): Stri
   const put = (a: number[], b: number[], t: number) => rows.push([a, b, t]);
   if (q.type === 'freeform') return [];
   if (q.type === 'routed-spline') {
-    const outline = d.geometry.sampledOutline,
+    const outline = d.geometry.sampledOutline!,
       n = outline.length / 2;
     for (let i = 0; i < n; i++) put(outline[i], outline[outline.length - 1 - i], d.geometry.parametersT[i]);
   } else if (q.type.startsWith('curve')) {
-    const n = Math.max(2, Math.ceil(q.angleDeg / 2));
+    const n = Math.max(2, Math.ceil(q.angleDeg! / 2));
     for (let i = 0; i <= n; i++) {
-      const a = F.rad((q.angleDeg * i) / n);
-      put(F.G.pt(q.innerRadiusMm, a), F.G.pt(q.innerRadiusMm + q.widthMm, a), i / n);
+      const a = F.rad((q.angleDeg! * i) / n);
+      put(F.G.pt(q.innerRadiusMm!, a), F.G.pt(q.innerRadiusMm! + q.widthMm, a), i / n);
     }
   } else if (q.type === 'reference' && q.planning) {
     const pts = d.geometry.sampledOutline;
@@ -124,7 +124,7 @@ function strips(p: SF.PlacedPiece, d: SF.PieceDefinition, F: typeof Forge): Stri
     put([b[0] + b[2], b[1]], [b[0] + b[2], b[1] + b[3]], 1);
   } else {
     put([0, 0], [0, q.widthMm], 0);
-    put([q.lengthMm, 0], [q.lengthMm, q.widthMm], 1);
+    put([q.lengthMm!, 0], [q.lengthMm!, q.widthMm], 1);
   }
   const tris: Strip[] = [];
   for (let i = 1; i < rows.length; i++) {
@@ -148,7 +148,7 @@ const cache = new Map<string, ElevationIssue[]>();
 function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge): ElevationIssue[] {
   if (!active(pieces, defs)) return [];
   const key = JSON.stringify(pieces.map(p => [p, defs[p.definitionId].parameters]));
-  if (cache.has(key)) return structuredClone(cache.get(key));
+  if (cache.has(key)) return structuredClone(cache.get(key)!);
   const issues: ElevationIssue[] = [],
     pairs = new Map<string, Omit<ElevationIssue, 'code' | 'message'>>(),
     grid = new Map<string, Strip[]>(),
@@ -189,12 +189,12 @@ function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge)
             const gap = clearance(t, other.triangle, polygon, rec.s, other.s),
               required = Math.max(rec.s.clearanceMm, other.s.clearanceMm),
               id = [p.id, other.p.id].sort().join(':');
-            if (!pairs.has(id) || gap < pairs.get(id).gapMm)
+            if (!pairs.has(id) || gap < pairs.get(id)!.gapMm)
               pairs.set(id, { pieceIds: [p.id, other.p.id], gapMm: gap, requiredMm: required, point: polygon[0] });
           }
           if (comparisons > 1000000) break;
           if (!grid.has(k)) grid.set(k, []);
-          grid.get(k).push(rec);
+          grid.get(k)!.push(rec);
         }
       if (comparisons > 1000000) break;
     }
@@ -247,10 +247,10 @@ function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge)
       code: 'height-reference',
       message: 'Reference-piece clearance uses approximate display footprints; verify against the actual pieces.',
     });
-  if (cache.size >= 8) cache.delete(cache.keys().next().value);
+  if (cache.size >= 8) cache.delete(cache.keys().next().value!);
   cache.set(key, issues);
   // Keep only the last few layouts (undo and redo hit these); older ones are dropped.
-  while (cache.size > 6) cache.delete(cache.keys().next().value);
+  while (cache.size > 6) cache.delete(cache.keys().next().value!);
   return structuredClone(issues);
 }
 export { height, settings, at, active, checks, overlap, clearance };

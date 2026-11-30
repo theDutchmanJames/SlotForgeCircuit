@@ -41,16 +41,16 @@ test('Car size survives layouts and library preparation without changing geometr
     base = I.prepare(raw);
   raw.workspace = { ...raw.workspace, previewCar: { version: 1, scale: 'custom', lengthMm: 140, widthMm: 63 } };
   const out = I.prepare(raw);
-  assert.deepEqual(out.workspace.previewCar, raw.workspace.previewCar);
-  assert.deepEqual(I.importLayout(out).workspace.previewCar, raw.workspace.previewCar);
-  assert.deepEqual(DL.prepare(out, out.title).workspace.previewCar, raw.workspace.previewCar);
+  assert.deepEqual(out.workspace!.previewCar, raw.workspace.previewCar);
+  assert.deepEqual(I.importLayout(out).workspace!.previewCar, raw.workspace.previewCar);
+  assert.deepEqual(DL.prepare(out, out.title).workspace!.previewCar, raw.workspace.previewCar);
   assert.deepEqual(I.prepare(out), out);
   assert.deepEqual(out.preparedGeometry, base.preparedGeometry);
   assert.deepEqual(out.track, base.track);
   assert.deepEqual(out.profile, base.profile);
   assert.equal(out.integration.contractVersion, base.integration.contractVersion);
   assert.equal(
-    I.prepare({ ...raw, workspace: { previewCar: { version: 1, scale: '1:64' } } }).workspace.previewCar.scale,
+    I.prepare({ ...raw, workspace: { previewCar: { version: 1, scale: '1:64' } } }).workspace!.previewCar!.scale,
     '1:64'
   );
   assert.throws(
@@ -62,5 +62,5 @@ test('Car size survives layouts and library preparation without changing geometr
     /length and width/
   );
   delete raw.workspace.previewCar;
-  assert.equal(I.importLayout(raw).workspace.previewCar, undefined);
+  assert.equal(I.importLayout(raw).workspace!.previewCar, undefined);
 });

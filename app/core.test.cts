@@ -23,7 +23,7 @@ function oval() {
     ...Array(6).fill(curve),
   ]) {
     let p = F.pose(d);
-    if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1), defs)[1]);
+    if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1)!, defs)[1]);
     items.push(p);
   }
   return items;
@@ -35,7 +35,7 @@ test('Closed oval measures global physical lanes, not local lane-index sums', ()
   const lengths = r.routes.map(r => r.lengthMm).sort((a, b) => a - b);
   assert.ok(Math.abs(lengths[0] - (6 * 345 + 2 * Math.PI * 450)) < 0.0001);
   assert.ok(Math.abs(lengths[1] - (6 * 345 + 2 * Math.PI * 550)) < 0.0001);
-  for (const route of r.routes) assert.ok(F.dist(route.points[0].p, route.points.at(-1).p) < 0.0001);
+  for (const route of r.routes) assert.ok(F.dist(route.points![0].p, route.points!.at(-1)!.p) < 0.0001);
 });
 test('Broken and separate circuits cannot start a misleading preview', () => {
   const items = oval();
@@ -256,7 +256,7 @@ test('Exported world-coordinate arcs and lines are continuous after reflection',
     { x: 0, y: 0, angle: 0, flip: false },
     { x: 350, y: -600, angle: 43, flip: true }
   );
-  const endpoint = (s: SF.LaneSegment, end: boolean) =>
+  const endpoint = (s: SF.LineSegment | SF.ArcSegment, end: boolean) =>
     s.type === 'line'
       ? end
         ? s.to
@@ -266,8 +266,8 @@ test('Exported world-coordinate arcs and lines are continuous after reflection',
           s.center[1] + s.radiusMm * Math.sin(F.rad(s.startAngleDeg + (end ? s.sweepDeg : 0))),
         ];
   for (const route of F.routes(pieces, defs).routes) {
-    const segments = F.worldSegments(route, pieces, defs);
-    assert.ok(Math.abs(segments.reduce((s, p) => s + p.lengthMm, 0) - route.lengthMm) < 1e-8);
+    const segments = F.worldSegments(route, pieces, defs) as (SF.LineSegment | SF.ArcSegment)[]; // plastic pieces: lines and arcs
+    assert.ok(Math.abs(segments.reduce((s, p) => s + p.lengthMm!, 0) - route.lengthMm) < 1e-8);
     for (let i = 0; i < segments.length; i++)
       assert.ok(F.dist(endpoint(segments[i], true), endpoint(segments[(i + 1) % segments.length], false)) < 0.00001);
   }
@@ -324,7 +324,7 @@ test('Preview guides stay on the exact arc, including reflected and reversed tra
     for (const route of F.routes(pieces, defs).routes)
       for (let i = 0; i < route.sections.length; i++) {
         const section = route.sections[i],
-          segment = route.segments[i];
+          segment = route.segments![i];
         if (segment.type !== 'arc') continue;
         const q = F.at(route, section.startMm + section.lengthMm * 0.371);
         assert.ok(Math.abs(F.dist([q.x, q.y], segment.center) - segment.radiusMm) < 1e-8);
@@ -352,7 +352,7 @@ test('Automatic straight borders tile both edges and follow rotated, mirrored ro
   const untransformed = F.repositionGroup(result.added, road, { ...road, x: 0, y: 0, angle: 0, flip: false });
   assert.deepEqual(F.bounds(untransformed, ds).map(Math.round), [0, -100, 345, 400]);
   assert.equal(
-    result.added.reduce((n, p) => n + ds[p.definitionId].geometry.centrelineLengthMm, 0),
+    result.added.reduce((n, p) => n + ds[p.definitionId].geometry.centrelineLengthMm!, 0),
     0
   );
   assert.equal(F.planBorders([road], [road, ...result.added], ds).added.length, 0);
@@ -542,11 +542,11 @@ test('Custom lane changers retain through slots and add correctly directed switc
       }),
       g = d.geometry;
     assert.deepEqual(
-      g.alternateLanePaths.map(r => [r.fromLaneIndex, r.toLaneIndex]),
+      g.alternateLanePaths!.map(r => [r.fromLaneIndex, r.toLaneIndex]),
       pairs
     );
     assert.equal(g.lanePaths.length, 2);
-    for (const r of g.alternateLanePaths) {
+    for (const r of g.alternateLanePaths!) {
       assert.deepEqual(r.start, g.lanePaths[r.fromLaneIndex].start);
       assert.deepEqual(r.end, g.lanePaths[r.toLaneIndex].end);
       assert.ok(r.lengthMm > 345);
@@ -581,9 +581,9 @@ test('Lane changer geometry round-trips and exports reflected cubic control poin
   const paths = F.alternateRoutes(restored.pieces, restored.definitions);
   assert.equal(paths.length, 2);
   for (let i = 0; i < 2; i++) {
-    const a = paths[i].segments[1],
-      b = d.geometry.alternateLanePaths[i].segments[1];
-    for (const key of ['from', 'to', 'control1', 'control2']) assert.deepEqual(a[key], F.point(b[key], p));
+    const a = paths[i].segments[1] as SF.CubicSegment,
+      b = d.geometry.alternateLanePaths![i].segments[1] as SF.CubicSegment;
+    for (const key of ['from', 'to', 'control1', 'control2'] as const) assert.deepEqual(a[key], F.point(b[key], p));
   }
 });
 test('Closed circuits with a custom lane changer preview the through route without double-counting branches', () => {

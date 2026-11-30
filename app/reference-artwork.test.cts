@@ -2,8 +2,8 @@ const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
   F: typeof import('./core.ts') = require('./core.ts'),
   A: typeof import('./reference-artwork.ts') = require('./reference-artwork.ts');
-const curve = { type: 'curve', innerRadiusMm: 250, widthMm: 250, angleDeg: 60, artworkPaddingMm: 6 },
-  straight = { type: 'straight', lengthMm: 433, widthMm: 250, artworkPaddingMm: 6 };
+const curve = { type: 'curve' as const, innerRadiusMm: 250, widthMm: 250, angleDeg: 60, artworkPaddingMm: 6 },
+  straight = { type: 'straight' as const, lengthMm: 433, widthMm: 250, artworkPaddingMm: 6 };
 function pixels(width = 80, height = 80) {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++)
@@ -27,7 +27,7 @@ function inspectTexture(previous: Record<string, any>, next: Record<string, any>
       x = Math.floor(q[0] * out.width),
       y = Math.floor(q[1] * out.height),
       uv = to.roadPoint((x + 0.5) / out.width, (y + 0.5) / out.height),
-      sample = from.imagePoint(...uv),
+      sample = from.imagePoint(...uv!),
       i = (y * out.width + x) * 4;
     assert.ok(Math.abs(out.data[i] - sample[0] * 255) < 3);
     assert.ok(Math.abs(out.data[i + 1] - sample[1] * 255) < 3);
@@ -66,10 +66,10 @@ test('Changing a 60-degree curve to 90 degrees reprojects the pictured ends onto
     [0, 0],
     [1, 1],
   ]) {
-    const port = def.geometry.planningConnectors[i].position,
-      normalized = [port[0] / def.parameters.lengthMm, port[1] / def.parameters.widthMm] as SF.Point,
+    const port = def.geometry.planningConnectors![i].position,
+      normalized = [port[0] / def.parameters.lengthMm!, port[1] / def.parameters.widthMm] as SF.Point,
       uv = to.roadPoint(...normalized),
-      original = from.imagePoint(...uv),
+      original = from.imagePoint(...uv!),
       expected = from.imagePoint(u, 0.5);
     assert.ok(F.dist(original, expected) < 1e-9);
   }
@@ -136,8 +136,8 @@ test('Changed artwork is decoded, reprojected and encoded instead of returning t
     }
   );
   assert.equal(result, 'reshaped');
-  assert.equal(encoded.width, 512);
-  assert.equal(encoded.height, 512);
+  assert.equal(encoded!.width, 512);
+  assert.equal(encoded!.height, 512);
 });
 test('Cancellation after decoding skips rasterization and encoding', async () => {
   const out = await A.prepare(
@@ -172,7 +172,7 @@ test('Invalid image buffers, resolutions and planning dimensions fail before ras
     { width: 5000, height: 1, data: [] as number[] },
     { width: 2, height: 2, data: new Uint8Array(3) },
   ])
-    assert.throws(() => A.remap(image, curve, straight));
+    assert.throws(() => A.remap(image as import('./reference-artwork.ts').ImagePixels, curve, straight)); // invalid on purpose
   for (const max of [0, 15, 1025, Infinity, 1.5]) assert.throws(() => A.remap(pixels(), curve, straight, max));
   assert.throws(() => A.remap(pixels(), curve, { ...curve, angleDeg: 0 }));
 });

@@ -84,7 +84,7 @@ test('Guide round trips through layout, library and exports without affecting ti
   assert.deepEqual(X.build(prepared).summary, X.build(original).summary);
   assert.equal(X.csv(X.build(prepared)), X.csv(X.build(original)));
   assert.equal(I.picture(prepared).svg, I.picture(original).svg);
-  opened.workspace.spaceGuide.x += 1;
+  opened.workspace!.spaceGuide!.x += 1;
   assert.deepEqual(saved.workspace, raw.workspace);
 });
 test('Legacy layouts have no guide; malformed workspace metadata rejects at both integration entry points', () => {

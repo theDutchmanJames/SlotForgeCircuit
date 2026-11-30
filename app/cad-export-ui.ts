@@ -71,7 +71,7 @@ function init(host: CadExportHost) {
           : 'Enlarge to ' + size.restorePercent + '% (×' + size.denominator + ') to restore full size.');
       $('cad-svg').disabled = false;
     } catch (e) {
-      $('cad-svg-size').textContent = e.message;
+      $('cad-svg-size').textContent = (e as Error).message;
       $('cad-svg').disabled = true;
     }
   }
@@ -134,7 +134,7 @@ function init(host: CadExportHost) {
       $('cad-preview').replaceChildren();
       $('cad-layers-summary').replaceChildren();
       $('cad-counts').textContent = '';
-      $('cad-error').textContent = e.message;
+      $('cad-error').textContent = (e as Error).message;
       showSize();
     }
   }
@@ -171,7 +171,7 @@ function init(host: CadExportHost) {
       if (drawing) $('cad-notes').open = !!drawing.messages.length;
       dialog.showModal();
     } catch (e) {
-      host.message(e.message, true);
+      host.message((e as Error).message, true);
     }
   }
   function save(format: 'svg' | 'dxf') {
@@ -180,9 +180,9 @@ function init(host: CadExportHost) {
       const size = format === 'svg' ? CAD.svgSize(drawing, pageScale()) : null,
         content =
           format === 'svg'
-            ? CAD.serializeSVG(drawing, false, size.denominator, $('cad-svg-appearance').value)
+            ? CAD.serializeSVG(drawing, false, size!.denominator, $('cad-svg-appearance').value)
             : CAD.serializeDXF(drawing),
-        scaleSuffix = format === 'svg' && size.denominator !== 1 ? '-1-to-' + size.denominator : '',
+        scaleSuffix = format === 'svg' && size!.denominator !== 1 ? '-1-to-' + size!.denominator : '',
         name = TrackExports.filename(drawing.title) + '-routed' + scaleSuffix + '.' + format;
       host.download(name, content, format === 'svg' ? 'image/svg+xml' : 'application/dxf');
       const label =
@@ -193,12 +193,12 @@ function init(host: CadExportHost) {
         (format === 'dxf'
           ? '1:1 · millimetres'
           : 'scale 1:' +
-            size.denominator +
-            (size.denominator === 1 ? ' · millimetres' : ' · restore at ' + size.restorePercent + '%'));
+            size!.denominator +
+            (size!.denominator === 1 ? ' · millimetres' : ' · restore at ' + size!.restorePercent + '%'));
       $('cad-export-status').textContent = label;
       host.message(label);
     } catch (e) {
-      $('cad-error').textContent = e.message;
+      $('cad-error').textContent = (e as Error).message;
     }
   }
   async function allPanels(pdfOnly = false) {
@@ -264,7 +264,7 @@ function init(host: CadExportHost) {
         ? 'Assembly PDF downloaded.'
         : 'Panel ZIP downloaded, including full-size SVG/DXF files and assembly guide.';
     } catch (e) {
-      $('cad-panel-error').textContent = e.message;
+      $('cad-panel-error').textContent = (e as Error).message;
       $('cad-export-status').textContent = '';
     } finally {
       if (generation === exportGeneration) zipButton.disabled = pdfButton.disabled = false;

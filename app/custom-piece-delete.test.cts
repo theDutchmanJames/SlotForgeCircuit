@@ -142,15 +142,15 @@ test('Deletion commits only after successful storage and keeps definitions for b
       assert.equal(state.deletePackBusy, false);
       if (fail) {
         assert.deepEqual(CP.serialize(state.customLibrary), before);
-        assert.match(get('delete-pack-pieces-error').textContent, /not deleted/);
-        assert.equal(get('delete-pack-pieces-dialog').closed, undefined);
+        assert.match(get('delete-pack-pieces-error')!.textContent, /not deleted/);
+        assert.equal(get('delete-pack-pieces-dialog')!.closed, undefined);
       } else {
         assert.equal(state.customLibrary.packs[1].pieces.length, 1);
-        assert.equal(get('delete-pack-pieces-dialog').closed, true);
+        assert.equal(get('delete-pack-pieces-dialog')!.closed, true);
       }
     }
 });
-function deletionContext({ disk = false, stored = 'before', renderError = false } = {}) {
+function deletionContext({ disk = false, stored = 'before' as string | null, renderError = false } = {}) {
   const lib = library(),
     p = lib.packs[1],
     nodes = new Map<string, FakeNode>(),
@@ -262,7 +262,7 @@ test('Repeated confirmation during a pending disk write cannot submit deletion t
   await s.confirmDeletePackPieces();
   assert.equal(s.writes, 1);
   assert.equal(s.customLibrary.packs[1].pieces.length, 2);
-  resolve();
+  resolve!();
   await pending;
   assert.equal(s.customLibrary.packs[1].pieces.length, 1);
   assert.equal(s.deletePackBusy, false);

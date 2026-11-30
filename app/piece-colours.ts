@@ -8,10 +8,10 @@ function eligible(
   d: { geometry?: unknown; parameters?: { type?: string; routed?: unknown; laneChange?: unknown } } | null | undefined
 ): boolean {
   return (
-    !!d?.geometry &&
-    !d.parameters.routed &&
-    !d.parameters.laneChange &&
-    ['straight', 'curve'].includes(d.parameters.type)
+    !!d?.geometry && // a piece with geometry has parameters
+    !d.parameters!.routed &&
+    !d.parameters!.laneChange &&
+    ['straight', 'curve'].includes(d.parameters!.type!)
   );
 }
 const packKey = (d: SF.PieceDefinition) => (d.pack || 'Custom') + '|' + (d.family || 'custom');
@@ -37,25 +37,25 @@ function build(definitions: Iterable<SF.PieceDefinition>): {
     if (eligible(d)) {
       const key = packKey(d);
       if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(d);
+      groups.get(key)!.push(d);
     }
   for (const [key, defs] of groups) {
     const entries: ColourLegendEntry[] = [];
     for (const type of ['straight', 'curve']) {
       const bySize = new Map<number, SF.PieceDefinition[]>();
       for (const d of defs.filter(d => d.parameters.type === type)) {
-        const n = type === 'curve' ? d.parameters.innerRadiusMm : d.parameters.lengthMm;
+        const n = type === 'curve' ? d.parameters.innerRadiusMm! : d.parameters.lengthMm!;
         if (!bySize.has(n)) bySize.set(n, []);
-        bySize.get(n).push(d);
+        bySize.get(n)!.push(d);
       }
       const sizes = [...bySize.keys()].sort((a, b) => (type === 'curve' ? a - b : b - a));
       const standard =
         defs
           .filter(d => d.parameters.type === 'straight' && /\bstandard\b|\bfull[- ](?:length|straight)\b/i.test(d.name))
-          .map(d => d.parameters.lengthMm)
+          .map(d => d.parameters.lengthMm!)
           .sort((a, b) => b - a)[0] || sizes[0];
       sizes.forEach((size, i) => {
-        const members = bySize.get(size),
+        const members = bySize.get(size)!,
           color = shade(type === 'curve' ? curves : straights, i),
           r = members
             .map(d => d.name.match(/\bR\d+\b/i)?.[0].toUpperCase())

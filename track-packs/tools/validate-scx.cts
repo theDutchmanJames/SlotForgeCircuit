@@ -5,8 +5,8 @@ const fs = require('node:fs'),
 const root = path.resolve(__dirname, '../scx'),
   pack: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
   checks: CheckResult[] = [];
-const find = (id: string) => pack.pieces.find(p => p.id === 'scx:' + id),
-  product = (id: string) => pack.products.find(p => p.sku === id);
+const find = (id: string) => pack.pieces.find(p => p.id === 'scx:' + id)!,
+  product = (id: string) => pack.products.find(p => p.sku === id)!;
 function check(name: string, fn: () => void) {
   fn();
   checks.push({ name, result: 'passed' });
@@ -20,12 +20,12 @@ check('Piece, asset, source and retail references resolve without duplicate iden
     assert.ok(fs.existsSync(path.join(root, p.asset)));
     p.evidence.sources.forEach(s => assert.ok(sources.has(s)));
     if (p.mirror.mode === 'counterpart')
-      assert.equal(pack.pieces.find(q => q.id === p.mirror.pieceId).mirror.pieceId, p.id);
+      assert.equal(pack.pieces.find(q => q.id === p.mirror.pieceId)!.mirror.pieceId, p.id);
   }
   for (const p of pack.products) {
-    p.sourceIds.forEach(s => assert.ok(sources.has(s)));
+    p.sourceIds!.forEach(s => assert.ok(sources.has(s)));
     p.contents.forEach(c => {
-      assert.ok(ids.has(c.pieceId));
+      assert.ok(ids.has(c.pieceId!));
       assert.ok(c.quantity === null || (Number.isInteger(c.quantity) && c.quantity > 0));
     });
   }
@@ -45,13 +45,13 @@ check('Unverified drawings cannot enter snapping, border-fit or lane-length calc
 check('Short-straight conflict and community closing/quarter distinction remain explicit', () => {
   const p = find('U10323X200');
   assert.deepEqual(
-    p.conflicts[0].values.map(v => v.value),
+    p.conflicts![0].values.map(v => v.value),
     [80, 90]
   );
-  assert.equal(p.conflicts[0].resolution, null);
-  assert.equal(p.publishedDimensions.status, 'conflicting-catalogue-labels');
-  assert.equal(pack.communityMeasurements.straightLengthsMm.closing, 80);
-  assert.equal(pack.communityMeasurements.straightLengthsMm.quarter, 90);
+  assert.equal(p.conflicts![0].resolution, null);
+  assert.equal(p.publishedDimensions!.status, 'conflicting-catalogue-labels');
+  assert.equal(pack.communityMeasurements!.straightLengthsMm!.closing, 80);
+  assert.equal(pack.communityMeasurements!.straightLengthsMm!.quarter, 90);
 });
 check('Curve angles have provenance, approximate diameters are never treated as slot radii', () => {
   for (const [id, a] of [
@@ -60,13 +60,13 @@ check('Curve angles have provenance, approximate diameters are never treated as 
     ['U10322X200', 22.5],
     ['U10401X100', 22.5],
   ] as [string, number][]) {
-    assert.equal(find(id).publishedDimensions.angleDeg, a);
-    assert.equal(find(id).publishedDimensions.innerRadiusMm, null);
-    assert.equal(find(id).publishedDimensions.outerRadiusMm, null);
+    assert.equal(find(id).publishedDimensions!.angleDeg, a);
+    assert.equal(find(id).publishedDimensions!.innerRadiusMm, null);
+    assert.equal(find(id).publishedDimensions!.outerRadiusMm, null);
   }
   assert.ok(find('U10296X200').evidence.sources.includes('scx-2024'));
   assert.ok(find('U10401X100').evidence.sources.includes('community-thread'));
-  assert.equal(pack.communityMeasurements.derivedSemicircleDiametersMm.R2, 781.05);
+  assert.equal(pack.communityMeasurements!.derivedSemicircleDiametersMm!.R2, 781.05);
 });
 check('Advance-only hardware and analogue-only legacy adapter retain system boundaries', () => {
   for (const p of pack.pieces.filter(p => p.manufacturerSku.startsWith('E')))

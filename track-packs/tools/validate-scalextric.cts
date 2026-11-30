@@ -6,12 +6,13 @@ const fs = require('node:fs'),
 const root = path.resolve(__dirname, '../scalextric-sport-digital'),
   pack: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
   checks: CheckResult[] = [];
-const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`);
+// a, b: values read from the pack; a missing one gives NaN, which fails the check.
+const near = (a: number | undefined, b: number | undefined) => assert.ok(Math.abs(a! - b!) < 1e-5, `${a} != ${b}`);
 function check(name: string, fn: () => void) {
   fn();
   checks.push({ name, result: 'passed' });
 }
-const find = (id: string) => pack.pieces.find(p => p.id === 'scalextric:' + id);
+const find = (id: string) => pack.pieces.find(p => p.id === 'scalextric:' + id)!;
 check('All catalogue assets and source references resolve', () => {
   const ids = new Set(pack.pieces.map(p => p.id)),
     sources = new Set(pack.sources.map(s => s.id));
@@ -23,11 +24,11 @@ check('All catalogue assets and source references resolve', () => {
     if (p.mirror.mode === 'counterpart') {
       const q = pack.pieces.find(q => q.id === p.mirror.pieceId);
       assert.ok(q);
-      assert.equal(q.mirror.pieceId, p.id);
+      assert.equal(q!.mirror.pieceId, p.id);
     }
   }
   for (const p of pack.products) {
-    p.sourceIds.forEach(s => assert.ok(sources.has(s)));
+    p.sourceIds!.forEach(s => assert.ok(sources.has(s)));
     for (const c of p.contents) {
       if (c.pieceId) assert.ok(ids.has(c.pieceId));
       assert.ok(c.quantity === null || (Number.isInteger(c.quantity) && c.quantity > 0));
@@ -35,31 +36,34 @@ check('All catalogue assets and source references resolve', () => {
   }
 });
 check('Nominal radial families nest with no gap', () => {
-  const curves = ['C8202', 'C8206', 'C8204', 'C8235'].map(id => find(id).geometry.parameters);
-  for (let i = 0; i < 3; i++) near(curves[i].innerRadiusMm + curves[i].widthMm, curves[i + 1].innerRadiusMm);
+  const curves = ['C8202', 'C8206', 'C8204', 'C8235'].map(id => find(id).geometry!.parameters);
+  for (let i = 0; i < 3; i++) near(curves[i].innerRadiusMm! + curves[i].widthMm!, curves[i + 1].innerRadiusMm);
   assert.deepEqual(
-    curves.map(p => p.innerRadiusMm + p.widthMm),
+    curves.map(p => p.innerRadiusMm! + p.widthMm),
     [214, 370, 526, 682]
   );
 });
 check('Full-circle lane length difference follows configured slot spacing', () => {
   for (const p of pack.pieces.filter(p => p.geometry?.template === 'curve')) {
-    const g = p.geometry.derived,
-      a = p.geometry.parameters.angleDeg;
+    const g = p.geometry!.derived,
+      a = p.geometry!.parameters.angleDeg!;
     near(((g.lanePaths[1].lengthMm - g.lanePaths[0].lengthMm) * 360) / a, 2 * Math.PI * 78);
   }
 });
 check('Road width and lane spacing remain independent', () => {
-  const p = find('C8206').geometry.parameters,
+  const p = find('C8206').geometry!.parameters,
     g = G.derive(p),
     h = G.derive({ ...p, laneSpacingMm: 80 });
   assert.equal(g.outlineSvgPath, h.outlineSvgPath);
-  near(h.lanePaths[1].segments[0].radiusMm - h.lanePaths[0].segments[0].radiusMm, 80);
+  near(
+    (h.lanePaths[1].segments[0] as SF.ArcSegment).radiusMm - (h.lanePaths[0].segments[0] as SF.ArcSegment).radiusMm,
+    80
+  );
 });
 check('Stored models and connector positions match generated paths', () => {
   for (const p of pack.pieces.filter(p => p.geometry)) {
-    assert.deepEqual(p.geometry.derived, G.derive(p.geometry.parameters));
-    const g = p.geometry.derived;
+    assert.deepEqual(p.geometry!.derived, G.derive(p.geometry!.parameters));
+    const g = p.geometry!.derived;
     g.lanePaths.forEach((l, i) => {
       assert.deepEqual(g.connectors[0].lanes[i].position, l.start);
       assert.deepEqual(g.connectors[1].lanes[i].position, l.end);
@@ -77,14 +81,14 @@ check('Unmeasured specials and borders cannot claim snapping or lane lengths', (
   for (const id of ['C8201', 'C8203', 'C7036', 'C8295', 'C8210']) assert.equal(find(id).geometry, null);
 });
 check('Published lengths and unresolved quantities are preserved', () => {
-  near(find('C8200').geometry.parameters.lengthMm, 87);
-  near(find('C8205').geometry.parameters.lengthMm, 350);
+  near(find('C8200').geometry!.parameters.lengthMm, 87);
+  near(find('C8205').geometry!.parameters.lengthMm, 350);
   for (const id of ['C7014', 'C7015']) {
     const p = find(id);
     assert.equal(p.physicalTrackPieces, 2);
     assert.equal(p.physicalAccessoryPieces, 7);
   }
-  assert.equal(pack.products.find(p => p.sku === 'C8295').contents[0].quantity, null);
+  assert.equal(pack.products.find(p => p.sku === 'C8295')!.contents[0].quantity, null);
 });
 check('Ordinary Scalextric artwork does not inherit Carrera centre dashes', () => {
   for (const p of pack.pieces.filter(p => p.geometry)) {

@@ -300,7 +300,8 @@ function stock(prepared: PreparedPanels) {
     drawings = plan.sheets.map((sheet): SheetDrawing => {
       const paths: C.CadPath[] = [];
       for (const placement of sheet.placements) {
-        const m = models.get(placement.id);
+        // Every placed panel is one of the table's boards.
+        const m = models.get(placement.id)!;
         for (const path of m.paths)
           paths.push({
             ...path,

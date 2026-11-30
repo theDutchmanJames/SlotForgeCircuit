@@ -79,8 +79,8 @@ test('Closing a reference dialog while its image loads does not place or autosav
   const gate = new Promise(r => (release = r)),
     h = harness(source(), { load: () => gate }),
     pending = h.context.placeReference();
-  h.field('reference-dialog').close();
-  release({});
+  h.field('reference-dialog')!.close();
+  release!({});
   await pending;
   assert.equal(h.added.length, 0);
   assert.equal(h.stats.checkpoints, 0);
@@ -94,13 +94,13 @@ test('A cancelled request cannot close or enable controls belonging to a newer e
     h = harness(source(), { load: () => gate }),
     pending = h.context.placeReference();
   h.context.referenceRequests.cancel();
-  h.field('reference-dialog').open = true;
+  h.field('reference-dialog')!.open = true;
   h.context.referenceRequests.begin();
-  h.field('reference-place').disabled = true;
-  release({});
+  h.field('reference-place')!.disabled = true;
+  release!({});
   await pending;
-  assert.equal(h.field('reference-dialog').open, true);
-  assert.equal(h.field('reference-place').disabled, true);
+  assert.equal(h.field('reference-dialog')!.open, true);
+  assert.equal(h.field('reference-place')!.disabled, true);
   assert.equal(h.added.length, 0);
   assert.equal(h.messages.length, 0);
 });
@@ -132,7 +132,7 @@ test('Valid imported references without artwork can be edited and retain a visib
   assert.match(F.drawBody(result), /fill="#2f5d42"/);
   assert.equal(h.stats.checkpoints, 1);
   assert.equal(h.stats.refreshes, 1);
-  assert.equal(h.field('reference-error').textContent, '');
+  assert.equal(h.field('reference-error')!.textContent, '');
 });
 test('Decode failures from cancelled requests stay quiet and cannot mutate a newer layout', async () => {
   let reject: (reason?: unknown) => void;
@@ -141,7 +141,7 @@ test('Decode failures from cancelled requests stay quiet and cannot mutate a new
     pending = h.context.placeReference();
   h.context.referenceRequests.cancel();
   h.context.integrationState.designId = 'different-design';
-  reject(Error('Late decode failure'));
+  reject!(Error('Late decode failure'));
   await pending;
   assert.equal(h.added.length, 0);
   assert.equal(h.messages.length, 0);
@@ -153,7 +153,7 @@ test('An active decode failure reports an error and re-enables the current apply
     },
   });
   await h.context.placeReference();
-  assert.match(h.field('reference-error').textContent, /Decode failed/);
-  assert.equal(h.field('reference-place').disabled, false);
+  assert.match(h.field('reference-error')!.textContent, /Decode failed/);
+  assert.equal(h.field('reference-place')!.disabled, false);
   assert.equal(h.added.length, 0);
 });

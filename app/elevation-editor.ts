@@ -16,7 +16,7 @@ function init(h: ElevationHost) {
   const section = document.createElement('section');
   section.className = 'inspector-section';
   section.innerHTML = `<details class="inspector-folder" id="height-folder"><summary><span>Heights &amp; bridges</span><span id="height-checks-badge" class="inspector-badge"></span></summary><div class="inspector-folder-body"><p id="height-selection" class="fine"></p><div id="height-fields"><div class="form-grid"><label>Start surface · mm<input id="height-start" type="number" min="-5000" max="5000" step="any"></label><label>End surface · mm<input id="height-end" type="number" min="-5000" max="5000" step="any"></label><label>Deck thickness · mm<input id="height-thickness" type="number" min="0.1" max="500" step="any"></label><label>Required clearance · mm<input id="height-clearance" type="number" min="0" max="1000" step="any"></label></div><button class="btn primary small" id="height-apply">Apply heights</button><button class="btn small" id="height-reset">Reset heights</button></div><details class="inspector-subfolder"><summary>Height guidance &amp; limitations</summary><p class="fine">Zero is the table reference level. Start and end follow the piece's drawing direction (A → B), not racing direction. Applied to every selected piece; this does not build a ramp across the group. A default 10 mm deck is an estimate for manufactured pieces—enter its actual thickness. Routed pieces default to their board thickness.</p><p class="fine">Clearance is below the upper deck. Lengths and footprints remain in plan view. Checks use sampled surfaces, not car bodies, supports or ramp bend limits. Use suitable physical ramp pieces; changing heights does not reshape a plastic piece.</p></details><p id="height-error" class="error" role="alert"></p><ul id="height-checks" class="routed-issues"></ul></div></details>`;
-  document.querySelector('#selection').closest('section').after(section);
+  document.querySelector('#selection')!.closest('section')!.after(section);
   function value(id: string) {
     const raw = ($(id) as HTMLInputElement).value.trim();
     if (!raw) throw Error('Enter all height and clearance values.');
@@ -34,7 +34,7 @@ function init(h: ElevationHost) {
       h.apply(e);
       $('height-error').textContent = '';
     } catch (e) {
-      $('height-error').textContent = e.message;
+      $('height-error').textContent = (e as Error).message;
     }
   };
   $('height-reset').onclick = () => {
@@ -63,7 +63,7 @@ function init(h: ElevationHost) {
         ['clearance', 'clearanceMm'],
       ])
         if (document.activeElement !== $('height-' + id))
-          ($('height-' + id) as HTMLInputElement).value = e[key as keyof SF.Elevation] as unknown as string;
+          ($('height-' + id) as HTMLInputElement).value = String(e[key as keyof SF.Elevation]);
     }
     $('measurement-note').textContent = H.active(pieces, defs)
       ? 'Lengths and footprints are plan-view values. See Heights & bridges for sampled clearance checks; ramp length is not included.'
@@ -89,11 +89,11 @@ function init(h: ElevationHost) {
         b.type = 'button';
         b.className = 'btn small';
         b.textContent = issue.message;
-        b.onclick = () => h.focus(issue);
+        b.onclick = () => h.focus!(issue);
         li.append(b);
       } else li.textContent = issue.message;
       if (issue.pieceIds)
-        li.title = issue.pieceIds.map(id => defs[pieces.find(p => p.id === id)?.definitionId]?.name || id).join(' / ');
+        li.title = issue.pieceIds.map(id => defs[pieces.find(p => p.id === id)?.definitionId!]?.name || id).join(' / ');
       $('height-checks').append(li);
     }
     if (issues.length > 40) {
@@ -116,7 +116,7 @@ function init(h: ElevationHost) {
       const ports = F.ports(item, defs);
       for (const [i, port] of ports.entries()) {
         const label = document.createElementNS(ns, 'text');
-        label.setAttribute('x', port.position[0] as unknown as string);
+        label.setAttribute('x', String(port.position[0]));
         label.setAttribute('y', String(port.position[1] - 10 * u));
         label.setAttribute('font-size', String(12 * u));
         label.setAttribute('fill', 'var(--ink)');
@@ -130,8 +130,8 @@ function init(h: ElevationHost) {
     for (const issue of issues.filter(i => i.point)) {
       const dot = document.createElementNS(ns, 'circle');
       // setAttribute turns the numbers into text.
-      dot.setAttribute('cx', issue.point[0] as unknown as string);
-      dot.setAttribute('cy', issue.point[1] as unknown as string);
+      dot.setAttribute('cx', String(issue.point![0]));
+      dot.setAttribute('cy', String(issue.point![1]));
       dot.setAttribute('r', String(8 * u));
       dot.setAttribute('fill', 'none');
       dot.setAttribute('stroke', issue.code === 'overpass' ? '#238447' : '#d44848');

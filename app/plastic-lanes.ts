@@ -8,7 +8,8 @@ function supported(p: SF.PieceParameters | null | undefined): boolean {
     ['straight', 'curve'].includes(p.type) &&
     !p.routed &&
     !p.laneChange &&
-    (p.laneOffsetsMm?.length ?? p.laneCount) >= 2
+    // No lane count at all compares false.
+    (p.laneOffsetsMm?.length ?? p.laneCount)! >= 2
   );
 }
 /** How wide a slot's rails are drawn, by track family (mm). */
@@ -23,8 +24,8 @@ function railWidth(family: string): number {
 }
 /** The catalogue slot offsets and their average spacing. */
 function info(p: SF.PieceParameters): { offsets: number[]; spacingMm: number } {
-  const offsets = G.resolve(p).laneOffsetsMm;
-  return { offsets, spacingMm: (offsets.at(-1) - offsets[0]) / (offsets.length - 1) };
+  const offsets = G.resolve(p).laneOffsetsMm!; // settings() and geometry() take supported() pieces, which have lanes
+  return { offsets, spacingMm: (offsets.at(-1)! - offsets[0]) / (offsets.length - 1) };
 }
 function settings(raw: any, p: SF.PieceParameters): SF.PlasticLaneAdjustment {
   if (!supported(p))
@@ -60,10 +61,10 @@ const cache = new Map<string, SF.PieceGeometry>();
 function geometry(p: SF.PieceParameters, family = 'custom'): SF.PieceGeometry {
   const z = settings(p.laneAdjustment, p),
     key = JSON.stringify([p, family]);
-  if (cache.has(key)) return structuredClone(cache.get(key));
+  if (cache.has(key)) return structuredClone(cache.get(key)!);
   const result = calculate(p, family, z);
   cache.set(key, structuredClone(result));
-  if (cache.size > 32) cache.delete(cache.keys().next().value);
+  if (cache.size > 32) cache.delete(cache.keys().next().value!);
   return result;
 }
 /** A slot position along the piece: point, heading (degrees) and curvature (1/mm). */
@@ -75,7 +76,7 @@ interface LaneSample {
 function calculate(p: SF.PieceParameters, family: string, z: SF.PlasticLaneAdjustment): SF.PieceGeometry {
   const base = G.derive(p),
     { offsets, spacingMm } = info(p),
-    anchor = z.anchor === 'inner' ? offsets[0] : (offsets[0] + offsets.at(-1)) / 2,
+    anchor = z.anchor === 'inner' ? offsets[0] : (offsets[0] + offsets.at(-1)!) / 2,
     half = railWidth(family) / 2;
   const changes = offsets.map(o => (o - anchor) * (z.spacingMm / spacingMm - 1)),
     peak = offsets.map((o, i) => o + changes[i]);
@@ -93,11 +94,11 @@ function calculate(p: SF.PieceParameters, family: string, z: SF.PlasticLaneAdjus
       a = changes[i] * b2;
     let point: number[], d: number[], dd: number[];
     if (p.type === 'straight') {
-      point = [p.lengthMm * t, o];
-      d = [p.lengthMm, v];
+      point = [p.lengthMm! * t, o];
+      d = [p.lengthMm!, v];
       dd = [0, a];
     } else {
-      const r = p.innerRadiusMm + o,
+      const r = p.innerRadiusMm! + o,
         s = Math.sin(angle * t),
         c = Math.cos(angle * t);
       point = [r * s, -r * c];
@@ -119,7 +120,7 @@ function calculate(p: SF.PieceParameters, family: string, z: SF.PlasticLaneAdjus
           t,
           offsets.map((_, i) => evaluate(t, i))
         );
-      return memo.get(t);
+      return memo.get(t)!;
     };
   const distance = (p: number[], a: number[], b: number[]) => {
     const x = b[0] - a[0],
@@ -155,7 +156,7 @@ function calculate(p: SF.PieceParameters, family: string, z: SF.PlasticLaneAdjus
     // Keep connector coordinates bit-for-bit identical to the unadjusted piece.
     points[0] = lane.start.slice();
     points[points.length - 1] = lane.end.slice();
-    const segment: SF.LaneSegment = {
+    const segment: SF.PolylineSegment = {
       type: 'polyline',
       samplingTargetMm: 0.02,
       points,
@@ -163,7 +164,7 @@ function calculate(p: SF.PieceParameters, family: string, z: SF.PlasticLaneAdjus
       headingsDeg: samples.map(q => q.heading),
       curvaturesPerMm: samples.map(q => q.curvature),
       referenceFractions: ts.slice(),
-      lengthMm: distancesMm.at(-1),
+      lengthMm: distancesMm.at(-1)!,
     };
     return {
       ...lane,

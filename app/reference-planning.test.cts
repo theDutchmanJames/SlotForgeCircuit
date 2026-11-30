@@ -30,7 +30,7 @@ function oval(hand = 'D') {
     pieces = [];
   for (const d of [straight, straight, curve, curve, curve, straight, straight, curve, curve, curve]) {
     let p = F.pose(d);
-    if (pieces.length) p = F.join(p, d, 0, F.ports(pieces.at(-1), defs)[1]);
+    if (pieces.length) p = F.join(p, d, 0, F.ports(pieces.at(-1)!, defs)[1]);
     pieces.push(p);
   }
   return {
@@ -125,7 +125,7 @@ test('Planning metadata survives library/pack/layout snapshots and inventories r
       library
     );
   library.packs.push(pack);
-  const restored = C.read(C.serialize(library)).packs.at(-1).pieces[0];
+  const restored = C.read(C.serialize(library)).packs.at(-1)!.pieces[0];
   assert.deepEqual(restored.parameters, d.parameters);
   assert.deepEqual(restored.geometry.planningConnectors, d.geometry.planningConnectors);
 });
@@ -145,7 +145,7 @@ test('Planning references cannot repair a missing real road or alter known lane 
   assert.equal(withVisual.preparedGeometry.closed, true);
   const removed = before.pieces[0],
     real = before.definitions.find(d => d.id === removed.definitionId),
-    q = real.parameters,
+    q = real!.parameters,
     plan = F.validatePlanning({
       type: q.type,
       widthMm: q.widthMm,
@@ -156,14 +156,14 @@ test('Planning references cannot repair a missing real road or alter known lane 
     replacement = F.validateDefinition({
       id: 'reference:replacement',
       name: 'Estimated replacement',
-      family: real.family,
+      family: real!.family,
       parameters: { type: 'reference', ...F.planningSize(plan), planning: plan },
     }),
     allDefs = F.validateLayout(before).definitions,
     target = F.connections(before.pieces, allDefs).links.get(removed.id + ':0');
   fixture.pieces = fixture.pieces.filter((p: SF.PlacedPiece) => p.id !== removed.id && p.definitionId !== d.id);
   fixture.definitions.push(replacement);
-  fixture.pieces.push(F.join({ ...F.pose(replacement), flip: removed.flip }, replacement, 0, target));
+  fixture.pieces.push(F.join({ ...F.pose(replacement), flip: removed.flip }, replacement, 0, target!));
   const check = I.prepare(fixture),
     imported = F.validateLayout(check);
   assert.equal(F.connections(imported.pieces, imported.definitions).open.length, 0);
@@ -203,10 +203,10 @@ test('Planning geometry uses road outlines for selection and scales port widths 
   const d = definition('D'),
     g = d.geometry;
   assert.equal(F.inSelectionBox(F.pose(d), d, [0, 0], [5, 5]), false);
-  assert.equal(g.planningOutline.length > 10, true);
+  assert.equal(g.planningOutline!.length > 10, true);
   const larger = F.validateDefinition({
     ...d,
-    parameters: { ...d.parameters, lengthMm: d.parameters.lengthMm * 2, widthMm: d.parameters.widthMm * 2 },
+    parameters: { ...d.parameters, lengthMm: d.parameters.lengthMm! * 2, widthMm: d.parameters.widthMm * 2 },
   });
   assert.ok(Math.abs(F.ports(F.pose(larger), { [larger.id]: larger })[0].width - 500) < 1e-6);
   assert.equal(larger.geometry.lanePaths.length, 0);

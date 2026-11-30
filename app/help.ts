@@ -228,7 +228,8 @@ function welcome(go?: WelcomeChoices) {
     const choice = (e.target as Element).closest<HTMLElement>('[data-welcome]')?.dataset.welcome;
     if (!choice) return;
     d.close();
-    go[choice]?.();
+    // NOTE: possibly undefined: welcome() can run before the app supplied its choices.
+    go![choice]?.();
   };
   markSeen(); // Shown once is enough; it stays available under Help.
   if (!d.open) d.showModal();
@@ -260,7 +261,7 @@ function condense(root = document, minLength = 150) {
     let cut: { node: Text; at: number } | null = null;
     for (const node of p.childNodes) {
       if (node.nodeType !== 3) continue;
-      const m = /[.!?](\s+)(?=[A-Z0-9“"(])/.exec(node.textContent);
+      const m = /[.!?](\s+)(?=[A-Z0-9“"(])/.exec(node.textContent!);
       if (m) {
         cut = { node: node as Text, at: m.index + 1 };
         break;
@@ -271,9 +272,9 @@ function condense(root = document, minLength = 150) {
     const more = document.createElement('span');
     more.className = 'more-text';
     more.hidden = true;
-    let n: ChildNode = rest;
+    let n: ChildNode | null = rest;
     while (n) {
-      const next = n.nextSibling;
+      const next: ChildNode | null = n.nextSibling;
       more.append(n);
       n = next;
     }

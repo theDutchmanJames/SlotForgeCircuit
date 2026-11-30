@@ -33,7 +33,7 @@ const F = Forge,
   T = DesignTools,
   FF = F.FreeForm;
 function init(h: FreeFormToolsHost) {
-  const toolbar = document.querySelector('.ff-toolbar');
+  const toolbar = document.querySelector('.ff-toolbar')!;
   let buttonHost: Element = toolbar,
     menu: HTMLDetailsElement | null = null;
   const button = (text: string, fn: () => void) => {
@@ -98,7 +98,7 @@ function init(h: FreeFormToolsHost) {
       } catch (e) {
         const error = body.querySelector('[role=alert]') || make('p', null, body);
         error.setAttribute('role', 'alert');
-        error.textContent = e.message;
+        error.textContent = (e as Error).message;
       }
     };
     return b;
@@ -151,14 +151,14 @@ function init(h: FreeFormToolsHost) {
       splits: StretchSplit[] = [];
     function visibility() {
       const ramp = operation.value === 'ramp';
-      for (const el of [spacing, peak, transition]) el.parentElement.hidden = ramp;
-      z0.parentElement.hidden = z1.parentElement.hidden = !ramp;
+      for (const el of [spacing, peak, transition]) el.parentElement!.hidden = ramp;
+      z0.parentElement!.hidden = z1.parentElement!.hidden = !ramp;
     }
     visibility();
     operation.onchange = () => {
-      spacing.value = (operation.value === 'spread'
-        ? Math.min(300, s.profile.laneSpacingMm * 1.2)
-        : s.profile.laneSpacingMm * 0.8) as unknown as string;
+      spacing.value = String(
+        operation.value === 'spread' ? Math.min(300, s.profile.laneSpacingMm * 1.2) : s.profile.laneSpacingMm * 0.8
+      );
       visibility();
       proposed = null;
     };
@@ -285,7 +285,7 @@ function init(h: FreeFormToolsHost) {
   legend.className = 'fine ff-curvature-legend';
   legend.hidden = true;
   toolbar.after(legend);
-  const svg = document.getElementById('ff-canvas');
+  const svg = document.getElementById('ff-canvas')!;
   svg.addEventListener(
     'pointerdown',
     e => {
@@ -315,7 +315,7 @@ function init(h: FreeFormToolsHost) {
       legend.hidden = !curvature;
       const s = h.get(),
         p = F.pose(d);
-      document.getElementById('ff-curvature').setAttribute('aria-pressed', String(curvature));
+      document.getElementById('ff-curvature')!.setAttribute('aria-pressed', String(curvature));
       return T.overlay([p], { [d.id]: d }, { curvature, envelope, ...F.PreviewCar.dimensions(s.car), driftMm });
     },
   };

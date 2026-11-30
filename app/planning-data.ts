@@ -66,7 +66,7 @@ function validate(raw?: any): PlanningData {
       throw Error('Owned quantities must be whole numbers from 0 to 100,000.');
     owned[k] = v;
   }
-  let reference: ReferencePicture;
+  let reference: ReferencePicture | undefined;
   if (raw.reference != null) {
     const r = raw.reference;
     if (

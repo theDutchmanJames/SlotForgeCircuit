@@ -80,9 +80,9 @@ async function sequence(seed: number, steps: number) {
     assert.deepEqual(full.designs.map(r => r.id).sort(), [...model.designs.keys()].sort(), 'tracks in the library');
     for (const r of full.designs) {
       const m = model.designs.get(r.id);
-      assert.equal(r.revision, m.revision, 'revision of ' + r.id);
-      assert.equal(r.layout.title, m.title, 'title of ' + r.id);
-      assert.equal(!!r.favourite, m.favourite, 'star of ' + r.id);
+      assert.equal(r.revision, m!.revision, 'revision of ' + r.id);
+      assert.equal(r.layout.title, m!.title, 'title of ' + r.id);
+      assert.equal(!!r.favourite, m!.favourite, 'star of ' + r.id);
     }
     assert.deepEqual(
       full.trash.map(r => r.id + '@' + r.deletedAt),
@@ -100,7 +100,7 @@ async function sequence(seed: number, steps: number) {
     );
     const byId = new Map(full.designs.map(r => [r.id, r]));
     // Rebuilding every summary is the slow part, so it runs on every fifth step and at the end.
-    if (deep) for (const s of summaries) assert.deepEqual(s, DL.summarize(byId.get(s.id)), 'summary of ' + s.id);
+    if (deep) for (const s of summaries) assert.deepEqual(s, DL.summarize(byId.get(s.id)!), 'summary of ' + s.id);
     const ordered = [...full.designs].sort(
       (a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)
     );
@@ -197,10 +197,10 @@ async function sequence(seed: number, steps: number) {
         m = model.designs.get(id),
         saved = await call('get', id),
         name = title(),
-        r = await call('putDesign', DL.prepare(saved.layout, name), m.revision);
+        r = await call('putDesign', DL.prepare(saved.layout, name), m!.revision);
       assert.equal(r.id, id);
-      assert.equal(!!r.favourite, m.favourite, 'an edit keeps the star');
-      Object.assign(m, { revision: r.revision, title: name });
+      assert.equal(!!r.favourite, m!.favourite, 'an edit keeps the star');
+      Object.assign(m!, { revision: r.revision, title: name });
     },
     async staleEdit() {
       if (!model.designs.size) return false;
@@ -217,15 +217,15 @@ async function sequence(seed: number, steps: number) {
         m = model.designs.get(id),
         on = rnd() < 0.6;
       await call('favourite', id, on);
-      const changed = m.favourite !== on;
-      m.favourite = on;
+      const changed = m!.favourite !== on;
+      m!.favourite = on;
       return changed;
     },
     async remove() {
       if (!model.designs.size) return false;
       const id = pick([...model.designs.keys()]),
         m = model.designs.get(id);
-      await call('remove', id, m.revision);
+      await call('remove', id, m!.revision);
       model.designs.delete(id);
       const binned = (await call('trash'))[0];
       assert.equal(binned.id, id);
@@ -253,7 +253,7 @@ async function sequence(seed: number, steps: number) {
         assert.ok(back.layout.title.endsWith(' (restored)'));
       } else assert.equal(back.id, entry.id);
       model.trash = model.trash.filter(t => t !== entry);
-      model.designs.set(back.id, { revision: back.revision, title: back.layout.title, favourite: !!before.favourite });
+      model.designs.set(back.id, { revision: back.revision, title: back.layout.title, favourite: !!before!.favourite });
     },
     async restoreMissing() {
       await assert.rejects(call('restore', 'no-such-track', 'never'), { status: 404 });
@@ -407,7 +407,7 @@ async function sequence(seed: number, steps: number) {
     }
     checkFile();
   } catch (e) {
-    e.message = `seed ${seed}, step ${log.length}: ${log.slice(-12).join(' → ')}\n${e.message}`;
+    (e as Error).message = `seed ${seed}, step ${log.length}: ${log.slice(-12).join(' → ')}\n${(e as Error).message}`;
     throw e;
   } finally {
     store.release(dir);

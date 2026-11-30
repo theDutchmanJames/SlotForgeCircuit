@@ -67,25 +67,25 @@ test('inventory counts manufacturer SKU variants and produces missing-only CSV',
 test('replacement preserves the chosen endpoint, reports other-end movement and retains the source', () => {
   const m = F.validateLayout(fixture()),
     p = m.pieces.find(p => m.definitions[p.definitionId].parameters.type === 'straight'),
-    d = m.definitions[p.definitionId],
+    d = m.definitions[p!.definitionId],
     short = F.validateDefinition({
       ...d,
       id: 'custom:short',
-      parameters: { ...d.parameters, lengthMm: d.parameters.lengthMm / 2 },
+      parameters: { ...d.parameters, lengthMm: d.parameters.lengthMm! / 2 },
     }),
     before = structuredClone(m);
   for (const end of [0, 1]) {
-    const out = T.replace(m.pieces, m.definitions, p.id, short, end),
-      q = out.items.find((q: SF.PlacedPiece) => q.id === p.id);
-    assert.ok(F.dist(F.ports(q, out.definitions)[end].position, F.ports(p, m.definitions)[end].position) < 1e-6);
-    assert.ok(Math.abs(out.gapMm - d.parameters.lengthMm / 2) < 1e-6);
+    const out = T.replace(m.pieces, m.definitions, p!.id, short, end),
+      q = out.items.find((q: SF.PlacedPiece) => q.id === p!.id);
+    assert.ok(F.dist(F.ports(q!, out.definitions)[end].position, F.ports(p!, m.definitions)[end].position) < 1e-6);
+    assert.ok(Math.abs(out.gapMm - d.parameters.lengthMm! / 2) < 1e-6);
   }
   assert.equal(JSON.stringify(m), JSON.stringify(before));
 });
 test('gap assistant finds a fixed catalogue piece without stretching it', () => {
   const m = F.validateLayout(fixture()),
     p = m.pieces.find(p => m.definitions[p.definitionId].parameters.type === 'straight'),
-    items = m.pieces.filter(q => q.id !== p.id),
+    items = m.pieces.filter(q => q.id !== p!.id),
     ports = F.connections(items, m.definitions).open,
     out = T.gapSuggestions(items, m.definitions, ports[0], ports[1], Object.values(m.definitions), {
       depth: 2,
@@ -104,7 +104,7 @@ test('piece ramps match adjoining heights and leave horizontal placements unchan
   assert.ok(out.maxGradientPct > 0);
   for (const p of ramped) {
     const old = m.pieces.find(q => q.id === p.id);
-    for (const key of ['x', 'y', 'angle', 'flip'] as const) assert.equal(p[key], old[key]);
+    for (const key of ['x', 'y', 'angle', 'flip'] as const) assert.equal(p[key], old![key]);
   }
   const ports = ramped.flatMap(p => F.ports(p, m.definitions));
   for (let i = 0; i < ports.length; i++)
@@ -130,26 +130,26 @@ test('curvature and car envelopes are view geometry without mutations', () => {
   assert.match(T.overlay(m.pieces, m.definitions, { envelope: true }), /<rect/);
   assert.equal(JSON.stringify(m), JSON.stringify(before));
   const issues = T.issues(m.pieces.slice(1), m.definitions, null);
-  assert.ok(issues.some(i => i.code === 'open-end' && i.point && i.pieceIds.length));
+  assert.ok(issues.some(i => i.code === 'open-end' && i.point && i.pieceIds!.length));
 });
 test('replacement and gap search isolate conflicting catalogue definition IDs', () => {
   const m = F.validateLayout(fixture()),
     p = m.pieces.find(p => m.definitions[p.definitionId].parameters.type === 'straight'),
-    original = m.definitions[p.definitionId],
+    original = m.definitions[p!.definitionId],
     different = F.validateDefinition({
       ...original,
-      parameters: { ...original.parameters, lengthMm: original.parameters.lengthMm / 2 },
+      parameters: { ...original.parameters, lengthMm: original.parameters.lengthMm! / 2 },
     }),
-    out = T.replace(m.pieces, m.definitions, p.id, different);
-  assert.notEqual(out.items.find((q: SF.PlacedPiece) => q.id === p.id).definitionId, p.definitionId);
-  assert.deepEqual(out.definitions[p.definitionId].parameters, original.parameters);
+    out = T.replace(m.pieces, m.definitions, p!.id, different);
+  assert.notEqual(out.items.find((q: SF.PlacedPiece) => q.id === p!.id)!.definitionId, p!.definitionId);
+  assert.deepEqual(out.definitions[p!.definitionId].parameters, original.parameters);
 });
 test('gap search filters incompatible packs before its catalogue limit and preserves raised endpoints', () => {
   const m = F.validateLayout(fixture()),
     p = m.pieces.find(p => m.definitions[p.definitionId].parameters.type === 'straight'),
-    d = m.definitions[p.definitionId],
+    d = m.definitions[p!.definitionId],
     items = m.pieces
-      .filter(q => q.id !== p.id)
+      .filter(q => q.id !== p!.id)
       .map(q => ({ ...q, elevation: { ...F.Elevation.settings(), startMm: 100, endMm: 100 } })),
     ports = F.connections(items, m.definitions).open,
     candidates = [...Array.from({ length: 130 }, (_, i) => ({ ...d, id: 'other:' + i, family: 'other' })), d],
@@ -158,7 +158,7 @@ test('gap search filters incompatible packs before its catalogue limit and prese
       budget: 500,
     });
   assert.ok(out.found.length);
-  assert.equal(out.found[0].items[0].elevation.startMm, 100);
+  assert.equal(out.found[0].items[0].elevation!.startMm, 100);
   assert.throws(
     () => T.gapSuggestions(items, m.definitions, ports[0], { ...ports[1], heightMm: 0 }, candidates),
     /heights/
@@ -191,7 +191,7 @@ test('PDF bounds include dimensions away from the road', () => {
   };
   const svg = D.pdfDiagram(raw).svg,
     view = svg
-      .match(/viewBox="([^"]+)"/)[1]
+      .match(/viewBox="([^"]+)"/)![1]
       .split(' ')
       .map(Number);
   assert.ok(view[0] < -5000 && view[1] < -4000);

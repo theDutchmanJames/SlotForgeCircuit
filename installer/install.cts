@@ -51,7 +51,7 @@ async function install(home: string, { shortcuts = true, open = true } = {}) {
     try {
       if ((await fs.lstat(p)).isSymbolicLink()) throw Error('Install folders must not be symbolic links.');
     } catch (e) {
-      if (e.code !== 'ENOENT') throw e;
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }
   }
   const build = crypto.createHash('sha256').update(JSON.stringify(manifest.sha256)).digest('hex').slice(0, 12),

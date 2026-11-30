@@ -60,8 +60,9 @@ module.exports = function publish({ root, pack, art, defs, introduction, feature
       '#98a0ab'
     );
   featured.forEach(([id, title, sub], i) => {
-    const p = pieces.find(p => p.id === id),
-      v = art.get(id),
+    // Featured ids name pieces of this pack, and every piece has artwork.
+    const p = pieces.find(p => p.id === id)!,
+      v = art.get(id)!,
       x = 28 + (i % 3) * 490,
       y = 182 + Math.floor(i / 3) * 270;
     board +=
@@ -90,7 +91,7 @@ module.exports = function publish({ root, pack, art, defs, introduction, feature
       y = 60 + Math.floor(i / 5) * 220;
     contact +=
       rect(x, y, 266, 208, '#222831', '#343b47', 8) +
-      fit(art.get(p.id), x + 10, y + 10, 246, 145) +
+      fit(art.get(p.id)!, x + 10, y + 10, 246, 145) +
       text(x + 12, y + 178, p.id.split(':')[1], 14) +
       text(x + 12, y + 198, p.category, 12, '#98a0ab');
   });

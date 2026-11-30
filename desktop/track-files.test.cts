@@ -28,6 +28,8 @@ interface Desktop {
   file?: (name: string, text?: string) => string;
   recent?: () => { recent: string[]; lastFolder: string };
 }
+// desktop() sets these right after making the object (they refer to it), so what it returns has them all.
+type ReadyDesktop = Desktop & Required<Pick<Desktop, 'make' | 'invoke' | 'ready' | 'file' | 'recent'>>;
 
 // A stand-in for Electron: records what Circuit sends to the window and lets a test answer dialogs.
 function desktop(t: TestContext, { automated = false } = {}) {
@@ -88,7 +90,7 @@ function desktop(t: TestContext, { automated = false } = {}) {
     return full;
   };
   env.recent = () => JSON.parse(fs.readFileSync(path.join(dir, 'recent-files.json'), 'utf8'));
-  return env;
+  return env as ReadyDesktop;
 }
 
 test('track file names the desktop app accepts', () => {

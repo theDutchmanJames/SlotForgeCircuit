@@ -5,7 +5,7 @@ const test: typeof import('node:test') = require('node:test'),
 test('Rejected FreeForm edits leave Undo and Redo histories unchanged', () => {
   const source = require('./test-source.cts').appSource('freeform-editor.ts'),
     fn = source.slice(source.indexOf(' function act('), source.indexOf(' function refs('));
-  const state: { value: number; history: string[]; future: string[]; message: string } = {
+  const state: { value: number; history: string[]; future: string[]; message: string | null } = {
     value: 1,
     history: ['older'],
     future: ['redo'],

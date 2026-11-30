@@ -78,14 +78,14 @@ function border(p: SF.PieceParameters): Artwork {
   let body = P(g.outlineSvgPath, '#e8e8df', '#8d8e88', 0.7),
     d;
   if (p.type === 'straight-border') d = `M 0 25 H ${p.lengthMm}`;
-  else d = arc(p.innerRadiusMm + 25, p.angleDeg);
+  else d = arc(p.innerRadiusMm! + 25, p.angleDeg!);
   body += P(d, 'none', '#df343a', 48, 'stroke-dasharray="11 12"');
   return { body, bounds: g.boundsMm };
 }
 function product(sku: string, name: string, contents: ProductComponent[], notes: string[] = []) {
   products.push({ sku, name, contents, sourceIds: ['ninco-2012', 'ninco-2015'], notes });
 }
-const component = (id: string, n: number): ProductComponent => ({ pieceId: 'ninco:' + id, quantity: n });
+const component = (id: string, n: number | null): ProductComponent => ({ pieceId: 'ninco:' + id, quantity: n });
 function add(id: string, name: string, category: string, v: Artwork, o: PieceOptions = {}) {
   const isRoad = o.road ?? !['Straight borders', 'Curve borders', 'End borders', 'Accessories'].includes(category),
     params = o.params,

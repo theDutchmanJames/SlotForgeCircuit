@@ -56,7 +56,8 @@ const limits = {
 function settings(raw: any = defaults): SF.RoutedProfile {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid routed-track profile.');
 
-  const s: Partial<SF.RoutedProfile> = {};
+  // Every field is set below before it is read.
+  const s = {} as SF.RoutedProfile;
   if (raw.constructionMode !== undefined && !['sections', 'table'].includes(raw.constructionMode))
     throw Error('Choose Individual piece or Tabletop routing.');
   if (raw.constructionMode === 'table') s.constructionMode = 'table';
@@ -131,7 +132,7 @@ function parameters(s: any, shape: any = { type: 'straight', lengthMm: 1000 }): 
     p.angleDeg = shape.angleDeg;
   }
   G.derive(p);
-  if ((p.lengthMm || p.innerRadiusMm) > 10000 || p.widthMm > 10000)
+  if ((p.lengthMm || p.innerRadiusMm)! > 10000 || p.widthMm > 10000)
     throw Error('Routed dimensions must not exceed 10,000 mm.');
   return p;
 }
@@ -151,13 +152,13 @@ function validateParameters(p: SF.PieceParameters): SF.RoutedProfile {
         }
       : p.type === 'straight'
         ? { type: 'straight', lengthMm: p.lengthMm }
-        : { type: 'curve', slotRadiusMm: p.innerRadiusMm + S.clearances(s).first, angleDeg: p.angleDeg }
+        : { type: 'curve', slotRadiusMm: p.innerRadiusMm! + S.clearances(s).first, angleDeg: p.angleDeg }
   );
-  const offsets = G.resolve(p).laneOffsetsMm;
+  const offsets = G.resolve(p).laneOffsetsMm!;
   if (
     Math.abs(expected.widthMm - p.widthMm) > 1e-6 ||
-    offsets.length !== expected.laneOffsetsMm.length ||
-    offsets.some((v: number, i: number) => Math.abs(v - expected.laneOffsetsMm[i]) > 1e-6)
+    offsets.length !== expected.laneOffsetsMm!.length ||
+    offsets.some((v: number, i: number) => Math.abs(v - expected.laneOffsetsMm![i]) > 1e-6)
   )
     throw Error('Routed profile disagrees with the surface width or slot offsets.');
   return s;
@@ -167,7 +168,7 @@ function geometry(p: SF.PieceParameters): SF.PieceGeometry {
   const g = G.derive(p);
   for (const c of g.connectors) {
     const ps: number[][] = c.lanes.map((l: { position: number[] }) => l.position);
-    c.position = [(ps[0][0] + ps.at(-1)[0]) / 2, (ps[0][1] + ps.at(-1)[1]) / 2];
+    c.position = [(ps[0][0] + ps.at(-1)![0]) / 2, (ps[0][1] + ps.at(-1)![1]) / 2];
   }
   return g;
 }
@@ -201,12 +202,12 @@ function definition(s: any, shape: any, id: string = 'routed:section', name?: st
 }
 // Building the pack shapes the flowing-curve templates (tens of milliseconds), and Circuit asks
 // for it at start and whenever the routing profile is shown; the same profile gives the same pack.
-let lastPack: { key: string; value: RoutedPack } = null;
+let lastPack: { key: string; value: RoutedPack } | null = null;
 function pack(s: any): RoutedPack {
   s = settings(s);
   const key = JSON.stringify(s);
   if (lastPack?.key !== key) lastPack = { key, value: buildPack(s) };
-  return lastPack.value;
+  return lastPack!.value;
 }
 function buildPack(s: SF.RoutedProfile): RoutedPack {
   const base = Math.max(300, s.innerClearanceMm + 50);
@@ -253,7 +254,7 @@ function buildPack(s: SF.RoutedProfile): RoutedPack {
 }
 function draw(d: SF.PieceDefinition, print = false, mode = 'surface'): string {
   const p = d.parameters,
-    s = p.routed,
+    s = p.routed!,
     g = d.geometry;
   let body =
     (p.foldOverride ? G.path(g.outlineSvgPath, 'none', print ? '#555' : '#df8f26', 3, 'stroke-dasharray="12 8"') : '') +
@@ -281,8 +282,8 @@ function draw(d: SF.PieceDefinition, print = false, mode = 'surface'): string {
   const centerPath = (offset: number) =>
     p.type === 'straight'
       ? `M 0 ${offset} H ${p.lengthMm}`
-      : `M 0 ${-(p.innerRadiusMm + offset)} A ${p.innerRadiusMm + offset} ${p.innerRadiusMm + offset} 0 0 1 ${G.pt(p.innerRadiusMm + offset, (p.angleDeg * Math.PI) / 180)}`;
-  for (const offset of p.laneOffsetsMm) {
+      : `M 0 ${-(p.innerRadiusMm! + offset)} A ${p.innerRadiusMm! + offset} ${p.innerRadiusMm! + offset} 0 0 1 ${G.pt(p.innerRadiusMm! + offset, (p.angleDeg! * Math.PI) / 180)}`;
+  for (const offset of p.laneOffsetsMm!) {
     if (mode !== 'slots' || print) {
       const delta = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm / 2;
       for (const sign of [-1, 1])
@@ -311,7 +312,7 @@ function materials(items: SF.PlacedPiece[], defs: SF.Definitions) {
   for (const item of routed) {
     const d = defs[item.definitionId],
       p = d.parameters,
-      s = p.routed,
+      s = p.routed!,
       total = d.geometry.lanePaths.reduce((n, l) => n + l.lengthMm, 0);
     slotMm += total;
     const metal = d.geometry.conductorLengthMm ?? 2 * total,
@@ -329,8 +330,8 @@ function materials(items: SF.PlacedPiece[], defs: SF.Definitions) {
         p.type === S.TYPE
           ? d.geometry.surfaceAreaMm2
           : p.type === 'straight'
-            ? p.lengthMm * p.widthMm
-            : ((Math.PI * p.angleDeg) / 360) * ((p.innerRadiusMm + p.widthMm) ** 2 - p.innerRadiusMm ** 2);
+            ? p.lengthMm! * p.widthMm
+            : ((Math.PI * p.angleDeg!) / 360) * ((p.innerRadiusMm! + p.widthMm) ** 2 - p.innerRadiusMm! ** 2);
     for (const [i, l] of d.geometry.lanePaths.entries()) {
       const k = 'Section lane ' + (i + 1);
       lanes.set(k, (lanes.get(k) || 0) + l.lengthMm);
@@ -349,7 +350,7 @@ function materials(items: SF.PlacedPiece[], defs: SF.Definitions) {
     localLaneTotals: [...lanes].map(([label, lengthMm]) => ({ label, lengthMm })),
   };
 }
-function tableBounds(bounds: number[], g: SpaceGuide): number[] {
+function tableBounds(bounds: number[], g: SpaceGuide | null | undefined): number[] {
   if (!g || g.kind !== 'table') return bounds;
   const x = Math.min(bounds[0], g.x),
     y = Math.min(bounds[1], g.y);
@@ -360,7 +361,7 @@ function tableBounds(bounds: number[], g: SpaceGuide): number[] {
     Math.max(bounds[1] + bounds[3], g.y + g.widthMm) - y,
   ];
 }
-function drawTable(g: SpaceGuide, print = false): string {
+function drawTable(g: SpaceGuide | null | undefined, print = false): string {
   return g?.kind === 'table'
     ? `<g data-table="routed"><path d="${T.path(g)}" fill="${print ? '#fcfaf5' : '#dbc8a6'}" stroke="${print ? '#aaa' : '#a38c66'}" stroke-width="2"/>${g.shape?.type === 'boards' ? `<path d="${T.boardPath(g)}" fill="none" stroke="#a38c66" stroke-width="1" stroke-dasharray="8 5"/>` : ''}<text x="${g.x + 15}" y="${g.y + 32}" font-size="20" fill="#655945">Table · ${T.description(g)}</text></g>`
     : '';
@@ -379,19 +380,20 @@ function shapeOf(p: SF.PieceParameters): RoutedShape {
   return p.type === S.TYPE
     ? {
         type: S.TYPE,
-        controlPointsMm: p.controlPointsMm.map(v => v.slice()),
+        controlPointsMm: p.controlPointsMm!.map(v => v.slice()),
         ...(p.foldOverride ? { foldOverride: true } : {}),
         ...(p.squeeze !== undefined ? { squeeze: structuredClone(p.squeeze) } : {}),
       }
     : p.type === 'straight'
       ? { type: 'straight', lengthMm: p.lengthMm }
-      : { type: 'curve', slotRadiusMm: p.innerRadiusMm + S.clearances(p.routed).first, angleDeg: p.angleDeg };
+      : { type: 'curve', slotRadiusMm: p.innerRadiusMm! + S.clearances(p.routed!).first, angleDeg: p.angleDeg };
 }
-function minimumRadii(d: SF.PieceDefinition): number[] {
+/** The tightest slot radius of each lane; null for a straight lane. */
+function minimumRadii(d: SF.PieceDefinition): (number | null)[] {
   return [S.TYPE, 'freeform'].includes(d.parameters.type)
     ? d.geometry.minRadiiMm
     : d.parameters.type === 'curve'
-      ? d.geometry.lanePaths.map(l => l.segments[0].radiusMm)
+      ? d.geometry.lanePaths.map(l => (l.segments[0] as SF.ArcSegment).radiusMm)
       : d.geometry.lanePaths.map((): null => null);
 }
 // Circles number lanes from inside out. A negative reference turn plus the

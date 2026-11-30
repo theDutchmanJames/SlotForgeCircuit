@@ -130,8 +130,8 @@ function checkDatabase(db: Database, reading = false) {
   let ok = false;
   try {
     if (
-      sql(db, 'PRAGMA application_id').get().application_id !== APP ||
-      sql(db, 'PRAGMA user_version').get().user_version !== FORMAT
+      sql(db, 'PRAGMA application_id').get()!.application_id !== APP ||
+      sql(db, 'PRAGMA user_version').get()!.user_version !== FORMAT
     )
       fail('Unsupported or damaged Circuit database. Original retained.', 500);
     const head = sql(db, "SELECT value FROM meta WHERE key='workspace'").get();
@@ -252,14 +252,14 @@ function writePacks(db: Database, r: PacksRecord | null, changes?: Change[]) {
     for (const p of r.data.packs) {
       keep.pack.add(p.id);
       const { pieces, ...body } = p;
-      write(db, 'pack', p.id, { ...body, pieceOrder: pieces.map((d: SF.PieceDefinition) => d.id) }, changes);
+      write(db, 'pack', p.id, { ...body, pieceOrder: pieces.map(d => d.id) }, changes);
       for (const d of pieces) {
         keep.piece.add(d.id);
         write(db, 'piece', d.id, d, changes);
       }
     }
     const { packs, ...data } = r.data;
-    write(db, 'packs', '', { ...r, data, order: packs.map((p: CustomPack) => p.id) }, changes);
+    write(db, 'packs', '', { ...r, data, order: packs.map(p => p.id) }, changes);
   } else write(db, 'packs', '', null, changes);
   for (const kind of ['pack', 'piece'] as const)
     for (const row of sql(db, 'SELECT id FROM records WHERE kind=?').all(kind))
@@ -323,14 +323,15 @@ function guardLegacy(db: Database, directory: string) {
     return;
   }
   const cached = legacyChecks.get(directory);
-  if (cached?.digest === expected && same(cached.stamp, stamp)) return;
+  // `expected` is parsed JSON, never undefined: a matching digest means `cached` is set.
+  if (cached?.digest === expected && same(cached!.stamp, stamp)) return;
   if (!expected || legacyDigest(directory) !== expected)
     fail(
       'The preserved JSON workspace changed after migration, possibly from an older Circuit copy. Stop both copies and keep the data folder for recovery. SQLite was not overwritten.',
       409
     );
   legacyChecks.set(directory, { stamp, digest: expected });
-  while (legacyChecks.size > 16) legacyChecks.delete(legacyChecks.keys().next().value);
+  while (legacyChecks.size > 16) legacyChecks.delete(legacyChecks.keys().next().value!);
 }
 
 async function init(directory: string) {
@@ -361,7 +362,7 @@ async function init(directory: string) {
         ensureLegacyDigest(db, directory);
         guardLegacy(db, directory);
         db.exec('COMMIT');
-        if (sql(db, 'PRAGMA quick_check').get().quick_check !== 'ok')
+        if (sql(db, 'PRAGMA quick_check').get()!.quick_check !== 'ok')
           fail('SQLite integrity check failed. Original retained.', 500);
       } finally {
         db.close();
@@ -383,7 +384,7 @@ async function init(directory: string) {
         setMeta(db, 'legacyDigest', sourceDigest);
         if (!same(read(db), state)) fail('Migration verification failed. Original JSON retained.', 500);
         db.exec('COMMIT');
-        if (sql(db, 'PRAGMA integrity_check').get().integrity_check !== 'ok')
+        if (sql(db, 'PRAGMA integrity_check').get()!.integrity_check !== 'ok')
           fail('Migration integrity check failed.', 500);
         db.close();
         db = null;
@@ -406,14 +407,18 @@ async function init(directory: string) {
         } catch (e) {
           // FAT and exFAT drives (a portable copy on a USB stick) have no hard links. This start
           // holds the write lock, so no other Circuit can publish meanwhile: move it into place.
-          if (!['EPERM', 'ENOTSUP', 'ENOSYS', 'EINVAL', 'EXDEV'].includes(e.code) || fs.existsSync(file)) throw e;
+          if (
+            !['EPERM', 'ENOTSUP', 'ENOSYS', 'EINVAL', 'EXDEV'].includes((e as NodeJS.ErrnoException).code!) ||
+            fs.existsSync(file)
+          )
+            throw e;
           fs.renameSync(temp, file);
         }
         migrationResult = {
           migrated: sourceDigest !== null,
           tracks: state.designs.length,
           packs: state.packs?.data.packs.length || 0,
-          pieces: state.packs?.data.packs.reduce((n: number, p: CustomPack) => n + p.pieces.length, 0) || 0,
+          pieces: state.packs?.data.packs.reduce((n: number, p) => n + p.pieces.length, 0) || 0,
           current: !!state.current,
         };
         try {
@@ -473,7 +478,7 @@ function transaction<T>(db: Database, fn: (changes: Change[]) => T): T {
       );
       db.exec('DELETE FROM history WHERE seq NOT IN (SELECT seq FROM history ORDER BY seq DESC LIMIT 20)');
       while (
-        sql(db, 'SELECT coalesce(sum(octet_length(changes)),0) AS size FROM history').get().size >
+        sql(db, 'SELECT coalesce(sum(octet_length(changes)),0) AS size FROM history').get()!.size >
         50 * 1024 * 1024
       )
         db.exec('DELETE FROM history WHERE seq=(SELECT min(seq) FROM history)');
@@ -553,7 +558,7 @@ async function run(directory: string, method: string, args: any[]) {
   try {
     db = connection(file, reading && !upgrade);
   } catch (e) {
-    throw storageError(e);
+    throw storageError(e as StorageError);
   }
   let failed = false;
   try {
@@ -590,7 +595,7 @@ async function run(directory: string, method: string, args: any[]) {
         items: sql(db, 'SELECT summary FROM records WHERE ' + where + ' ORDER BY updated DESC,id LIMIT ? OFFSET ?')
           .all(match, limit, offset)
           .map(r => parse(r.summary)),
-        total: sql(db, 'SELECT count(*) AS n FROM records WHERE ' + where).get(match).n,
+        total: sql(db, 'SELECT count(*) AS n FROM records WHERE ' + where).get(match)!.n,
         offset,
         limit,
       };
@@ -612,7 +617,7 @@ async function run(directory: string, method: string, args: any[]) {
           'INSERT INTO previews VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,svg=excluded.svg'
         ).run(r.id, r.revision, svg);
         db.exec('DELETE FROM previews WHERE rowid NOT IN (SELECT rowid FROM previews ORDER BY rowid DESC LIMIT 128)');
-        while (sql(db, 'SELECT coalesce(sum(octet_length(svg)),0) n FROM previews').get().n > 32 * 1024 * 1024)
+        while (sql(db, 'SELECT coalesce(sum(octet_length(svg)),0) n FROM previews').get()!.n > 32 * 1024 * 1024)
           db.exec('DELETE FROM previews WHERE rowid=(SELECT min(rowid) FROM previews)');
       }
       return { svg, revision: r.revision };
@@ -679,7 +684,7 @@ async function run(directory: string, method: string, args: any[]) {
       return transaction(db, c => {
         const old = record(db, 'design', id);
         check(old, args[1]);
-        if (!old && sql(db, "SELECT count(*) n FROM records WHERE kind='design'").get().n >= MAX_TRACKS)
+        if (!old && sql(db, "SELECT count(*) n FROM records WHERE kind='design'").get()!.n >= MAX_TRACKS)
           fail('The Track Library supports 5,000 saved tracks.');
         const r = {
           id,
@@ -708,7 +713,7 @@ async function run(directory: string, method: string, args: any[]) {
           at = trash.findIndex(r => r.id === args[0] && r.deletedAt === args[1]);
         if (at < 0) fail('This track is no longer in the Bin.', 404);
         const { deletedAt, ...r } = trash[at];
-        if (sql(db, "SELECT count(*) n FROM records WHERE kind='design'").get().n >= MAX_TRACKS)
+        if (sql(db, "SELECT count(*) n FROM records WHERE kind='design'").get()!.n >= MAX_TRACKS)
           fail('The Track Library supports 5,000 saved tracks.');
         // A track saved again under the same id since it was deleted: the restored one becomes a copy.
         const layout = record(db, 'design', r.id)
@@ -811,7 +816,7 @@ async function run(directory: string, method: string, args: any[]) {
     fail('Unknown storage operation.');
   } catch (e) {
     failed = true;
-    throw storageError(e);
+    throw storageError(e as StorageError);
   } finally {
     // Never leave a transaction open on the kept connection.
     try {

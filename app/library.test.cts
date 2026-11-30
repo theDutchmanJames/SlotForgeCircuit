@@ -21,7 +21,7 @@ test('Catalogue has requested folder order, numeric radii and longest-first stra
       { id: 'short', name: 'A short straight', parameters: { type: 'straight', lengthMm: 100 } },
       { id: 'long', name: 'Z long straight', parameters: { type: 'straight', lengthMm: 400 } },
       { id: 'mid', name: 'Straight · 200 mm', category: 'Straights' },
-    ],
+    ] as Parameters<typeof C.group>[0], // only the fields the folders read
     before = structuredClone(pieces),
     groups = C.group(pieces);
   assert.deepEqual(
@@ -87,7 +87,7 @@ test('Saving a copy creates a distinct design identity while updates keep identi
 });
 test('Library rejects invalid names, unsupported units/contracts and missing browser storage', async () => {
   const raw = fixture();
-  for (const name of ['', null, 'x'.repeat(101)]) assert.throws(() => D.prepare(raw, name));
+  for (const name of ['', null, 'x'.repeat(101)]) assert.throws(() => D.prepare(raw, name as string)); // null on purpose
   assert.throws(() => D.prepare({ ...raw, units: 'inches' }, 'Bad'));
   assert.throws(() => D.prepare({ ...raw, integration: { contractVersion: '99' } }, 'Bad'));
   await assert.rejects(D.list(), /library is unavailable/);

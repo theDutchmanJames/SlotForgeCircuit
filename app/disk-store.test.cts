@@ -196,7 +196,7 @@ test('Workspace import preserves a maximum-length name when identity collisions 
   });
   const rows: Record<string, any>[] = await s.list();
   assert.equal(rows.length, 2);
-  assert.equal(rows.find(r => r.id !== raw.design.id).layout.title, 'Y'.repeat(89) + ' (imported)');
+  assert.equal(rows.find(r => r.id !== raw.design.id)!.layout.title, 'Y'.repeat(89) + ' (imported)');
 });
 test('A partial lock left by an interrupted writer recovers after a safety grace period', async t => {
   const s = await store(t),

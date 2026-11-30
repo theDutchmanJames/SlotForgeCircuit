@@ -37,8 +37,8 @@ if (report.crashed) {
   console.error('Interface test runner crashed:\n' + report.crashed);
   process.exit(1);
 }
-for (const r of report.results)
+for (const r of report.results!)
   console.log(`${r.ok ? '✔' : '✖'} ${r.name}${r.ok ? ` (${r.ms} ms)` : `\n    ${r.error}`}`);
-const failed = report.results.filter(r => !r.ok).length;
-console.log(`\n${report.results.length - failed}/${report.results.length} interface tests passed.`);
+const failed = report.results!.filter(r => !r.ok).length;
+console.log(`\n${report.results!.length - failed}/${report.results!.length} interface tests passed.`);
 if (failed) process.exit(1);

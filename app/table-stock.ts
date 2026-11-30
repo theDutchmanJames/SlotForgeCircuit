@@ -203,14 +203,15 @@ function pack(boards: Board[], raw: any): StockPlan {
   function attempt(order: Numbered[]): StockSheet[] {
     const sheets: { free: Rect[]; placements: StockPlacement[] }[] = [];
     for (const b of order) {
-      let choice: {
+      // Set by search(), which TypeScript does not follow: assert the type so the checks below narrow it.
+      let choice = null as {
         index: number;
         f: Rect;
         v: { w: number; h: number; rotationDeg: number };
         w: number;
         h: number;
         score: number[];
-      } = null;
+      } | null;
       const variants = [{ w: b.lengthMm, h: b.widthMm, rotationDeg: 0 }];
       if (s.allowRotation && b.lengthMm !== b.widthMm) variants.push({ w: b.widthMm, h: b.lengthMm, rotationDeg: 90 });
       function search(sheet: (typeof sheets)[number], index: number) {
@@ -224,7 +225,7 @@ function pack(boards: Board[], raw: any): StockPlan {
               !choice ||
               score.some(
                 (n, i) =>
-                  n < choice.score[i] - EPS && score.slice(0, i).every((q, j) => Math.abs(q - choice.score[j]) <= EPS)
+                  n < choice!.score[i] - EPS && score.slice(0, i).every((q, j) => Math.abs(q - choice!.score[j]) <= EPS)
               )
             )
               choice = { index, f, v, w, h, score };

@@ -1,7 +1,7 @@
 # TypeScript
 
-Circuit is moving to TypeScript in stages, on the `typescript` branch. The app keeps working and passing every test
-at each stage.
+Circuit moved to TypeScript in stages, on the `typescript` branch. The app kept working and passing every test at
+each stage.
 
 | Stage | What                                                          | State |
 | ----- | ------------------------------------------------------------- | ----- |
@@ -10,7 +10,7 @@ at each stage.
 | 3     | Rename the app files to `.ts`                                 | done  |
 | 4     | Desktop shell, installer, track-pack tools and tests to `.ts` | done  |
 | 5a    | `noImplicitAny`: every value has a type                       | done  |
-| 5b    | `strictNullChecks` and the rest of `strict`                   | next  |
+| 5b    | `strictNullChecks` and the rest of `strict`                   | done  |
 
 Every source file is TypeScript now. The only JavaScript left is generated or third-party: `app/catalogue.js` (pack
 data), `track-packs/custom-library.js` (data), `app/vendor/` (jsPDF and fonts) and the build output.
@@ -76,23 +76,40 @@ This runs the TypeScript compiler (`tsc -p tsconfig.json`) in check-only mode; n
 - Elements found by selector or made by script are typed where they're used:
   `host.querySelectorAll('[data-piece]') as NodeListOf<HTMLElement>`. In `app.ts`, `nearest(e, selector)` finds the
   element an event happened on.
-- `noImplicitAny` is on: every parameter and variable has a type. Raw input that a function validates (file
-  contents, JSON, saved data) is `any` on purpose; elsewhere `any` is rare. `strictNullChecks` is still off.
+- **`strict` is on** (including `noImplicitAny` and `strictNullChecks`): every parameter and variable has a type,
+  and a value that can be `null`/`undefined` must be handled. Raw input that a function validates (file contents,
+  JSON, saved data) is `any` on purpose; elsewhere `any` is rare.
+- **Non-null `!`** is used where the code itself guarantees a value (a `Map.get` after `has`, an element that is in
+  `index.html`, a lookup of an id taken from the same list); where that isn't obvious a short comment says why.
+  Comments starting `// NOTE: possibly` mark places where a value might really be missing; see below.
 - A `.cts` file shares its types with `export type` (erased) and imports others with `import type`. Its `require()` of
   an app module is typed with `const F: typeof import('./core.ts') = require('./core.ts')`.
-- Numbers written to text properties (`input.value`, `setAttribute`) are cast `as unknown as string` for now: `String()`
-  would differ from the browser for `null`. Once `strictNullChecks` shows which values cannot be empty, they become
-  `String()`.
+- Numbers written to text properties (`input.value`, `setAttribute`) go through `String()`. A few whose value can be
+  empty keep `as unknown as string`: `String(null)` would be `"null"`, where the browser writes an empty string.
+- **Builds check the types:** the desktop builder (`desktop/build-desktop.cts`, used by the Build scripts and the
+  GitHub workflow) runs `dom-types --check` and `tsc` before the unit tests.
 
 **How the renames were checked:** every `.ts` and `.cts` file, compiled back to JavaScript, matches the JavaScript it
 replaced, apart from deliberate changes with the same result: a `String()` the browser applied anyway, `dist(a, b)` for
 `dist(...[a, b])`, the geometry module's exports, the preload build, an `if`/`else` instead of a top-level `return` in
 one test, and file names inside generated text.
 
-## Next stage
+## Possible bugs found by strict mode
 
-**5. Stricter rules:** `noImplicitAny`, then `strictNullChecks`, file by file. `// @ts-expect-error` only with a note
-saying why. `npm run typecheck` in the GitHub workflow.
+Strict mode flagged places where a value the code relies on might be missing. Behaviour was left unchanged; each is
+marked `// NOTE: possibly` in the code:
+
+1. `desktop/main.cts` (child windows' `will-navigate`): a window the page opened (track-pack gallery, licence notes)
+   can outlive the main window; a link in it back into the app then throws in the main process instead of doing
+   anything.
+2. `desktop/update-check.cts` (`releaseUrl`, `startDownload`): with no usable GitHub repository in `package.json`
+   "homepage", a release remembered from before would give `https://github.com/null/…` links. The homepage is fixed
+   per build, so this is unlikely.
+3. `app/routed-editor.ts` (section preview `catch`): `draft` is cleared before it is checked, so the "Planning-only
+   fold override…" hint never shows when the preview fails.
+4. `app/help.ts` (welcome dialog): the choice buttons use the choices passed to that call, not the remembered ones;
+   if the welcome opens before the app has set them, choosing throws after the dialog has closed.
+5. `app/side-rail.ts` `mount()`: its options are typed optional but used unconditionally. Nothing calls it today.
 
 ## SlotForge Timing
 

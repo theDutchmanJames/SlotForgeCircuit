@@ -79,7 +79,7 @@ test('Spread paths stay widened when clipped into panels, and draft.12 takes pre
     const slots = panel.paths.filter(p => p.layer === 'SLOT_CENTRES');
     assert.equal(slots.length, 4);
     const ends = slots.map(p => (panel === a ? p.points.at(-1) : p.points[0]));
-    for (let i = 1; i < 4; i++) close(F.dist(ends[i - 1], ends[i]), 140);
+    for (let i = 1; i < 4; i++) close(F.dist(ends[i - 1]!, ends[i]!), 140);
     assert.ok(panel.paths.filter(p => p.layer === 'BRAID_EDGES').length >= 16);
   }
   const total = [a, b]
@@ -150,11 +150,11 @@ test('Board dimensions, IDs, locks, unknown metadata and count validate strictly
     b => (b.angle = 10),
   ] satisfies ((b: Record<string, any>) => unknown)[]) {
     const bad = structuredClone(g);
-    change(bad.shape.boards[0]);
+    change(bad.shape!.boards![0]);
     assert.throws(() => F.validateSpaceGuide(bad));
   }
   const dup = structuredClone(g);
-  dup.shape.boards.push({ ...dup.shape.boards[0] });
+  dup.shape!.boards!.push({ ...dup.shape!.boards![0] });
   assert.throws(() => F.validateSpaceGuide(dup), /unique ID/);
 });
 test('Snapping joins edges and aligns corners, while splitting retains shared dimensions', () => {
@@ -178,25 +178,25 @@ test('Board tables survive save/import, negotiate draft.11 and retain route iden
     back = I.importLayout(out);
   assert.equal(out.integration.contractVersion, I.PANELS_CONTRACT);
   assert.equal(out.version, 1);
-  assert.deepEqual(back.workspace.spaceGuide, raw.workspace.spaceGuide);
+  assert.deepEqual(back.workspace!.spaceGuide, raw.workspace.spaceGuide);
   assert.deepEqual(I.prepare(out), out);
   const lock = structuredClone(out);
-  lock.workspace.spaceGuide.shape.boards[0].locked = true;
-  lock.workspace.spaceGuide.shape.boards[0].name = 'Renamed';
+  lock.workspace!.spaceGuide!.shape!.boards![0].locked = true;
+  lock.workspace!.spaceGuide!.shape!.boards![0].name = 'Renamed';
   assert.equal(I.prepare(lock).design.revision, out.design.revision);
   const moved = structuredClone(out);
-  moved.workspace.spaceGuide.shape.boards[0].x = 10;
-  moved.workspace.spaceGuide.shape.boards[0].lengthMm = 490;
+  moved.workspace!.spaceGuide!.shape!.boards![0].x = 10;
+  moved.workspace!.spaceGuide!.shape!.boards![0].lengthMm = 490;
   assert.notEqual(I.prepare(moved).design.revision, out.design.revision);
   assert.deepEqual(I.prepare(moved).timing, out.timing);
 });
 test('Board resizing scales origins and dimensions and respects locks', () => {
   const g = { ...table([board('a'), board('b', 500)]), locked: false },
     large = F.resizeSpaceGuide(g, 1000, 400, true);
-  assert.equal(large.shape.boards[1].x, 1000);
-  assert.equal(large.shape.boards[0].lengthMm, 1000);
+  assert.equal(large.shape!.boards![1].x, 1000);
+  assert.equal(large.shape!.boards![0].lengthMm, 1000);
   const locked = structuredClone(g);
-  locked.shape.boards[0].locked = true;
+  locked.shape!.boards![0].locked = true;
   assert.throws(() => F.resizeSpaceGuide(locked, 100, 0), /Unlock/);
 });
 test('CAD table outlines use the real union, not the bounding box or individual seams', () => {
@@ -204,7 +204,7 @@ test('CAD table outlines use the real union, not the bounding box or individual 
   raw.workspace.spaceGuide = table([board('a', 0, 0, 1000, 200), board('b', 0, 200, 400, 400)]);
   const m = C.build(raw);
   assert.equal(m.paths.filter(p => p.layer === 'TABLE').length, 1);
-  assert.equal(m.paths.find(p => p.layer === 'TABLE').points.length, 6);
+  assert.equal(m.paths.find(p => p.layer === 'TABLE')!.points.length, 6);
 });
 test('Per-panel slots and braid edges are geometrically clipped with shared seam coordinates', () => {
   const raw = fixture(),
@@ -218,13 +218,13 @@ test('Per-panel slots and braid edges are geometrically clipped with shared seam
     assert.ok(m.paths.every(p => p.points.every(([x, y]) => x >= 0 && x <= 500 && y >= 0 && y <= 400)));
     assert.equal(m.paths.filter(p => p.layer === 'SLOT_CENTRES').length, 2);
     assert.equal(m.paths.filter(p => p.layer === 'BRAID_EDGES').length, 8);
-    assert.ok(m.paths.find(p => p.layer === 'TABLE').closed);
+    assert.ok(m.paths.find(p => p.layer === 'TABLE')!.closed);
   }
   for (const lane of a.paths.filter(p => p.layer === 'SLOT_CENTRES')) {
     const end = lane.points.at(-1);
-    close(end[0], 500);
+    close(end![0], 500);
     assert.ok(
-      b.paths.some(p => p.layer === 'SLOT_CENTRES' && Math.abs(p.points[0][1] - end[1]) < 1e-6 && p.points[0][0] === 0)
+      b.paths.some(p => p.layer === 'SLOT_CENTRES' && Math.abs(p.points[0][1] - end![1]) < 1e-6 && p.points[0][0] === 0)
     );
   }
   assert.doesNotMatch(C.serializeSVG(a), /clipPath|mask|<image/);
@@ -278,9 +278,9 @@ test('Boundary tangencies, outside paths and paths along seams do not create spu
 });
 test('Panel export rejects overlaps and elevated layouts without altering originals', () => {
   const raw = fixture();
-  raw.workspace.spaceGuide.shape.boards[1].x = 400;
+  raw.workspace.spaceGuide.shape!.boards![1].x = 400;
   assert.throws(() => P.prepare(raw), /overlapping/);
-  raw.workspace.spaceGuide.shape.boards[1].x = 500;
+  raw.workspace.spaceGuide.shape!.boards![1].x = 500;
   raw.pieces[0].elevation = { version: 1, startMm: 0, endMm: 100, thicknessMm: 12, clearanceMm: 50 };
   assert.throws(() => P.prepare(raw), /flat layouts/);
 });

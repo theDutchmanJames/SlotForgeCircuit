@@ -32,8 +32,8 @@ test('Summaries carry the card facts: kind, systems, lap length and footprint', 
   assert.ok(summary.lapMm > 1000, 'lap ' + summary.lapMm);
   const lanes = layout.track.lanes.map(l => l.lengthMm);
   assert.ok(summary.lapMm >= Math.min(...lanes) - 1 && summary.lapMm <= Math.max(...lanes) + 1);
-  assert.equal(summary.sizeMm.length, 2);
-  assert.ok(summary.sizeMm.every(v => v > 100));
+  assert.equal(summary.sizeMm!.length, 2);
+  assert.ok(summary.sizeMm!.every(v => v > 100));
   assert.equal(summary.favourite, false);
 });
 

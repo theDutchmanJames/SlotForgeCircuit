@@ -61,7 +61,7 @@ function init(
         T.path(g as SpaceGuide) + // a preview: no position lock
         '" fill="#b59870" stroke="#655945" stroke-width="2" vector-effect="non-scaling-stroke"/>';
       if (mode === 'boards')
-        for (const b of boards.boards) {
+        for (const b of boards!.boards) {
           const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
           for (const [k, v] of Object.entries({
             x: b.x,
@@ -80,7 +80,7 @@ function init(
       $('shape-error').textContent = '';
     } catch (e) {
       $('shape-preview').replaceChildren();
-      $('shape-error').textContent = e.message;
+      $('shape-error').textContent = (e as Error).message;
     }
   }
   function fill(g: TableGuide) {
@@ -88,8 +88,8 @@ function init(
     $('shape').value = g.shape?.type || 'rectangle';
     $('corner').value = g.shape?.corner || 'top-right';
     // The inputs show the numbers as text.
-    $('cut-length').value = (g.shape?.cutoutLengthMm ?? g.lengthMm / 2) as unknown as string;
-    $('cut-width').value = (g.shape?.cutoutWidthMm ?? g.widthMm / 2) as unknown as string;
+    $('cut-length').value = String(g.shape?.cutoutLengthMm ?? g.lengthMm / 2);
+    $('cut-width').value = String(g.shape?.cutoutWidthMm ?? g.widthMm / 2);
     lastGuide = { ...g, x: 0, y: 0 };
     render();
   }
@@ -106,8 +106,8 @@ function init(
         size().lengthMm,
         size().widthMm
       );
-      $('cut-length').value = String(next.cutoutLengthMm);
-      $('cut-width').value = String(next.cutoutWidthMm);
+      $('cut-length').value = String(next!.cutoutLengthMm);
+      $('cut-width').value = String(next!.cutoutWidthMm);
     } else if ($('shape').value === 'boards' && boards) {
       if (boards.boards.some(b => b.locked)) throw Error('Unlock the individual boards before scaling the table.');
       const next = {
@@ -141,7 +141,7 @@ function init(
         context.track?.() || ''
       );
     } catch (e) {
-      $('shape-error').textContent = e.message;
+      $('shape-error').textContent = (e as Error).message;
     }
   }
   $('boards').onclick = open;

@@ -36,14 +36,14 @@ function open(guide: TableGuide, commit: TableCommit, track = '') {
     canvas = $<SVGSVGElement>('svg'),
     error = $('.error'),
     ids = () => globalThis.crypto.randomUUID();
-  let boards: Board[] = guide.shape?.type === 'boards' ? structuredClone(guide.shape.boards) : seed(guide),
+  let boards: Board[] = guide.shape?.type === 'boards' ? structuredClone(guide.shape.boards!) : seed(guide),
     selected = boards[0].id,
     history: string[] = [],
     drag: { id: string; point: number[]; before: string; original: Board } | null = null,
     view: number[] | null = null,
     planning: StockSettings | undefined = guide.shape?.planning ? structuredClone(guide.shape.planning) : undefined;
   const shape = () => ({ type: 'boards' as const, version: 1 as const, boards, ...(planning ? { planning } : {}) }),
-    board = () => boards.find(b => b.id === selected),
+    board = () => boards.find(b => b.id === selected)!, // selected always names one of the boards
     validate = () => {
       const size = B.extent(boards);
       if (size.lengthMm > 50000 || size.widthMm > 50000)
@@ -94,7 +94,7 @@ function open(guide: TableGuide, commit: TableCommit, track = '') {
     } catch (e) {
       restore(before);
       if (!boards.some(b => b.id === selected)) selected = boards[0].id;
-      error.textContent = e.message;
+      error.textContent = (e as Error).message;
       render();
       return false;
     }
@@ -184,9 +184,7 @@ function open(guide: TableGuide, commit: TableCommit, track = '') {
     for (const a of ['apply', 'rotate', 'split']) $<HTMLButtonElement>('[data-action="' + a + '"]').disabled = b.locked;
     $<HTMLButtonElement>('[data-action="remove"]').disabled = b.locked || boards.length === 1;
     $<HTMLButtonElement>('[data-action="undo"]').disabled = !history.length;
-    field('cut').value = Number(
-      (b[field('axis').value === 'x' ? 'lengthMm' : 'widthMm'] / 2).toFixed(3)
-    ) as unknown as string;
+    field('cut').value = String(Number((b[field('axis').value === 'x' ? 'lengthMm' : 'widthMm'] / 2).toFixed(3)));
     const notes = B.issues(shape());
     if (planning) {
       const plan = B.Stock.pack(boards, planning);
@@ -227,13 +225,13 @@ function open(guide: TableGuide, commit: TableCommit, track = '') {
           track
         );
       } catch (e) {
-        error.textContent = e.message;
+        error.textContent = (e as Error).message;
       }
     },
     cancel: () => dialog.close(),
     undo: () => {
       if (history.length) {
-        restore(history.pop());
+        restore(history.pop()!);
         if (!boards.some(b => b.id === selected)) selected = boards[0].id;
         error.textContent = '';
         render();
@@ -307,7 +305,7 @@ function open(guide: TableGuide, commit: TableCommit, track = '') {
         commit(value, extent);
         dialog.close();
       } catch (e) {
-        error.textContent = e.message;
+        error.textContent = (e as Error).message;
       }
     },
   };
@@ -324,13 +322,13 @@ function open(guide: TableGuide, commit: TableCommit, track = '') {
       board().locked = field('locked').checked;
     });
   field('axis').onchange = () => {
-    field('cut').value = (board()[field('axis').value === 'x' ? 'lengthMm' : 'widthMm'] / 2) as unknown as string;
+    field('cut').value = String(board()[field('axis').value === 'x' ? 'lengthMm' : 'widthMm'] / 2);
     drawing(false);
   };
   field('cut').oninput = () => drawing(false);
   field('track').onchange = () => drawing(false);
   function point(e: PointerEvent) {
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(canvas.getScreenCTM().inverse());
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(canvas.getScreenCTM()!.inverse());
     return [p.x, p.y];
   }
   canvas.onpointerdown = e => {
@@ -353,10 +351,10 @@ function open(guide: TableGuide, commit: TableCommit, track = '') {
         y: Math.max(0, drag.original.y + p[1] - drag.point[1]),
       },
       next =
-        field('snap').checked && !e.shiftKey ? B.snap(b, boards, (view[2] / Math.max(canvas.clientWidth, 1)) * 12) : b;
+        field('snap').checked && !e.shiftKey ? B.snap(b, boards, (view![2] / Math.max(canvas.clientWidth, 1)) * 12) : b;
     next.x = Math.min(50000 - next.lengthMm, next.x);
     next.y = Math.min(50000 - next.widthMm, next.y);
-    boards[boards.findIndex(b => b.id === drag.id)] = next;
+    boards[boards.findIndex(b => b.id === drag!.id)] = next;
     drawing(false);
   };
   function end(cancel: boolean) {

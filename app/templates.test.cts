@@ -39,10 +39,10 @@ test('Every pack with standard straights and curves gets templates that close ex
 
 test('Templates use the pack’s standard straight and its R2 curve', () => {
   const carrera = packs.find(p => /Carrera Evolution/.test(p.name)),
-    parts = T.standardPieces(carrera, defs);
-  assert.match(parts.straight.name, /Standard straight/);
-  assert.match(parts.curve.name, /R2/);
-  assert.match(parts.wideCurve.name, /R3/);
+    parts = T.standardPieces(carrera!, defs);
+  assert.match(parts.straight!.name, /Standard straight/);
+  assert.match(parts.curve!.name, /R2/);
+  assert.match(parts.wideCurve!.name, /R3/);
 });
 
 test('Packs without placeable pieces offer no templates instead of broken ones', () => {

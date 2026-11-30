@@ -393,7 +393,7 @@ async function run(h: Harness, win: Window, context: UiContext = {}): Promise<Ui
       state = await page(CANDIDATES, 'listing');
     } catch (e) {
       steps.push({ step: stats.steps, action, section: state.section });
-      report('frozen', e.message, {
+      report('frozen', (e as Error).message, {
         url: wc.getURL(),
         title: wc.getTitle(),
         minutesIn: +((Date.now() - (end - minutes * 60000)) / 60000).toFixed(1),
@@ -402,7 +402,7 @@ async function run(h: Harness, win: Window, context: UiContext = {}): Promise<Ui
         await h.reload('builder');
         state = await page(CANDIDATES, 'listing');
       } catch (again) {
-        report('crash', 'The page could not be reloaded: ' + again.message);
+        report('crash', 'The page could not be reloaded: ' + (again as Error).message);
         break;
       }
     }
@@ -419,7 +419,7 @@ async function run(h: Harness, win: Window, context: UiContext = {}): Promise<Ui
     );
     for (const font of stats.fonts) if (!font.endsWith(': loaded')) report('font', 'A web font did not load: ' + font);
   } catch (e) {
-    report('crash', 'After the run the library did not open: ' + e.message);
+    report('crash', 'After the run the library did not open: ' + (e as Error).message);
   }
   clearInterval(saver);
   finished = true; // the normal quit after the run must not overwrite the final report

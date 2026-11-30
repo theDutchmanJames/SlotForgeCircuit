@@ -211,7 +211,7 @@ function create(
         model.pieces
           .filter(p => model.definitions[p.definitionId].parameters.routed)
           .map(p => {
-            const v = model.definitions[p.definitionId].parameters.routed;
+            const v = model.definitions[p.definitionId].parameters.routed!;
             return (
               (v.constructionMode === 'table' ? 'Tabletop routing; ' : 'Individual piece; ') +
               v.laneCount +
@@ -262,8 +262,8 @@ function create(
       if (d.parameters.type === 'freeform')
         paragraph(
           'Anchor heights (mm): ' +
-            d.parameters.freeform.nodes
-              .map((n: FreeformNode, i: number) => i + 1 + ': ' + (n.heightMm || 0))
+            d.parameters
+              .freeform!.nodes.map((n: FreeformNode, i: number) => i + 1 + ': ' + (n.heightMm || 0))
               .join(', '),
           8
         );
@@ -322,7 +322,8 @@ function create(
       9,
       body
     );
-    for (const f of a.feeds)
+    // An analysis with stretches always lists its feeds.
+    for (const f of a.feeds!)
       paragraph(`${f.label}  ${f.role === 'base' ? 'Power base' : 'Power tap'} · ${f.name}`, 9, body);
     for (const x of a.stretches)
       paragraph(
@@ -360,7 +361,7 @@ function create(
           r.stretch.test.name,
           metres(r.stretch.test.afterBaseMm),
           r.volts === null ? '' : r.volts.toFixed(1) + ' V',
-          r.ok === null ? '' : r.ok ? 'OK' : '-' + r.drop.toFixed(1) + ' V',
+          r.ok === null ? '' : r.ok ? 'OK' : '-' + r.drop!.toFixed(1) + ' V',
         ]);
     });
   }
@@ -393,7 +394,7 @@ function create(
         ? 'Not calculated'
         : d.parameters.type.endsWith('border')
           ? 'Border'
-          : d.geometry.centrelineLengthMm.toFixed(1) + ' mm';
+          : d.geometry.centrelineLengthMm!.toFixed(1) + ' mm';
     return [d.sku || 'Custom', d.name, d.pack, String(count), length].map((v, i) => wrapped(v, 8.5, columns[i] - 4));
   };
   const rows = inventory.map(rowLines);

@@ -36,30 +36,31 @@ for (const p of [straight, curve] as SF.PieceParameters[])
       for (const [i, l] of g.lanePaths.entries()) {
         assert.deepEqual(l.start, old.geometry.lanePaths[i].start);
         assert.deepEqual(l.end, old.geometry.lanePaths[i].end);
-        const s = l.segments[0],
+        const s = l.segments[0] as SF.PolylineSegment,
           m = s.referenceFractions.indexOf(0.5);
         assert.ok(m > 0);
         assert.ok(Math.abs(s.headingsDeg[0]) < 1e-8);
-        assert.ok(Math.abs(s.headingsDeg.at(-1) - (p.angleDeg || 0)) < 1e-8);
+        assert.ok(Math.abs(s.headingsDeg.at(-1)! - (p.angleDeg || 0)) < 1e-8);
         assert.equal(s.distancesMm.at(-1), l.lengthMm);
         assert.ok(s.points.length > 32);
-        middle.push(p.type === 'straight' ? s.points[m][1] : Math.hypot(...s.points[m]) - p.innerRadiusMm);
+        middle.push(p.type === 'straight' ? s.points[m][1] : Math.hypot(...s.points[m]) - p.innerRadiusMm!);
         assert.ok(
-          Math.abs(s.curvaturesPerMm[0] - (p.type === 'straight' ? 0 : 1 / (p.innerRadiusMm + PL.info(p).offsets[i]))) <
-            1e-12
+          Math.abs(
+            s.curvaturesPerMm[0] - (p.type === 'straight' ? 0 : 1 / (p.innerRadiusMm! + PL.info(p).offsets[i]))
+          ) < 1e-12
         );
       }
       for (let i = 1; i < middle.length; i++)
         assert.ok(Math.abs(middle[i] - middle[i - 1] - (mode === 'spread' ? 105 : 70)) < 1e-7);
       if (p.type === 'curve') assert.ok(Math.abs(middle[0] - PL.info(p).offsets[0]) < 1e-7);
-      else assert.ok(Math.abs((middle[0] + middle.at(-1)) / 2 - p.widthMm / 2) < 1e-7);
+      else assert.ok(Math.abs((middle[0] + middle.at(-1)!) / 2 - p.widthMm / 2) < 1e-7);
     });
 test('uneven slots remain proportional and adjusted definitions are idempotent', () => {
   const p = { type: 'straight', lengthMm: 700, widthMm: 300, laneOffsetsMm: [40, 100, 250] },
     d = adjust(p, 'squeeze', 70);
   assert.deepEqual(def(d.parameters), d);
   const v = d.geometry.lanePaths.map(l => {
-    const s = l.segments[0];
+    const s = l.segments[0] as SF.PolylineSegment;
     return s.points[s.referenceFractions.indexOf(0.5)][1];
   });
   assert.ok(Math.abs((v[1] - v[0]) / (v[2] - v[1]) - 60 / 150) < 1e-9);
@@ -90,7 +91,7 @@ test('invalid, unsupported, outside-road and overlapping lane changes fail clear
 });
 test('corner spread keeps the inner lane round, mirrored world routes retain the same length', () => {
   const d = adjust(curve, 'spread', 105),
-    r = d.geometry.lanePaths[0].segments[0],
+    r = d.geometry.lanePaths[0].segments[0] as SF.PolylineSegment,
     radius = curve.innerRadiusMm + PL.info(curve).offsets[0];
   for (const p of r.points) assert.ok(Math.abs(Math.hypot(...p) - radius) < 1e-5);
   const p = { ...F.pose(d), x: 150, angle: 32, flip: true },
@@ -99,7 +100,7 @@ test('corner spread keeps the inner lane round, mirrored world routes retain the
       { sections: [{ pieceId: p.id, laneIndex: 0, reverse: true }] } as Pick<LaneRoute, 'sections'>,
       [p],
       { [d.id]: d }
-    );
+    ) as SF.PolylineSegment[];
   assert.equal(net[0].lengthMm, r.lengthMm);
   assert.deepEqual(net[0].points[0], F.point(d.geometry.lanePaths[0].end, p));
   assert.ok(net[0].curvaturesPerMm.every((k: number) => k > 0));
@@ -132,7 +133,7 @@ test('layout round trip, route identity, timing offset and reverse animation use
   for (const route of net.routes) {
     const offset = I.offsets(net, state.startFinish).find(
         (o: { routeId: string; offsetMm: number }) => o.routeId === route.id
-      ).offsetMm,
+      )!.offsetMm,
       q = I.atTravel(route, 0, offset),
       reverse = I.atTravel(route, 0, offset, -1);
     assert.ok(Number.isFinite(q.x) && Number.isFinite(reverse.curvature));
@@ -157,7 +158,7 @@ test('custom pack/library and old pack compatibility', () => {
 test('cached geometry never shares mutable paths with another definition', () => {
   const a = adjust(curve),
     expected = structuredClone(a.geometry);
-  a.geometry.lanePaths[0].segments[0].points[0][0] = 999;
+  (a.geometry.lanePaths[0].segments[0] as SF.PolylineSegment).points[0][0] = 999;
   a.geometry.connectors[0].position[0] = 999;
   assert.deepEqual(adjust(curve).geometry, expected);
 });

@@ -77,9 +77,9 @@ function init(h: DesignToolsHost) {
             note.setAttribute('role', 'alert');
             dialog.append(note);
           }
-          note.textContent = e.message;
+          note.textContent = (e as Error).message;
         }
-        h.message(e.message, true);
+        h.message((e as Error).message, true);
       }
     };
     host.append(b);
@@ -127,7 +127,7 @@ function init(h: DesignToolsHost) {
   selectionFolder.append(node('summary', 'Group, lock, replace & ramp'));
   const selectionHost = node('div', null, 'planning-tools-content');
   selectionFolder.append(selectionHost);
-  document.querySelector('.inspector-actions').after(selectionFolder);
+  document.querySelector('.inspector-actions')!.after(selectionFolder);
   action(
     'Group',
     () => {
@@ -255,7 +255,7 @@ function init(h: DesignToolsHost) {
       s = access.get();
     const saveReference = (next: PlanningData) => access.commit({ planning: F.Planning.validate(next) });
     let loading = 0;
-    let image = s.planning.reference?.image,
+    let image: string | null | undefined = s.planning.reference?.image,
       ratio = s.planning.reference ? s.planning.reference.heightMm / s.planning.reference.widthMm : 1;
     body.append(
       node(
@@ -284,7 +284,7 @@ function init(h: DesignToolsHost) {
       y = field(body, 'Y · mm', 'number', s.planning.reference?.y || 0),
       angle = field(body, 'Rotation · degrees', 'number', s.planning.reference?.angle || 0),
       opacity = field(body, 'Opacity · 0.05–1', 'number', s.planning.reference?.opacity || 0.35);
-    opacity.step = 0.05 as unknown as string; // the step attribute is text
+    opacity.step = String(0.05); // the step attribute is text
     async function load(data: string) {
       const token = ++loading,
         img = new Image();
@@ -296,17 +296,17 @@ function init(h: DesignToolsHost) {
         scale = Math.min(1, 1400 / Math.max(img.width, img.height));
       canvas.width = Math.round(img.width * scale);
       canvas.height = Math.round(img.height * scale);
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
       image = canvas.toDataURL('image/jpeg', 0.85);
       pixels = canvas;
       preview.height = Math.max(1, Math.round(preview.width * ratio));
-      preview.getContext('2d').drawImage(canvas, 0, 0, preview.width, preview.height);
+      preview.getContext('2d')!.drawImage(canvas, 0, 0, preview.width, preview.height);
       pick = [];
       note.textContent = 'Click two points on a known feature to calibrate, or enter the full image width.';
     }
     file.onchange = async () => {
       try {
-        const f = file.files[0];
+        const f = file.files![0];
         if (!f) return;
         if (f.size > 20000000) throw Error('Choose an image smaller than 20 MB.');
         image = null;
@@ -319,13 +319,13 @@ function init(h: DesignToolsHost) {
           URL.revokeObjectURL(url);
         }
       } catch (e) {
-        note.textContent = e.message;
+        note.textContent = (e as Error).message;
       }
     };
     if (image) load(image).catch(e => (note.textContent = e.message));
     function calibrate() {
       if (!pixels) return;
-      const ctx = preview.getContext('2d');
+      const ctx = preview.getContext('2d')!;
       ctx.clearRect(0, 0, preview.width, preview.height);
       ctx.drawImage(pixels, 0, 0, preview.width, preview.height);
       ctx.fillStyle = '#ed4149';
@@ -428,8 +428,8 @@ function init(h: DesignToolsHost) {
       line.append(node('span', 'Used: ' + row.used));
       const owned = field(line, 'Owned', 'number', row.owned);
       // The attributes are text.
-      owned.min = 0 as unknown as string;
-      owned.step = 1 as unknown as string;
+      owned.min = String(0);
+      owned.step = String(1);
       const missing = node('span', 'Missing: ' + row.missing);
       line.append(missing);
       owned.onchange = () => {
@@ -439,7 +439,7 @@ function init(h: DesignToolsHost) {
           savePlanning(next);
           missing.textContent = 'Missing: ' + Math.max(0, row.used - Number(owned.value));
         } catch (e) {
-          h.message(e.message, true);
+          h.message((e as Error).message, true);
         }
       };
     }
@@ -505,7 +505,7 @@ function init(h: DesignToolsHost) {
           preview(body, proposed);
         } catch (e) {
           proposed = null;
-          message.textContent = e.message;
+          message.textContent = (e as Error).message;
         }
       };
     choice.onchange = end.onchange = run;
@@ -534,7 +534,7 @@ function init(h: DesignToolsHost) {
         (p, i) =>
           [
             i,
-            s.defs[s.items.find(q => q.id === p.pieceId).definitionId].name +
+            s.defs[s.items.find(q => q.id === p.pieceId)!.definitionId].name +
               ' · ' +
               p.pieceId.slice(0, 6) +
               ' ' +
@@ -627,7 +627,7 @@ function init(h: DesignToolsHost) {
     const start = field(body, 'Starting height · mm', 'number', 0),
       end = field(body, 'Finishing height · mm', 'number', 100),
       note = result(body);
-    let proposed: ReturnType<typeof T.ramp>;
+    let proposed: ReturnType<typeof T.ramp> | null;
     action(
       'Preview ramp',
       () => {
@@ -720,7 +720,7 @@ function init(h: DesignToolsHost) {
         try {
           savePlanning(next);
         } catch (err) {
-          h.message(err.message, true);
+          h.message((err as Error).message, true);
         }
         first = null;
         measuring = false;

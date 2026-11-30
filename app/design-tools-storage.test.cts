@@ -58,7 +58,7 @@ test('planning tools and continuous FreeForm spacing survive SQLite library reop
   await store.close();
   store = await new DiskStore(dir).init();
   const record = await store.get(saved.id);
-  assert.equal(I.canonical(record.layout.workspace.planning), I.canonical(prepared.workspace.planning));
+  assert.equal(I.canonical(record.layout.workspace.planning), I.canonical(prepared.workspace!.planning));
   assert.equal(record.layout.pieces[0].locked, true);
   assert.equal(record.layout.pieces[0].groupId, record.layout.pieces[1].groupId);
   const current = await store.current();

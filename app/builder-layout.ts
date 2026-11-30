@@ -25,7 +25,7 @@ const icon = (name: string, cls = 'bl-ico') =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 const load = <T>(key: string, fallback: T): T => {
   try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+    return JSON.parse(localStorage.getItem(key)!) ?? fallback;
   } catch {
     return fallback;
   }
@@ -73,7 +73,7 @@ function toolsMenu() {
   ];
   const find = (text: string) => all.find(b => b.textContent.trim() === text);
   for (const [label, names] of GROUPS) {
-    const found = names.map(find).filter(Boolean);
+    const found = names.map(find).filter(Boolean) as HTMLButtonElement[];
     if (!found.length) continue;
     const head = document.createElement('p');
     head.className = 'menu-label';
@@ -148,7 +148,7 @@ function inspectorRail() {
     { key: 'routed', text: 'Routed materials and checks', icon: 'route', el: $('routed-overview') },
     { key: 'parts', text: 'Parts list', icon: 'list', el: sec('#parts-folder') },
     { key: 'car', text: 'Preview car and lap times', icon: 'car', el: $('tune-panel'), tune: true },
-  ].filter(i => i.el);
+  ].filter(i => i.el) as { key: string; text: string; icon: string; el: HTMLElement; tune?: boolean }[];
   const layout = $('layout-panel');
   // Sections not in the rail (the overview moved to the top bar) are left out.
   for (const s of layout.querySelectorAll(':scope > section'))
@@ -187,14 +187,14 @@ function inspectorRail() {
     b.innerHTML = icon(item.icon);
     b.onclick = () => select(item.key, true);
     b.onkeydown = e => {
-      const shown = items.filter(i => !buttons.get(i.key).hidden).map(i => i.key);
+      const shown = items.filter(i => !buttons.get(i.key)!.hidden).map(i => i.key);
       const at = shown.indexOf(item.key);
       const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: shown.length - 1 }[e.key];
       if (next === undefined) return;
       e.preventDefault();
       const key = shown[(next + shown.length) % shown.length];
       select(key, true);
-      buttons.get(key).focus();
+      buttons.get(key)!.focus();
     };
     buttons.set(item.key, b);
     list.append(b);
@@ -203,19 +203,19 @@ function inspectorRail() {
   const routed = items.find(i => i.key === 'routed');
   const followRouted = () => {
     if (!routed) return;
-    buttons.get('routed').hidden = routed.el.hidden;
+    buttons.get('routed')!.hidden = routed.el.hidden;
     if (routed.el.hidden && active === 'routed') select('selection');
   };
   if (routed) new MutationObserver(followRouted).observe(routed.el, { attributes: true, attributeFilter: ['hidden'] });
   // In the rail a section is always open: its folder heading is a title, not a switch.
   insp.addEventListener('click', e => {
     const summary = (e.target as Element).closest('summary');
-    if (summary && summary.parentElement.matches('.inspector-folder')) e.preventDefault();
+    if (summary && summary.parentElement!.matches('.inspector-folder')) e.preventDefault();
   });
 
   let active: string | null = null;
   function select(key: string, fromUser = false) {
-    const item = items.find(i => i.key === key && !buttons.get(i.key).hidden) || items[0];
+    const item = items.find(i => i.key === key && !buttons.get(i.key)!.hidden) || items[0];
     active = item.key;
     if (item.tune) $('tab-tune')?.click();
     else $('tab-layout')?.click();

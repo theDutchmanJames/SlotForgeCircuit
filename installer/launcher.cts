@@ -32,7 +32,7 @@ function openBrowser(url: string, { platform = process.platform, spawnProcess = 
     try {
       child = spawnProcess(command, args, { stdio: 'ignore', windowsHide: true, detached: platform === 'linux' });
     } catch (e) {
-      finish(e);
+      finish(e as Error);
       return;
     }
     child.once('error', finish);
@@ -55,11 +55,11 @@ async function log(home: string, message: string) {
     try {
       if ((await fs.stat(file)).size > 256 * 1024) await fs.rename(file, file + '.previous');
     } catch (e) {
-      if (e.code !== 'ENOENT') throw e;
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }
     await fs.appendFile(file, new Date().toISOString() + ' ' + message + '\n');
   } catch (e) {
-    console.error('Could not write launcher log: ' + e.message);
+    console.error('Could not write launcher log: ' + (e as Error).message);
   }
 }
 function notify(home: string, message: string) {
@@ -82,7 +82,7 @@ async function handoff(
     await opener(url);
     await log(home, 'Default browser handoff completed.');
   } catch (e) {
-    await log(home, 'Browser handoff failed: ' + e.message);
+    await log(home, 'Browser handoff failed: ' + (e as Error).message);
     console.error('Open this address in a browser: ' + url);
     notifyUser(
       home,
@@ -124,7 +124,7 @@ async function launch(
         }
       })
     );
-    const live = candidates.filter(Boolean);
+    const live = candidates.filter(Boolean) as NonNullable<(typeof candidates)[number]>[];
     if (
       live.some(
         ({ health }) =>
@@ -166,7 +166,7 @@ async function launch(
       else await log(home, 'App ready (browser disabled): ' + url);
       return { server, url, reused: false };
     } catch (e) {
-      if (e.code !== 'EADDRINUSE') {
+      if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE') {
         await store.close();
         throw e;
       }

@@ -6,8 +6,9 @@ const fs = require('node:fs'),
 const root = path.resolve(__dirname, '../scaleauto-pro-track'),
   pack: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
   checks: CheckResult[] = [];
-const find = (id: string) => pack.pieces.find(p => p.id === 'scaleauto:' + id),
-  near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`);
+const find = (id: string) => pack.pieces.find(p => p.id === 'scaleauto:' + id)!,
+  // a, b: values read from the pack; a missing one gives NaN, which fails the check.
+  near = (a: number | undefined, b: number | undefined) => assert.ok(Math.abs(a! - b!) < 1e-5, `${a} != ${b}`);
 function check(name: string, fn: () => void) {
   fn();
   checks.push({ name, result: 'passed' });
@@ -21,29 +22,29 @@ check('All identities, artwork, source references and retail contents resolve', 
     assert.ok(fs.existsSync(path.join(root, p.asset)));
     p.evidence.sources.forEach(s => assert.ok(sources.has(s)));
     if (p.mirror.mode === 'counterpart')
-      assert.equal(pack.pieces.find(q => q.id === p.mirror.pieceId).mirror.pieceId, p.id);
+      assert.equal(pack.pieces.find(q => q.id === p.mirror.pieceId)!.mirror.pieceId, p.id);
   }
   for (const p of pack.products) {
-    p.sourceIds.forEach(s => assert.ok(sources.has(s)));
+    p.sourceIds!.forEach(s => assert.ok(sources.has(s)));
     for (const c of p.contents) {
-      assert.ok(ids.has(c.pieceId));
+      assert.ok(ids.has(c.pieceId!));
       assert.ok(c.quantity === null || (Number.isInteger(c.quantity) && c.quantity > 0));
     }
   }
 });
 check('Published 200 mm width and six radius families nest without gaps', () => {
   const p = ['SC-10008', 'SC-10007', 'SC-10009', 'SC-10010', 'SC-10015', 'SC-10016'].map(
-    id => find(id).geometry.parameters
+    id => find(id).geometry!.parameters
   );
   assert.deepEqual(
     p.map(x => x.innerRadiusMm),
     [50, 250, 450, 650, 850, 1050]
   );
   assert.deepEqual(
-    p.map(x => x.innerRadiusMm + x.widthMm),
+    p.map(x => x.innerRadiusMm! + x.widthMm),
     [250, 450, 650, 850, 1050, 1250]
   );
-  for (let i = 0; i < 5; i++) near(p[i].innerRadiusMm + p[i].widthMm, p[i + 1].innerRadiusMm);
+  for (let i = 0; i < 5; i++) near(p[i].innerRadiusMm! + p[i].widthMm!, p[i + 1].innerRadiusMm);
 });
 check('Straight sizes, single-lane width and slot offsets match the published model', () => {
   for (const [id, L] of [
@@ -53,47 +54,50 @@ check('Straight sizes, single-lane width and slot offsets match the published mo
     ['SC-10021', 50],
   ] as [string, number][]) {
     const p = find(id);
-    near(p.geometry.parameters.lengthMm, L);
-    near(p.geometry.parameters.widthMm, 200);
+    near(p.geometry!.parameters.lengthMm, L);
+    near(p.geometry!.parameters.widthMm, 200);
     assert.deepEqual(
-      p.geometry.derived.lanePaths.map(l => l.start[1]),
+      p.geometry!.derived.lanePaths.map(l => l.start[1]),
       [50, 150]
     );
   }
   const single = find('SC-10020');
-  near(single.geometry.parameters.widthMm, 100);
-  assert.equal(single.geometry.derived.lanePaths.length, 1);
-  near(single.geometry.derived.lanePaths[0].lengthMm, 400);
+  near(single.geometry!.parameters.widthMm, 100);
+  assert.equal(single.geometry!.derived.lanePaths.length, 1);
+  near(single.geometry!.derived.lanePaths[0].lengthMm, 400);
 });
 check('Full-circle lane difference follows 100 mm spacing independently of road width', () => {
   for (const p of pack.pieces.filter(p => p.geometry?.template === 'curve')) {
-    const a = p.geometry.parameters.angleDeg,
-      l = p.geometry.derived.lanePaths;
+    const a = p.geometry!.parameters.angleDeg!,
+      l = p.geometry!.derived.lanePaths;
     near(((l[1].lengthMm - l[0].lengthMm) * 360) / a, 2 * Math.PI * 100);
   }
-  const p = find('SC-10009').geometry.parameters,
+  const p = find('SC-10009').geometry!.parameters,
     g = G.derive(p),
     h = G.derive({ ...p, laneSpacingMm: 96 });
   assert.equal(g.outlineSvgPath, h.outlineSvgPath);
-  near(h.lanePaths[1].segments[0].radiusMm - h.lanePaths[0].segments[0].radiusMm, 96);
+  near(
+    (h.lanePaths[1].segments[0] as SF.ArcSegment).radiusMm - (h.lanePaths[0].segments[0] as SF.ArcSegment).radiusMm,
+    96
+  );
 });
 check('Curve borders meet their road edges, with inferred widths explicitly labelled', () => {
   for (const p of pack.pieces.filter(p => p.geometry?.template === 'curve-border')) {
-    assert.equal(p.geometry.status, 'nominal-border-width-inferred');
-    const g = p.geometry.parameters;
+    assert.equal(p.geometry!.status, 'nominal-border-width-inferred');
+    const g = p.geometry!.parameters;
     near(g.widthMm, 48);
-    near(g.side === 'inner' ? g.innerRadiusMm + g.widthMm : g.innerRadiusMm, p.attachment.radiusMm);
+    near(g.side === 'inner' ? g.innerRadiusMm! + g.widthMm : g.innerRadiusMm, p.attachment!.radiusMm);
     assert.equal(p.capabilities.nominalLaneLength, false);
   }
-  near(find('SC-10116').geometry.parameters.widthMm, 48);
+  near(find('SC-10116').geometry!.parameters.widthMm, 48);
   for (const id of ['SC-10111', 'SC-10112', 'SC-10113', 'SC-10114', 'SC-10115'])
-    near(find(id).geometry.parameters.angleDeg, 11.25);
-  near(find('SC-10016').geometry.parameters.angleDeg, 22.5);
+    near(find(id).geometry!.parameters.angleDeg, 11.25);
+  near(find('SC-10016').geometry!.parameters.angleDeg, 22.5);
 });
 check('Models preserve stored path endpoints and lane ordering', () => {
   for (const p of pack.pieces.filter(p => p.geometry)) {
-    assert.deepEqual(p.geometry.derived, G.derive(p.geometry.parameters));
-    const g = p.geometry.derived;
+    assert.deepEqual(p.geometry!.derived, G.derive(p.geometry!.parameters));
+    const g = p.geometry!.derived;
     g.lanePaths.forEach((l, i) => {
       assert.deepEqual(g.connectors[0].lanes[i].position, l.start);
       assert.deepEqual(g.connectors[1].lanes[i].position, l.end);
@@ -115,7 +119,7 @@ check('Special pieces and accessories cannot claim complete route geometry or ph
   assert.equal(find('SC-10017').mirror.mode, 'forbidden');
 });
 check('Mixed retail packs, physical sections and unknown quantities remain distinct', () => {
-  const get = (sku: string) => pack.products.find(p => p.sku === sku);
+  const get = (sku: string) => pack.products.find(p => p.sku === sku)!;
   assert.deepEqual(
     get('SC-10117').contents.map(c => c.quantity),
     [3, 3]

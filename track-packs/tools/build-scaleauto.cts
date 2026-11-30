@@ -89,9 +89,9 @@ function border(p: SF.PieceParameters, custom = false): Artwork {
   const d =
     p.type === 'straight-border'
       ? `M 0 ${B - 2} H ${p.lengthMm}`
-      : arc(p.side === 'inner' ? p.innerRadiusMm + 2 : p.innerRadiusMm + B - 2, p.angleDeg);
+      : arc(p.side === 'inner' ? p.innerRadiusMm! + 2 : p.innerRadiusMm! + B - 2, p.angleDeg!);
   body += P(d, 'none', '#5b6561', 2);
-  if (custom) body += rect(8, 7, p.lengthMm - 16, 30, '#29485a') + text(23, 28, 'CUSTOM GRAPHIC', 12);
+  if (custom) body += rect(8, 7, p.lengthMm! - 16, 30, '#29485a') + text(23, 28, 'CUSTOM GRAPHIC', 12);
   return { body, bounds: g.boundsMm };
 }
 function add(id: string, name: string, category: string, v: Artwork, opts: PieceOptions = {}) {
@@ -648,12 +648,12 @@ for (let i = 0; i < featured.length; i++) {
   const [id, title, sub] = featured[i],
     x = 28 + (i % 3) * 490,
     y = 182 + Math.floor(i / 3) * 270,
-    p = pieces.find(p => p.id === 'scaleauto:' + id);
+    p = pieces.find(p => p.id === 'scaleauto:' + id)!;
   board +=
     rect(x, y, 474, 252, '#222831', '#343b47', 8) +
     text(x + 18, y + 31, title, 20) +
     text(x + 18, y + 56, sub, 14, '#98a0ab') +
-    fit(art.get(id), x + 20, y + 76, 434, 133) +
+    fit(art.get(id)!, x + 20, y + 76, 434, 133) +
     text(
       x + 18,
       y + 232,
@@ -687,7 +687,7 @@ pieces.forEach((p, i) => {
     y = 60 + Math.floor(i / 5) * 220;
   contact +=
     rect(x, y, 266, 208, '#222831', '#343b47', 8) +
-    fit(art.get(p.id.slice(10)), x + 10, y + 10, 246, 145) +
+    fit(art.get(p.id.slice(10))!, x + 10, y + 10, 246, 145) +
     text(x + 12, y + 178, p.id.slice(10), 14) +
     text(x + 12, y + 198, p.category, 12, '#98a0ab');
 });

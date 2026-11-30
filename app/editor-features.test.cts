@@ -12,10 +12,10 @@ test('R1–R8 family shares touching road edges, equal angular spans and uniform
     assert.equal(p.innerRadiusMm, 200 * n);
     assert.equal(p.angleDeg, 45);
     if (previous) {
-      assert.equal(previous.innerRadiusMm + previous.widthMm, p.innerRadiusMm);
-      assert.equal(p.innerRadiusMm + 50 - (previous.innerRadiusMm + 150), 100);
+      assert.equal(previous.innerRadiusMm! + previous.widthMm, p.innerRadiusMm);
+      assert.equal(p.innerRadiusMm + 50 - (previous.innerRadiusMm! + 150), 100);
     }
-    assert.equal(g.lanePaths[0].segments[0].radiusMm, p.innerRadiusMm + 50);
+    assert.equal((g.lanePaths[0].segments[0] as SF.ArcSegment).radiusMm, p.innerRadiusMm + 50);
     previous = p;
   }
   assert.throws(() => C.curveParameters(base, 0));

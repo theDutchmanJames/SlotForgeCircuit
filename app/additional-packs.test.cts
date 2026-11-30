@@ -16,14 +16,14 @@ const dirs = ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-auto-ra
 const def = (pack: PackFile, code: string) => {
   const d = pack.pieces.find(p => p.id === pack.id.slice(10) + ':' + code);
   return F.validateDefinition({
-    id: d.id,
-    name: d.name,
-    sku: d.manufacturerSku,
+    id: d!.id,
+    name: d!.name,
+    sku: d!.manufacturerSku,
     family: pack.id,
     pack: pack.title,
     color: pack.visualStyle.road,
     status: 'nominal',
-    parameters: d.geometry.parameters,
+    parameters: d!.geometry.parameters,
     mirror: true,
   });
 };
@@ -67,8 +67,8 @@ test('HO inches convert exactly; AFX spacing is 1.375 inches, separate from Tyco
   assert.equal(s.parameters.lengthMm, 381);
   assert.equal(s.parameters.widthMm, 76.2);
   assert.equal(s.parameters.laneSpacingMm, 34.925);
-  assert.ok(Math.abs(c.parameters.innerRadiusMm - 76.2) < 1e-9);
-  assert.ok(Math.abs(c.parameters.innerRadiusMm + c.parameters.widthMm - 152.4) < 1e-9);
+  assert.ok(Math.abs(c.parameters.innerRadiusMm! - 76.2) < 1e-9);
+  assert.ok(Math.abs(c.parameters.innerRadiusMm! + c.parameters.widthMm - 152.4) < 1e-9);
   assert.match(p.sourceIssues[0].detail, /Vintage Aurora/);
 });
 test('GO and Fleischmann nested road radii meet exactly; slot offsets retain documented assumptions', () => {
@@ -80,7 +80,7 @@ test('GO and Fleischmann nested road radii meet exactly; slot offsets retain doc
     for (const code of codes) {
       const d = def(pack, code),
         p = d.parameters;
-      if (previous) assert.equal(previous.innerRadiusMm + previous.widthMm, p.innerRadiusMm);
+      if (previous!) assert.equal(previous.innerRadiusMm! + previous.widthMm, p.innerRadiusMm);
       assert.equal(p.laneSpacingMm, spacing);
       assert.equal(d.geometry.lanePaths.length, 2);
       previous = p;
@@ -102,13 +102,13 @@ test('Each new slotted system closes, measures and exports without scaling physi
       items: SF.PlacedPiece[] = [];
     for (const d of [s, ...Array(4).fill(c), s, ...Array(4).fill(c)]) {
       let p = F.pose(d);
-      if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1), defs)[1]);
+      if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1)!, defs)[1]);
       items.push(p);
     }
     const net = F.routes(items, defs);
     assert.equal(net.closed, true, pack.title);
     const expected = c.geometry.lanePaths
-        .map(l => 2 * s.parameters.lengthMm + 2 * Math.PI * l.segments[0].radiusMm)
+        .map(l => 2 * s.parameters.lengthMm! + 2 * Math.PI * (l.segments[0] as SF.ArcSegment).radiusMm)
         .sort((a, b) => a - b),
       actual = net.routes.map(r => r.lengthMm).sort((a, b) => a - b);
     expected.forEach((n, i) => assert.ok(Math.abs(actual[i] - n) < 1e-6));

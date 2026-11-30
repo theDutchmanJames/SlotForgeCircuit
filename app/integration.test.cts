@@ -83,17 +83,17 @@ for (const n of [2, 4, 8])
     const lengths = out.track.lanes.map((r: { lengthMm: number }) => r.lengthMm).sort((a: number, b: number) => a - b);
     for (let i = 0; i < n; i++) assert.ok(Math.abs(lengths[i] - (6 * 345 + 2 * Math.PI * (450 + i * 100))) < 1e-6);
     for (const r of net.routes) {
-      for (let i = 0; i < r.segments.length; i++) {
+      for (let i = 0; i < r.segments!.length; i++) {
         const a = F.at(r, r.sections[i].startMm + 0.000001),
           b = F.at(r, r.sections[i].startMm - 0.000001);
         assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 0.0001);
       }
       const s = r.sections.find(s => s.pieceId === 'piece-05'),
-        p = model.pieces.find(p => p.id === s.pieceId),
-        d = model.definitions[p.definitionId],
-        seg = d.geometry.lanePaths[s.laneIndex].segments[0],
+        p = model.pieces.find(p => p.id === s!.pieceId),
+        d = model.definitions[p!.definitionId],
+        seg = d.geometry.lanePaths[s!.laneIndex].segments[0] as SF.ArcSegment,
         a = F.rad(seg.startAngleDeg + 0.37 * seg.sweepDeg),
-        point = F.point([seg.center[0] + seg.radiusMm * Math.cos(a), seg.center[1] + seg.radiusMm * Math.sin(a)], p),
+        point = F.point([seg.center[0] + seg.radiusMm * Math.cos(a), seg.center[1] + seg.radiusMm * Math.sin(a)], p!),
         offset = out.timing.startFinishOffsets.find((o: StartFinishOffset) => o.routeId === r.id).offsetMm,
         q = F.at(r, offset);
       assert.ok(F.dist(point, [q.x, q.y]) < 1e-6);
@@ -131,7 +131,7 @@ test('rotation, mirror and driving direction preserve canonical routes and corre
   assert.notEqual(reverse.design.revision, moved.design.revision);
   const net = I.network(pieces, model.definitions);
   for (const r of net.routes) {
-    const offset = reverse.timing.startFinishOffsets.find(o => o.routeId === r.id).offsetMm,
+    const offset = reverse.timing.startFinishOffsets.find(o => o.routeId === r.id)!.offsetMm,
       a = I.atTravel(r, 0, offset, 1),
       b = I.atTravel(r, 0, offset, -1);
     assert.equal(a.x, b.x);

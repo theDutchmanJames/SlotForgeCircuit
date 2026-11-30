@@ -168,7 +168,7 @@ function regular(
 function product(sku: string, name: string, contents: ProductComponent[], sourcePage = 88, notes: string[] = []) {
   products.push({ sku: '200' + sku, name, contents, source: { id: 'carrera-2024', page: sourcePage }, notes });
 }
-const component = (id: string, quantity: number): ProductComponent => ({ pieceId: 'carrera:' + id, quantity });
+const component = (id: string, quantity: number | null): ProductComponent => ({ pieceId: 'carrera:' + id, quantity });
 for (const [id, n, L, bid, qty] of [
   ['20509', 'Standard straight', 345, '20560', 4],
   ['20611', 'One-third straight', 115, '20588', 2],
@@ -386,7 +386,7 @@ for (const [id, name, mode, other] of [
   ['30343', 'Lane changer · left', 'left', '30345'],
   ['30345', 'Lane changer · right', 'right', '30343'],
   ['30347', 'Double lane changer', 'double', null],
-]) {
+] as [string, string, string, string | null][]) {
   add(id, name, 'Digital switches', laneChange(mode), {
     systems: digital,
     kind: 'assembly',
@@ -468,7 +468,7 @@ add('20516', 'Legacy squeeze / narrow section', 'Legacy track', squeeze(), {
   notes: ['Passive two-section squeeze. Included for existing collections; illustration only.'],
 });
 product('20516', 'Legacy squeeze', [component('20516', 1)], 88, ['Legacy identity source: carrera-2013.']);
-products.at(-1).source = { id: 'carrera-2013' };
+products.at(-1)!.source = { id: 'carrera-2013' };
 for (const [id, side, other] of [
   ['30350', 'left', '30351'],
   ['30351', 'right', '30350'],
@@ -563,7 +563,8 @@ function hardware(kind: string) {
     v.body += label(
       95,
       W + 60,
-      { cu: 'CONTROL UNIT', power: 'EVOLUTION', electronic: '70% / 100%', black: 'BLACK BOX' }[kind],
+      // kind is one of these four here (checked above).
+      { cu: 'CONTROL UNIT', power: 'EVOLUTION', electronic: '70% / 100%', black: 'BLACK BOX' }[kind]!,
       15
     );
     v.boundsMm = [0, 0, 345, 282];
@@ -608,8 +609,8 @@ for (const [id, name, kind, sys, page] of [
     ],
     page
   );
-  if (id === '30344') products.at(-1).source = { id: 'carrera-2013' };
-  if (id === '20515') products.at(-1).source = { id: 'power-20515' };
+  if (id === '30344') products.at(-1)!.source = { id: 'carrera-2013' };
+  if (id === '20515') products.at(-1)!.source = { id: 'power-20515' };
 }
 for (const [id, name, ports] of [
   ['30358', 'Shoulder connecting section', true],
@@ -677,7 +678,7 @@ const pitVisual = {
     trans(straight().body, 385, 0) +
     trans(pitPiece(true).body, 770, 0) +
     trans(straight(345, 100, 1).body, 0, 350) +
-    trans(art.get('carrera:30361').body, 385, 350) +
+    trans(art.get('carrera:30361')!.body, 385, 350) +
     trans(straight(345, 100, 1).body, 770, 350),
   boundsMm: [0, 0, 1115, 450],
 };
@@ -702,7 +703,7 @@ add('30356', 'Pit lane kit components', 'Pit lane', pitVisual, {
 product(
   '30356',
   'Pit Lane',
-  pieces.at(-1).assemblyInventory.concat([{ description: 'End pieces per catalogue', quantity: 2 }]),
+  pieces.at(-1)!.assemblyInventory!.concat([{ description: 'End pieces per catalogue', quantity: 2 }]),
   90
 );
 function hairpin() {
@@ -729,7 +730,7 @@ add('20613', 'Hairpin kit', 'Special track', hairpin(), {
     ],
   },
 });
-product('20613', 'Hairpin kit', pieces.at(-1).contents, 89);
+product('20613', 'Hairpin kit', pieces.at(-1)!.contents!, 89);
 function device(type: string) {
   let body = '';
   if (type === 'tower') {
@@ -998,7 +999,7 @@ for (let i = 0; i < featured.length; i++) {
   const [id, title, sub] = featured[i],
     x = 28 + (i % 3) * 520,
     y = 176 + Math.floor(i / 3) * 300,
-    v = art.get('carrera:' + id);
+    v = art.get('carrera:' + id)!;
   board +=
     rect(x, y, 504, 282, C.panel, C.line, 8) +
     label(x + 18, y + 30, title, 19) +
@@ -1010,7 +1011,7 @@ for (let i = 0; i < featured.length; i++) {
       '200' +
         id.split('-')[0] +
         '  ·  ' +
-        (pieces.find(p => p.id === 'carrera:' + id).geometry ? 'Nominal model' : 'Illustration only'),
+        (pieces.find(p => p.id === 'carrera:' + id)!.geometry ? 'Nominal model' : 'Illustration only'),
       12,
       '#e5c66f'
     );

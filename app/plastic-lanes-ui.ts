@@ -11,7 +11,7 @@ function fields(host: HTMLElement, onChange: () => void) {
   box.innerHTML =
     '<legend>Lane spacing</legend><label class="lane-enable"><input type="checkbox"> Squeeze / Spread lanes only</label><div class="lane-options" hidden><div class="lane-field-row"><label class="field">Adjustment<select data-lane="mode"><option value="squeeze">Squeeze</option><option value="spread">Spread</option></select></label><label class="field">Spacing at the middle · mm<input data-lane="spacing" type="number" step="0.1" min="0.1" max="10000"></label></div><label class="field lane-anchor">Corner alignment<select data-lane="anchor"><option value="inner">Keep the innermost lane fixed</option><option value="centre">Move lanes around the centre</option></select></label><p class="fine lane-normal"></p><p class="fine">Smoothly changes slots and rails toward the middle, returning to normal at both ends. The road, borders and connections stay in place. Straights expand from the centre.</p></div>';
   host.append(box);
-  const enabled = box.querySelector('input'),
+  const enabled = box.querySelector('input')!,
     mode = box.querySelector('[data-lane="mode"]') as HTMLSelectElement,
     spacing = box.querySelector('[data-lane="spacing"]') as HTMLInputElement,
     anchor = box.querySelector('[data-lane="anchor"]') as HTMLSelectElement,
@@ -57,7 +57,7 @@ function fields(host: HTMLElement, onChange: () => void) {
       display();
       if (box.hidden) return null;
       const normal = PL.info(p).spacingMm;
-      box.querySelector('.lane-normal').textContent =
+      box.querySelector('.lane-normal')!.textContent =
         'Normal spacing: ' +
         Number(normal.toFixed(2)) +
         ' mm' +
@@ -120,7 +120,7 @@ function init<T>({ apply, packs }: PlasticLanesHost<T>) {
       el<HTMLButtonElement>('.lane-apply').disabled = false;
     } catch (e) {
       draft = null;
-      el('.lane-error').textContent = e.message;
+      el('.lane-error').textContent = (e as Error).message;
       el('.lane-lengths').textContent = 'Showing the original piece. Fix the spacing to preview the change.';
       el('.lane-preview').innerHTML = F.drawBody(source);
       el<HTMLButtonElement>('.lane-apply').disabled = true;
@@ -156,11 +156,11 @@ function init<T>({ apply, packs }: PlasticLanesHost<T>) {
       await apply(
         draft,
         el<HTMLInputElement>('.lane-save input').checked ? el<HTMLSelectElement>('.lane-pack').value : null,
-        token
+        token!
       );
       dialog.close();
     } catch (e) {
-      el('.lane-error').textContent = e.message;
+      el('.lane-error').textContent = (e as Error).message;
     } finally {
       busy = false;
       buttons.forEach(b => (b.disabled = false));

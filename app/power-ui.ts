@@ -59,7 +59,7 @@ function init(host: PowerHost) {
       note.textContent = '';
       host.update(next, 'Power tap limits updated.');
     } catch (e) {
-      note.textContent = e.message;
+      note.textContent = (e as Error).message;
     }
   }
 
@@ -80,7 +80,7 @@ function init(host: PowerHost) {
       limitsOpen = ($('power-limits') as HTMLDetailsElement)?.open;
     badge.textContent =
       a.state === 'problems'
-        ? a.problems.length + ' too long'
+        ? a.problems!.length + ' too long'
         : a.state === 'ok'
           ? 'OK'
           : a.state === 'nobase'
@@ -176,7 +176,7 @@ function init(host: PowerHost) {
                 )} ${r.stretch.test.label} volts" data-lane="${esc(lane.lane)}" data-point="${esc(
                   r.stretch.test.pieceId
                 )}" value="${r.volts ?? ''}" data-units="raw" /></td><td>${
-                  r.ok === null ? '' : r.ok ? 'OK' : `−${r.drop.toFixed(1)} V`
+                  r.ok === null ? '' : r.ok ? 'OK' : `−${r.drop!.toFixed(1)} V`
                 }</td></tr>`
             )
             .join('');
@@ -211,7 +211,7 @@ function init(host: PowerHost) {
     $('power-clear') && ($('power-clear').onclick = () => mark(null));
     $('power-suggest') &&
       ($('power-suggest').onclick = () => {
-        const ids = host.analysis().suggestions;
+        const ids = host.analysis().suggestions!;
         host.update(
           ids.reduce((s, id) => P.mark(s, id, 'tap'), host.power()),
           ids.length === 1 ? '1 power tap added.' : ids.length + ' power taps added.'
@@ -226,15 +226,15 @@ function init(host: PowerHost) {
     for (const id of ['power-metres', 'power-joints']) if ($(id)) $(id).onchange = setRules;
     $('power-print') && ($('power-print').onclick = () => host.print());
     (body.querySelectorAll('[data-remove]') as NodeListOf<HTMLElement>).forEach(
-      b => (b.onclick = () => host.update(P.mark(host.power(), b.dataset.remove, null), 'Power mark removed.'))
+      b => (b.onclick = () => host.update(P.mark(host.power(), b.dataset.remove!, null), 'Power mark removed.'))
     );
     (body.querySelectorAll('[data-focus]') as NodeListOf<HTMLElement>).forEach(
-      b => (b.onclick = () => host.focus([b.dataset.focus]))
+      b => (b.onclick = () => host.focus([b.dataset.focus!]))
     );
     (body.querySelectorAll('[data-stretch]') as NodeListOf<HTMLElement>).forEach(
       b =>
         (b.onclick = () => {
-          const x = a.stretches.find(x => x.from.pieceId === b.dataset.stretch);
+          const x = a.stretches!.find(x => x.from.pieceId === b.dataset.stretch)!;
           host.focus([x.from.pieceId, x.to.pieceId, x.test.pieceId]);
         })
     );
@@ -248,7 +248,7 @@ function init(host: PowerHost) {
             return;
           }
           input.setCustomValidity('');
-          host.update(P.reading(host.power(), input.dataset.lane, input.dataset.point, v), null, true);
+          host.update(P.reading(host.power(), input.dataset.lane!, input.dataset.point!, v), null, true);
         })
     );
   }

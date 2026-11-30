@@ -2,13 +2,9 @@
 const reference = Object.freeze({ lengthMm: 4500, widthMm: 1800 }),
   scales = Object.freeze(['1:32', '1:24', '1:42', '1:64']);
 /** The preview car's size, saved at workspace.previewCar: a model scale, or custom millimetres. */
-export interface PreviewCarSettings {
-  version: 1;
-  /** '1:32', '1:24', '1:42', '1:64' or 'custom'. */
-  scale: string;
-  lengthMm?: number;
-  widthMm?: number;
-}
+export type PreviewCarSettings =
+  | { version: 1; scale: '1:32' | '1:24' | '1:42' | '1:64' }
+  | { version: 1; scale: 'custom'; lengthMm: number; widthMm: number };
 function settings(raw?: any): PreviewCarSettings {
   if (raw === undefined) return { version: 1, scale: '1:32' };
   if (

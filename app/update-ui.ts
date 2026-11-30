@@ -36,7 +36,7 @@ const mb = (bytes: number) =>
 
 /** Asks the desktop app's update check; most actions answer with the new status. */
 async function call<T = UpdateStatus>(action: string, payload?: Record<string, unknown>): Promise<T> {
-  const answer = await desktop.updateCheck(action, payload);
+  const answer = await desktop!.updateCheck(action, payload);
   if (!answer || answer.error) throw Error(answer?.error || 'The update check is not available.');
   return answer.value;
 }
@@ -81,7 +81,7 @@ function maybeOpen() {
   const s = state;
   if (!s?.notify || !s.latest || dismissed.has(s.latest.version) || dialog()?.open) return;
   if (document.querySelector('dialog[open]')) {
-    clearTimeout(waiting);
+    clearTimeout(waiting!); // clearTimeout ignores null
     waiting = setTimeout(maybeOpen, 1500);
     return;
   }
@@ -119,7 +119,7 @@ function renderDialog() {
     const bar = d.querySelector('.update-progress progress') as HTMLProgressElement;
     bar.max = dl.total || 1;
     bar.value = dl.received || 0;
-    d.querySelector('.update-progress span').textContent =
+    d.querySelector('.update-progress span')!.textContent =
       `Downloading… ${mb(dl.received || 0)} of ${mb(dl.total || 0)}`;
     return;
   }
@@ -168,7 +168,7 @@ function renderDialog() {
   } else if (phase === 'done') {
     progress = el('div', { className: 'update-done', role: 'status' }, [
       el('b', { textContent: `Saved in Downloads: ${dl.name}` }),
-      el('span', { textContent: DONE()[s.kind] || `Close ${app}, then install the new version.` }),
+      el('span', { textContent: DONE()[s.kind!] || `Close ${app}, then install the new version.` }),
     ]);
     actions = [button('Close', 'btn', () => d.close()), button('Show in folder', 'btn primary', reveal, 'update-show')];
   } else {
@@ -199,7 +199,7 @@ function renderDialog() {
     progress,
     el('div', { className: 'dialog-actions' }, actions),
   ];
-  d.replaceChildren(...parts.filter(Boolean)); // no progress area before a download
+  d.replaceChildren(...(parts.filter(Boolean) as HTMLElement[])); // no progress area before a download
 }
 
 function fact(name: string, value: string) {
@@ -214,7 +214,7 @@ async function download() {
     state = await call('download');
     show();
   } catch (e) {
-    say(e.message, true);
+    say((e as Error).message, true);
     load();
   }
 }
@@ -223,7 +223,7 @@ async function cancel() {
   try {
     state = await call('cancel');
   } catch (e) {
-    say(e.message, true);
+    say((e as Error).message, true);
   }
   load();
 }
@@ -232,7 +232,7 @@ async function reveal() {
   try {
     await call('show');
   } catch (e) {
-    say(e.message, true);
+    say((e as Error).message, true);
     load();
   }
 }
@@ -241,7 +241,7 @@ async function open() {
   try {
     await call('open');
   } catch (e) {
-    say(e.message, true);
+    say((e as Error).message, true);
   }
 }
 
@@ -254,7 +254,7 @@ async function skip() {
     show();
     say(`${app} ${version} skipped. You will hear about the next version; Settings → Updates still has this one.`);
   } catch (e) {
-    say(e.message, true);
+    say((e as Error).message, true);
     load();
   }
 }
@@ -284,7 +284,7 @@ async function toggle() {
     state = await call('enable', { enabled: !state?.enabled });
     show();
   } catch (e) {
-    say(e.message, true);
+    say((e as Error).message, true);
     show(); // put the switch back
   }
 }
@@ -301,7 +301,7 @@ function row(name: string, desc: string | null, ...controls: Node[]) {
 function showCard() {
   if (!card) return;
   const s = state;
-  const body = card.querySelector('.update-body');
+  const body = card.querySelector('.update-body')!;
   body.replaceChildren();
   if (!s) return body.append(el('p', { className: 'ss-note', textContent: 'Loading…' }));
   let pill = el('span', { className: 'ss-pill', textContent: 'Not checked yet' });

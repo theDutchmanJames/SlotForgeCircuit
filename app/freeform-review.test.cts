@@ -70,8 +70,8 @@ test('Editing far-away FreeForm placements preserves all world slot positions an
   assert.deepEqual(frame.model.laneIds, m.laneIds);
   for (let i = 0; i < 4; i++) {
     // FreeForm lanes are sampled polylines.
-    const a = d.geometry.lanePaths[i].segments[0] as PolylineSegment,
-      b = next.geometry.lanePaths[i].segments[0] as PolylineSegment;
+    const a = d.geometry.lanePaths[i].segments[0] as SF.PolylineSegment,
+      b = next.geometry.lanePaths[i].segments[0] as SF.PolylineSegment;
     for (const f of [0, 0.2, 0.6, 1]) {
       const x = R.Spline.at(a, a.lengthMm * f),
         y = R.Spline.at(b, b.lengthMm * f);
@@ -109,8 +109,8 @@ test('Proportional L-table shrinking preserves all proportions at the smallest l
     small = F.resizeSpaceGuide(bigger, -2900, -900, true),
     factor = small.lengthMm / bigger.lengthMm;
   assert.equal(small.widthMm / bigger.widthMm, factor);
-  assert.equal(small.shape.cutoutWidthMm / bigger.shape.cutoutWidthMm, factor);
-  assert.equal(small.shape.cutoutLengthMm / bigger.shape.cutoutLengthMm, factor);
+  assert.equal(small.shape!.cutoutWidthMm! / bigger.shape.cutoutWidthMm, factor);
+  assert.equal(small.shape!.cutoutLengthMm! / bigger.shape.cutoutLengthMm, factor);
 });
 test('Closing elevated routed chains matches fixed endpoint heights for new and reshaped sections', () => {
   for (const replace of [false, true]) {
@@ -122,9 +122,9 @@ test('Closing elevated routed chains matches fixed endpoint heights for new and 
       d = R.definition(connection.settings, { type: 'routed-spline', controlPointsMm: connection.controlPointsMm }),
       out = C.applyClosure(items, a.definitions, connection, d);
     assert.equal(F.routes(out.items, out.definitions).closed, true);
-    assert.equal(out.items.find(p => p.id === out.selectId).elevation.startMm, 100);
-    assert.equal(out.items.find(p => p.id === out.selectId).elevation.endMm, 100);
-    assert.equal(out.items.find(p => p.id === out.selectId).elevation.clearanceMm, 60);
+    assert.equal(out.items.find(p => p.id === out.selectId)!.elevation!.startMm, 100);
+    assert.equal(out.items.find(p => p.id === out.selectId)!.elevation!.endMm, 100);
+    assert.equal(out.items.find(p => p.id === out.selectId)!.elevation!.clearanceMm, 60);
   }
 });
 test('Gap placement interpolates between two different fixed heights', () => {
@@ -139,7 +139,7 @@ test('Gap placement interpolates between two different fixed heights', () => {
       targets: [F.ports(a, defs)[1], F.ports(b, defs)[0]],
     } as RoutedConnection;
   const p = C.connectionPlacement([a, b], defs, connection, d);
-  assert.deepEqual([p.elevation.startMm, p.elevation.endMm], [20, 150]);
+  assert.deepEqual([p.elevation!.startMm, p.elevation!.endMm], [20, 150]);
   assert.equal(F.connections([a, p, b], defs).links.size, 4);
 });
 test('Endpoint magnets do not pretend to connect track ends with incompatible heights', () => {

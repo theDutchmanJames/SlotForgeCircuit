@@ -1,6 +1,7 @@
 // Loopback-only app server. Disk APIs are enabled only with an explicit store.
 import type { IncomingMessage, ServerResponse, OutgoingHttpHeaders } from 'node:http';
 import type { WorkspaceStore, DiskStoreModule } from './disk-store.cts';
+import type { StorageError } from './legacy-disk-store.cts';
 import type { StorageStartup, StorageStartupModule } from './storage-startup.cts';
 const http: typeof import('node:http') = require('node:http'),
   fs: typeof import('node:fs') = require('node:fs'),
@@ -45,7 +46,7 @@ function createHandler(directory: string, options: HandlerOptions = {}) {
       if (req.headers.origin && req.headers.origin !== `http://${host}`)
         return end(403, 'Cross-origin request rejected');
 
-      const url = new URL(req.url, `http://${host}`),
+      const url = new URL(req.url!, `http://${host}`),
         decoded = decodeURIComponent(url.pathname);
       if (decoded.includes('\0') || decoded.includes(':')) return end(400, 'Invalid path');
       if (decoded.startsWith('/api/')) {
@@ -82,7 +83,7 @@ function createHandler(directory: string, options: HandlerOptions = {}) {
         }
         if (req.headers['x-slotforge-token'] !== token)
           return json(403, { error: 'Open the app through its local launcher.' });
-        const write = !['GET', 'HEAD'].includes(req.method);
+        const write = !['GET', 'HEAD'].includes(req.method!);
         if (
           write &&
           (req.headers.origin !== `http://${host}` ||
@@ -144,7 +145,7 @@ function createHandler(directory: string, options: HandlerOptions = {}) {
           if (decoded === '/api/quit' && req.method === 'POST' && options.onQuit) {
             options.closing = true;
             const result = json(200, { stopped: true });
-            setImmediate(() => options.onQuit());
+            setImmediate(() => options.onQuit!());
             return result;
           }
           if (decoded === '/api/export-workspace' && req.method === 'GET') return json(200, await store.exportBundle());
@@ -154,10 +155,10 @@ function createHandler(directory: string, options: HandlerOptions = {}) {
             return json(200, await store.importBundle(body));
           return json(404, { error: 'Unknown app endpoint.' });
         } catch (e) {
-          return json(e.status || 400, { error: e.message });
+          return json((e as StorageError).status || 400, { error: (e as StorageError).message });
         }
       }
-      if (!['GET', 'HEAD'].includes(req.method)) return end(405, 'Read-only files', { Allow: 'GET, HEAD' });
+      if (!['GET', 'HEAD'].includes(req.method!)) return end(405, 'Read-only files', { Allow: 'GET, HEAD' });
       const file = path.resolve(root, '.' + decoded);
       if (!permitted(file)) return end(403);
       const actual = decoded.endsWith('/') ? path.join(file, 'index.html') : file;

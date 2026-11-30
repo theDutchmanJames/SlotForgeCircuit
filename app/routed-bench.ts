@@ -269,7 +269,7 @@ function mount() {
   // Summaries, the drawing and which profile matches, on every change.
   const update = () => {
     for (const box of groups.children as HTMLCollectionOf<HTMLElement>)
-      box.querySelector('.rb-summary').textContent = summary(box.dataset.group, f);
+      box.querySelector('.rb-summary')!.textContent = summary(box.dataset.group!, f);
     const drawn = section(f);
     $('rb-section').innerHTML = drawn.svg;
     $('rb-section-scale').textContent = drawn.scale;
@@ -277,7 +277,7 @@ function mount() {
       const p = PRESETS.find(x => x.id === b.dataset.preset);
       b.setAttribute(
         'aria-pressed',
-        String(Object.entries(p.values).every(([k, v]) => f[k] && String(f[k].value) === String(v)))
+        String(Object.entries(p!.values).every(([k, v]) => f[k] && String(f[k].value) === String(v)))
       );
     }
   };
@@ -287,7 +287,7 @@ function mount() {
   pending.id = 'rb-pending';
   pending.textContent = 'Not applied yet';
   pending.hidden = true;
-  form.querySelector('button[type=submit]').before(pending);
+  form.querySelector('button[type=submit]')!.before(pending);
   const changed = () => {
     pending.hidden = false;
     update();

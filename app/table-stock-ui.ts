@@ -71,7 +71,7 @@ function open(shape: BoardShape, commit: StockCommit, track = '') {
       (size.lengthMm + pad * 2) / Math.max(svg.clientWidth, 1),
       (size.widthMm + pad * 2) / Math.max(svg.clientHeight, 1)
     );
-    $('[data-field=sheet]').closest('label').hidden = mode === 'assembly';
+    $('[data-field=sheet]').closest('label')!.hidden = mode === 'assembly';
     for (const a of ['assembly', 'sheets'])
       $('[data-action=' + a + ']').setAttribute('aria-pressed', String(mode === a));
     if (mode === 'sheets') {
@@ -167,7 +167,7 @@ function open(shape: BoardShape, commit: StockCommit, track = '') {
       proposal = null;
       dirty = true;
       apply.disabled = true;
-      $('.error').textContent = e.message;
+      $('.error').textContent = (e as Error).message;
       $('.stock-summary').textContent = 'No valid plan yet.';
       $('.stock-notes').replaceChildren();
       svg.replaceChildren();
@@ -190,11 +190,11 @@ function open(shape: BoardShape, commit: StockCommit, track = '') {
       draw();
     } else if (action === 'apply' && !dirty && plan && !plan.unplaced.length && !proposal?.blocked.length) {
       try {
-        if (commit(proposal?.boards || original, current) === false)
+        if (commit(proposal?.boards || original, current!) === false)
           throw Error('The table could not accept this plan. Close this preview and review the table dimensions.');
         dialog.close();
       } catch (error) {
-        $('.error').textContent = error.message;
+        $('.error').textContent = (error as Error).message;
       }
     }
   });

@@ -35,12 +35,12 @@ test('Parallel straights snap on either side and align nearby ends without creat
   for (const y of [-208, 208]) {
     const moving = { ...F.pose(s), x: 8, y },
       result = F.snap(moving, [fixed], defs, 40);
-    assert.equal(result.kind, 'side');
-    close(result.pose.x, 0);
-    close(result.pose.y, Math.sign(y) * 200);
-    assert.equal(F.connections([fixed, result.pose], defs).links.size, 0);
-    assert.equal(F.connections([fixed, result.pose], defs).open.length, 4);
-    assert.match(result.guide.d, /H 345/);
+    assert.equal(result!.kind, 'side');
+    close(result!.pose.x, 0);
+    close(result!.pose.y, Math.sign(y) * 200);
+    assert.equal(F.connections([fixed, result!.pose], defs).links.size, 0);
+    assert.equal(F.connections([fixed, result!.pose], defs).open.length, 4);
+    assert.match(result!.guide!.d, /H 345/);
   }
 });
 test('Different straight lengths can align either end or slide along an overlapping road edge', () => {
@@ -88,12 +88,12 @@ test('Matching nested curve radii share a centre, in either inward or outward pl
         moving = { ...F.pose(reverse ? outer : inner), x: 8, y: -5 },
         before = structuredClone(defs[moving.definitionId].parameters),
         result = F.snap(moving, [fixed], defs, 40);
-      assert.equal(result.kind, 'side');
-      close(result.pose.x, 0);
-      close(result.pose.y, 0);
-      close(result.pose.angle, 0);
+      assert.equal(result!.kind, 'side');
+      close(result!.pose.x, 0);
+      close(result!.pose.y, 0);
+      close(result!.pose.angle, 0);
       assert.deepEqual(defs[moving.definitionId].parameters, before);
-      assert.equal(F.connections([fixed, result.pose], defs).open.length, 4);
+      assert.equal(F.connections([fixed, result!.pose], defs).open.length, 4);
     }
 });
 test('Nested arcs work under reflection, rotation and opposite parameter directions', () => {
@@ -155,9 +155,9 @@ test('Side magnets remain available when a moving group has no free end connecto
   const fixed = F.pose(r2),
     moving = { ...F.pose(r1), x: 8, y: -3 },
     result = F.snap(moving, [fixed], defs, 40, [], []);
-  assert.equal(result.kind, 'side');
-  close(result.pose.x, 0);
-  close(result.pose.y, 0);
+  assert.equal(result!.kind, 'side');
+  close(result!.pose.x, 0);
+  close(result!.pose.y, 0);
 });
 test('A snapped selection moves rigidly and preserves its internal connections and exported lane geometry', () => {
   const a = F.pose(s),
@@ -165,8 +165,8 @@ test('A snapped selection moves rigidly and preserves its internal connections a
     group = [a, b].map(p => ({ ...p, y: p.y + 207, x: p.x + 5 })),
     fixed = F.pose(s),
     result = F.snap(group[0], [fixed], defs, 40, [0], F.connections([fixed], defs).open);
-  assert.equal(result.kind, 'side');
-  const moved = F.repositionGroup(group, group[0], result.pose),
+  assert.equal(result!.kind, 'side');
+  const moved = F.repositionGroup(group, group[0], result!.pose),
     before = F.connections(group, defs),
     after = F.connections(moved, defs);
   assert.equal(after.links.size, before.links.size);
@@ -187,17 +187,17 @@ test('A nearby real end connection keeps its normal magnetic priority', () => {
   const fixed = F.pose(s),
     moving = { ...F.pose(s), x: 350, y: 3 },
     result = F.snap(moving, [fixed], defs, 40);
-  assert.equal(result.kind, 'end');
-  close(result.pose.x, 345);
-  close(result.pose.y, 0);
-  assert.equal(F.connections([fixed, result.pose], defs).links.size, 2);
+  assert.equal(result!.kind, 'end');
+  close(result!.pose.x, 345);
+  close(result!.pose.y, 0);
+  assert.equal(F.connections([fixed, result!.pose], defs).links.size, 2);
 });
 test('An entire closed inner circuit snaps beside an outer circuit without altering either lane network', () => {
   function oval(c: SF.PieceDefinition, y: number) {
     const items: SF.PlacedPiece[] = [];
     for (const d of [s, ...Array(6).fill(c), s, ...Array(6).fill(c)]) {
       let p = F.pose(d, 0, y);
-      if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1), defs)[1]);
+      if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1)!, defs)[1]);
       items.push(p);
     }
     return items;
@@ -207,8 +207,8 @@ test('An entire closed inner circuit snaps beside an outer circuit without alter
     dragged = inner.map(p => ({ ...p, x: p.x + 8, y: p.y + 6 }));
   assert.equal(F.connections(dragged, defs).open.length, 0);
   const result = F.snap(dragged[0], outer, defs, 40, [], []);
-  assert.equal(result.kind, 'side');
-  const moved = F.repositionGroup(dragged, dragged[0], result.pose);
+  assert.equal(result!.kind, 'side');
+  const moved = F.repositionGroup(dragged, dragged[0], result!.pose);
   const before = F.routes(inner, defs),
     after = F.routes(moved, defs);
   assert.equal(after.closed, true);
@@ -233,7 +233,9 @@ test('Published nested curve families in the built-in catalogues use their real 
     const all = Object.fromEntries(curves.map(d => [d.id, d]));
     for (const inner of curves)
       for (const outer of curves) {
-        if (Math.abs(inner.parameters.innerRadiusMm + inner.parameters.widthMm - outer.parameters.innerRadiusMm) > 0.01)
+        if (
+          Math.abs(inner.parameters.innerRadiusMm! + inner.parameters.widthMm - outer.parameters.innerRadiusMm!) > 0.01
+        )
           continue;
         const fixed = F.pose(outer),
           moving = { ...F.pose(inner), x: 7, y: -4 },

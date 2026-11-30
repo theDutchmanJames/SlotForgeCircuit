@@ -27,7 +27,7 @@ function createTrackFiles({ app, dialog, ipcMain, getWindow, log, automated = fa
       fs.mkdirSync(path.dirname(store), { recursive: true });
       fs.writeFileSync(store, JSON.stringify(state, null, 2));
     } catch (e) {
-      log('Could not save recent files: ' + e.message);
+      log('Could not save recent files: ' + (e as Error).message);
     }
   };
   function remember(file: string) {
@@ -58,7 +58,7 @@ function createTrackFiles({ app, dialog, ipcMain, getWindow, log, automated = fa
       payload = read(file);
       remember(file);
     } catch (e) {
-      payload = { name: path.basename(String(file)), error: 'Could not open this file: ' + e.message };
+      payload = { name: path.basename(String(file)), error: 'Could not open this file: ' + (e as Error).message };
     }
     const win = getWindow();
     if (ready && win) {
@@ -77,7 +77,7 @@ function createTrackFiles({ app, dialog, ipcMain, getWindow, log, automated = fa
     while (queue.length) event.sender.send('track:open', queue.shift());
   });
   ipcMain.handle('track:open-dialog', async () => {
-    const result = await dialog.showOpenDialog(getWindow(), {
+    const result = await dialog.showOpenDialog(getWindow()!, {
       title: 'Open track file',
       defaultPath: state.lastFolder || app.getPath('documents'),
       properties: ['openFile'],
@@ -92,7 +92,7 @@ function createTrackFiles({ app, dialog, ipcMain, getWindow, log, automated = fa
       remember(result.filePaths[0]);
       return payload;
     } catch (e) {
-      return { error: 'Could not open this file: ' + e.message };
+      return { error: 'Could not open this file: ' + (e as Error).message };
     }
   });
   ipcMain.handle('track:recent', () => {
@@ -108,7 +108,7 @@ function createTrackFiles({ app, dialog, ipcMain, getWindow, log, automated = fa
     } catch (e) {
       state.recent = state.recent.filter(p => p !== file);
       persist();
-      return { error: 'Could not open this file: ' + e.message };
+      return { error: 'Could not open this file: ' + (e as Error).message };
     }
   });
   ipcMain.handle('track:clear-recent', () => {

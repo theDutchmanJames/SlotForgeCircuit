@@ -16,7 +16,7 @@ function flowing(profile = {}, preset = 's-bend') {
     items: SF.PlacedPiece[] = [];
   for (const d of [a, b, b, a, b, b]) {
     let p: SF.PlacedPiece = { ...F.pose(d), id: 'flowing-' + (items.length + 1) };
-    if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1), defs)[1]);
+    if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1)!, defs)[1]);
     items.push(p);
   }
   return { s, defs, items };
@@ -37,10 +37,10 @@ test('Flowing slots are true normal offsets with exact configured spacing, not s
     g = d.geometry,
     c = d.parameters.controlPointsMm;
   for (let j = 0; j < g.parametersT.length; j += 7) {
-    const q = S.evaluate(c, g.parametersT[j]);
+    const q = S.evaluate(c!, g.parametersT[j]);
     for (let i = 0; i < 3; i++) {
-      const a = g.lanePaths[i].segments[0].points[j],
-        b = g.lanePaths[i + 1].segments[0].points[j];
+      const a = (g.lanePaths[i].segments[0] as SF.PolylineSegment).points[j],
+        b = (g.lanePaths[i + 1].segments[0] as SF.PolylineSegment).points[j];
       close(F.dist(a, b), 75, 1e-7);
       close((b[0] - a[0]) * q.normal[0] + (b[1] - a[1]) * q.normal[1], 75, 1e-7);
     }
@@ -65,7 +65,7 @@ test('Unequal edge clearances preserve slot-centred magnets and a separate surfa
     d = R.definition(s, { type: S.TYPE, controlPointsMm: S.preset('bend', s) });
   assert.deepEqual(d.geometry.connectors[0].position, [0, 0]);
   close(F.dist(d.geometry.lanePaths[0].start, d.geometry.lanePaths[1].start), 100, 1e-8);
-  assert.ok(Math.abs(d.geometry.centrelineLengthMm - d.geometry.reference.lengthMm) > 1);
+  assert.ok(Math.abs(d.geometry.centrelineLengthMm! - d.geometry.reference.lengthMm) > 1);
 });
 test('Straight transition lengths and verges agree with the analytic rectangle', () => {
   const s = R.settings(),
@@ -262,8 +262,8 @@ test('A curve traversed through its second port exports correct timing offsets a
   const m = flowing(),
     old = m.items[3],
     c = m.defs[old.definitionId].parameters.controlPointsMm,
-    end = c[3],
-    points = c
+    end = c![3],
+    points = c!
       .slice()
       .reverse()
       .map(p => [p[0] - end[0], p[1] - end[1]]),
@@ -275,7 +275,7 @@ test('A curve traversed through its second port exports correct timing offsets a
     net = I.network(items, defs),
     fraction = 0.37;
   assert.equal(net.closed, true);
-  assert.ok(net.routes.every(r => r.sections.find(s => s.pieceId === piece.id).reverse));
+  assert.ok(net.routes.every(r => r.sections.find(s => s.pieceId === piece.id)!.reverse));
   const line = S.crossSection(d.parameters, d.geometry, fraction).map(p => F.point(p, piece));
   for (const [i, offset] of I.offsets(net, { pieceId: piece.id, fraction }).entries()) {
     const p = F.at(net.routes[i], offset.offsetMm),
@@ -303,7 +303,7 @@ test('Gap bridge matches both fixed ends and restores a closed circuit without m
     missing = m.items[0],
     items = m.items.slice(1),
     before = structuredClone(items),
-    connection = C.bridgeDraft(items, m.defs, [m.items[1].id, m.items.at(-1).id]),
+    connection = C.bridgeDraft(items, m.defs, [m.items[1].id, m.items.at(-1)!.id]),
     d = F.validateDefinition(
       R.definition(connection.settings, { type: S.TYPE, controlPointsMm: connection.controlPointsMm }, 'routed:bridge')
     ),
@@ -316,7 +316,7 @@ test('Gap bridge matches both fixed ends and restores a closed circuit without m
   assert.equal(missing.definitionId, 'routed:flow');
 });
 
-function closeDraft(m: Flowing, replaceId: string = null) {
+function closeDraft(m: Flowing, replaceId: string | null = null) {
   const connection = C.closeLoopDraft(m.items, m.defs, replaceId),
     d = R.definition(
       connection.settings,
@@ -367,7 +367,7 @@ test('Reshape either end of a routed chain closes it without moving other sectio
             shape =
               old.parameters.type === 'curve'
                 ? { type: 'curve', slotRadiusMm: 300, angleDeg: 70 }
-                : { type: S.TYPE, controlPointsMm: old.parameters.controlPointsMm.map(p => [p[0] * 0.9, p[1]]) },
+                : { type: S.TYPE, controlPointsMm: old.parameters.controlPointsMm!.map(p => [p[0] * 0.9, p[1]]) },
             d = R.definition(m.s, shape, 'routed:short');
           m.defs[d.id] = d;
           m.items[end] = F.join({ ...source, definitionId: d.id }, d, 0, {
@@ -379,7 +379,7 @@ test('Reshape either end of a routed chain closes it without moving other sectio
             before = structuredClone(m),
             net = F.connections(m.items, m.defs),
             anchored = [0, 1].find(i => net.links.has(selected.id + ':' + i)),
-            oldSlots = F.ports(selected, m.defs)[anchored].lanes,
+            oldSlots = F.ports(selected, m.defs)[anchored!].lanes,
             { result } = closeDraft(m, selected.id),
             changed = result.items.find(p => p.id === selected.id);
           assert.deepEqual(m, before);
@@ -391,11 +391,11 @@ test('Reshape either end of a routed chain closes it without moving other sectio
                 result.items.find(v => v.id === p.id),
                 p
               );
-          F.ports(changed, result.definitions)[anchored].lanes.forEach((point, i) =>
+          F.ports(changed!, result.definitions)[anchored!].lanes.forEach((point, i) =>
             close(F.dist(point, oldSlots[i]), 0, 0.001)
           );
           assert.equal(result.definitions[old.id], old);
-          assert.equal(result.definitions[changed.definitionId].parameters.routed.innerClearanceMm, 50);
+          assert.equal(result.definitions[changed!.definitionId].parameters.routed!.innerClearanceMm, 50);
         }
 });
 test('Close loop rejects closed, disconnected, ambiguous, manufactured and interior selections', () => {
@@ -412,7 +412,7 @@ test('Close loop rejects closed, disconnected, ambiguous, manufactured and inter
   assert.throws(() => C.closeLoopDraft(m.items.slice(0, 1), m.defs), /at least two/);
   const plastic = {
     ...m.defs[m.items[0].definitionId],
-    parameters: { ...m.defs[m.items[0].definitionId].parameters, routed: undefined as SF.RoutedProfile },
+    parameters: { ...m.defs[m.items[0].definitionId].parameters, routed: undefined as SF.RoutedProfile | undefined },
   };
   assert.throws(() => C.closeLoopDraft(m.items, { ...m.defs, [plastic.id]: plastic }), /only available/);
   const planning = {
@@ -443,8 +443,8 @@ test('Closure rejects stale layouts and edited endpoints without mutating the or
     /layout changed/
   );
   const modified = structuredClone(d);
-  modified.parameters.controlPointsMm[3][0] += 20;
-  modified.parameters.controlPointsMm[2][0] += 20;
+  modified.parameters.controlPointsMm![3][0] += 20;
+  modified.parameters.controlPointsMm![2][0] += 20;
   const changed = R.definition(modified.parameters.routed, R.shapeOf(modified.parameters), 'changed');
   assert.throws(() => C.applyClosure(m.items, m.defs, connection, changed), /match both/);
   assert.deepEqual(m, before);
@@ -454,7 +454,7 @@ test('Editing a flowing shape reflows connected sections and keeps the old defin
     before = structuredClone(m),
     piece = m.items[0],
     points = structuredClone(m.defs[piece.definitionId].parameters.controlPointsMm);
-  points[1][1] += 50;
+  points![1][1] += 50;
   const d = F.validateDefinition(R.definition(m.s, { type: S.TYPE, controlPointsMm: points }, 'routed:changed')),
     result = C.reflow(m.items, m.defs, new Map([[piece.id, d]]), piece.id);
   assert.deepEqual(m, before);
@@ -468,9 +468,7 @@ test('Flowing JSON round-trips use draft.4 while preserving draft.3 and ordinary
   assert.equal(out.version, 1);
   assert.equal(out.integration.contractVersion, '1.0.0-draft.4');
   assert.deepEqual(again, out);
-  assert.ok(
-    out.preparedGeometry.routes.some((r: { segments: SF.LaneSegment[] }) => r.segments.some(s => s.type === 'polyline'))
-  );
+  assert.ok(out.preparedGeometry.routes.some(r => r.segments!.some(s => s.type === 'polyline')));
   assert.ok(I.picture(out).svg.includes('Table') === false);
   assert.match(D.pdfDiagram(out).svg, /stroke-width="3.2"/);
   assert.deepEqual(X.build(out).routed, R.materials(m.items, m.defs));
@@ -491,8 +489,8 @@ test('Returned flowing geometry cannot poison the cache or another definition', 
     a = R.definition(s, shape, 'routed:isolated-a'),
     before = structuredClone(a.geometry),
     b = R.definition(s, shape, 'routed:isolated-b');
-  a.geometry.lanePaths[0].segments[0].points[1][0] = 123456;
-  a.geometry.lanePaths[0].segments[0].distancesMm[1] = 987654;
+  (a.geometry.lanePaths[0].segments[0] as SF.PolylineSegment).points[1][0] = 123456;
+  (a.geometry.lanePaths[0].segments[0] as SF.PolylineSegment).distancesMm[1] = 987654;
   assert.deepEqual(b.geometry, before);
   assert.deepEqual(R.definition(s, shape).geometry, before);
 });
@@ -502,11 +500,11 @@ test('Prepared sampled routes do not share mutable distance or timing arrays', (
     ),
     before = I.prepare(raw),
     out = I.prepare(raw),
-    first = out.preparedGeometry.routes[0].segments.find((s: SF.LaneSegment) => s.type === 'polyline'),
-    other = out.preparedGeometry.routes[1].segments.find((s: SF.LaneSegment) => s.type === 'polyline'),
-    original = other.referenceFractions[1];
-  first.distancesMm[1] = 777777;
-  first.referenceFractions[1] = 0.999;
-  assert.equal(other.referenceFractions[1], original);
+    first = out.preparedGeometry.routes[0].segments!.find((s: SF.LaneSegment) => s.type === 'polyline'),
+    other = out.preparedGeometry.routes[1].segments!.find((s: SF.LaneSegment) => s.type === 'polyline'),
+    original = other!.referenceFractions[1];
+  first!.distancesMm[1] = 777777;
+  first!.referenceFractions[1] = 0.999;
+  assert.equal(other!.referenceFractions[1], original);
   assert.deepEqual(I.prepare(raw), before);
 });

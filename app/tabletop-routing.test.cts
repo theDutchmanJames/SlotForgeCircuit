@@ -104,14 +104,17 @@ test('Legacy profiles remain individual pieces; invalid routing types are reject
 test('Tabletop clearances do not become internal artificial verges', () => {
   const d = flowing('table'),
     p = d.parameters;
-  assert.equal(p.routed.innerClearanceMm, 150);
-  assert.equal(p.routed.outerClearanceMm, 200);
+  assert.equal(p.routed!.innerClearanceMm, 150);
+  assert.equal(p.routed!.outerClearanceMm, 200);
   assert.equal(p.widthMm, 317);
   assert.deepEqual(p.laneOffsetsMm, [8.5, 108.5, 208.5, 308.5]);
   for (let j = 0; j < d.geometry.parametersT.length; j += 5)
     for (let i = 0; i < 3; i++)
       close(
-        F.dist(d.geometry.lanePaths[i].segments[0].points[j], d.geometry.lanePaths[i + 1].segments[0].points[j]),
+        F.dist(
+          (d.geometry.lanePaths[i].segments[0] as SF.PolylineSegment).points[j],
+          (d.geometry.lanePaths[i + 1].segments[0] as SF.PolylineSegment).points[j]
+        ),
         100
       );
   assert.doesNotMatch(R.draw(d), /fill="#b59870"/);
@@ -169,7 +172,7 @@ test('Circular tabletop corners retain the requested slot radius and editable sh
     shape = { type: 'curve', slotRadiusMm: 100, angleDeg: 45 },
     d = F.validateDefinition(R.definition(s, shape));
   assert.deepEqual(R.shapeOf(d.parameters), shape);
-  close(d.geometry.lanePaths[0].segments[0].radiusMm, 100);
+  close((d.geometry.lanePaths[0].segments[0] as SF.ArcSegment).radiusMm, 100);
   assert.throws(() => R.definition(profile(), shape), /inner clearance/);
   assert.throws(() => R.definition(s, { ...shape, slotRadiusMm: 8 }), /slot and conductor/);
 });
@@ -223,7 +226,7 @@ test('CAD exports tabletop slots and conductors with the actual table, without i
   for (const path of m.paths.filter(p => p.layer === 'SLOT_CENTRES')) {
     const lane = d.geometry.lanePaths.find(l => F.dist(l.start, path.points[0]) < 1e-6);
     assert.ok(lane);
-    close(F.dist(lane.end, path.points.at(-1)), 0);
+    close(F.dist(lane.end, path.points.at(-1)!), 0);
   }
   assert.match(m.messages.join(' '), /no separate piece outlines/);
   assert.throws(
@@ -239,10 +242,10 @@ test('Routing choice persists per definition and negotiates a deliberate new Tim
   assert.equal(out.integration.contractVersion, '1.0.0-draft.5');
   assert.equal(out.version, 1);
   assert.deepEqual(again, out);
-  assert.equal(out.definitions[0].parameters.routed.constructionMode, 'table');
+  assert.equal(out.definitions[0].parameters.routed!.constructionMode, 'table');
   const legacy = raw(flowing('sections', 360));
   assert.equal(I.prepare(legacy).integration.contractVersion, '1.0.0-draft.4');
-  assert.equal(legacy.definitions[0].parameters.routed.constructionMode, undefined);
+  assert.equal(legacy.definitions[0].parameters.routed!.constructionMode, undefined);
 });
 test('Switching one connected section to tabletop keeps entry slots and the closed circuit', () => {
   const s = profile(),
@@ -252,7 +255,7 @@ test('Switching one connected section to tabletop keeps entry slots and the clos
     items = [];
   for (const d of [a, b, b, a, b, b]) {
     let p = F.pose(d);
-    if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1), defs)[1]);
+    if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1)!, defs)[1]);
     items.push(p);
   }
   const before = I.network(items, defs),
@@ -265,7 +268,7 @@ test('Switching one connected section to tabletop keeps entry slots and the clos
   const oldPort = F.ports(p, defs)[0],
     newPort = F.ports(next.items[1], next.definitions)[0];
   oldPort.lanes.forEach((v, i) => close(F.dist(v, newPort.lanes[i]), 0));
-  assert.equal(defs[b.id].parameters.routed.constructionMode, undefined);
+  assert.equal(defs[b.id].parameters.routed!.constructionMode, undefined);
 });
 test('Invalid curve feedback clears stale measurements and per-piece tabletop selection restores a valid draft', () => {
   const source = require('./test-source.cts').appSource('routed-editor.ts'),
@@ -322,7 +325,7 @@ test('Invalid curve feedback clears stale measurements and per-piece tabletop se
   assert.match(nodes.get('routed-section-error').textContent, /piece edge beyond Lane 4/);
   f.constructionMode.value = 'table';
   context.sectionPreview();
-  assert.equal(context.draft.parameters.routed.constructionMode, 'table');
+  assert.equal(context.draft!.parameters.routed.constructionMode, 'table');
   assert.equal(nodes.get('routed-section-apply').disabled, false);
   assert.equal(nodes.get('routed-section-error').textContent, '');
   assert.match(nodes.get('routed-section-profile').textContent, /Tabletop routing/);

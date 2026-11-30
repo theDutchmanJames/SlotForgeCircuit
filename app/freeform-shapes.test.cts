@@ -30,13 +30,13 @@ const close = (a: number, b: number, e = 0.05) => assert.ok(Math.abs(a - b) <= e
 test('L-shaped bases support four corners with exact remaining leg dimensions', () => {
   for (const corner of ['top-right', 'top-left', 'bottom-right', 'bottom-left']) {
     const g = table(corner),
-      poly = T.polygon(g);
+      poly = T.polygon(g!);
     assert.equal(poly.length, 6);
-    assert.equal(T.contains(g, [corner.endsWith('right') ? 2500 : 500, corner.startsWith('top') ? 400 : 1600]), false);
-    assert.equal(T.contains(g, [1500, 1000]), true);
-    assert.ok(T.path(g).endsWith(' Z'));
+    assert.equal(T.contains(g!, [corner.endsWith('right') ? 2500 : 500, corner.startsWith('top') ? 400 : 1600]), false);
+    assert.equal(T.contains(g!, [1500, 1000]), true);
+    assert.ok(T.path(g!).endsWith(' Z'));
   }
-  assert.equal(T.polygon({ ...table(), shape: undefined }).length, 4);
+  assert.equal(T.polygon({ ...table()!, shape: undefined }).length, 4);
 });
 test('L shape validates strictly and resizing/moving retain the actual cut-out', () => {
   for (const change of [
@@ -47,20 +47,20 @@ test('L shape validates strictly and resizing/moving retain the actual cut-out',
     { cutoutWidthMm: NaN },
     { extra: true },
   ])
-    assert.throws(() => F.validateSpaceGuide({ ...table(), shape: { ...table().shape, ...change } }));
+    assert.throws(() => F.validateSpaceGuide({ ...table(), shape: { ...table()!.shape, ...change } }));
   const a = F.resizeSpaceGuide(table(), 3000, 0, true);
-  assert.equal(a.shape.cutoutLengthMm, 2000);
-  assert.equal(a.shape.cutoutWidthMm, 1600);
+  assert.equal(a.shape!.cutoutLengthMm, 2000);
+  assert.equal(a.shape!.cutoutWidthMm, 1600);
   const b = F.moveSpaceGuide(a, 200, 100);
   assert.deepEqual(T.polygon(b)[0], [200, 100]);
   assert.deepEqual(F.resizeSpaceGuide({ ...a, locked: true }, 100, 100), { ...a, locked: true });
 });
 test('Concave table checks catch a segment crossing the cut-out even when its endpoints fit', () => {
   const g = table();
-  assert.ok(T.contains(g, [1900, 100]));
-  assert.ok(T.contains(g, [2900, 900]));
+  assert.ok(T.contains(g!, [1900, 100]));
+  assert.ok(T.contains(g!, [2900, 900]));
   assert.equal(
-    T.fits(g, [
+    T.fits(g!, [
       [1900, 100],
       [2900, 900],
     ]),
@@ -68,7 +68,7 @@ test('Concave table checks catch a segment crossing the cut-out even when its en
   );
   assert.equal(
     T.fits(
-      g,
+      g!,
       [
         [100, 100],
         [100, 1800],
@@ -80,7 +80,7 @@ test('Concave table checks catch a segment crossing the cut-out even when its en
   );
   assert.equal(
     T.fits(
-      g,
+      g!,
       [
         [1950, 100],
         [1950, 700],
@@ -97,12 +97,12 @@ test('Table outline persists through JSON and CAD and participates in the physic
     b = I.prepare({ ...raw(d, table('bottom-left')), design: a.design });
   assert.equal(a.integration.contractVersion, I.SHAPES_CONTRACT);
   assert.notEqual(a.design.revision, b.design.revision);
-  assert.deepEqual(I.importLayout(a).workspace.spaceGuide.shape, table().shape);
+  assert.deepEqual(I.importLayout(a).workspace!.spaceGuide!.shape, table()!.shape);
   const cad = CAD.build(a),
     outline = cad.paths.find(p => p.layer === 'TABLE');
-  assert.equal(outline.points.length, 6);
-  assert.deepEqual(outline.points, T.polygon(table()));
-  assert.match(R.drawTable(table()), /<path/);
+  assert.equal(outline!.points.length, 6);
+  assert.deepEqual(outline!.points, T.polygon(table()!));
+  assert.match(R.drawTable(table()!), /<path/);
 });
 test('Routed and FreeForm fit checks use the missing corner rather than its outer rectangle', () => {
   const g = table(),
@@ -128,14 +128,14 @@ test('FreeForm straight squeeze keeps the drawn lane fixed and reaches minimum s
     const { s, m, d } = straight(4, 2, side),
       g = d.geometry;
     assert.equal(g.valid, true);
-    const ref = g.lanePaths[1].segments[0];
+    const ref = g.lanePaths[1].segments[0] as SF.PolylineSegment;
     for (const p of ref.points) close(p[1], 500, 1e-7);
     for (let i = 1; i < 4; i++) {
-      const a = g.lanePaths[i - 1].segments[0],
-        b = g.lanePaths[i].segments[0];
+      const a = g.lanePaths[i - 1].segments[0] as SF.PolylineSegment,
+        b = g.lanePaths[i].segments[0] as SF.PolylineSegment;
       close(F.dist(a.points[0], b.points[0]), 100);
-      close(F.dist(a.points.at(-1), b.points.at(-1)), 100);
-      const mid = ref.points.findIndex((p: SF.Point) => Math.abs(p[0] - 1200) < 0.001);
+      close(F.dist(a.points.at(-1)!, b.points.at(-1)!), 100);
+      const mid = ref.points.findIndex(p => Math.abs(p[0] - 1200) < 0.001);
       assert.ok(mid >= 0);
       close(F.dist(a.points[mid], b.points[mid]), 80);
     }
@@ -161,8 +161,8 @@ test('Inserting an anchor preserves the original smooth squeeze instead of creat
     split = FF.split(m, 0, 0.35),
     b = FF.definition(split.model, s);
   assert.equal(b.geometry.valid, true);
-  close(split.model.nodes[0].squeeze.domain[1], 0.35, 1e-7);
-  close(split.model.nodes[1].squeeze.domain[0], 0.35, 1e-7);
+  close(split.model.nodes[0].squeeze!.domain[1], 0.35, 1e-7);
+  close(split.model.nodes[1].squeeze!.domain[0], 0.35, 1e-7);
   for (let i = 0; i < 4; i++) close(d.geometry.lanePaths[i].lengthMm, b.geometry.lanePaths[i].lengthMm);
   delete split.model.nodes[0].squeeze;
   assert.equal(FF.definition(split.model, s).geometry.valid, false);
@@ -178,7 +178,7 @@ test('FreeForm squeeze rejects malformed ranges, conductor collisions and accide
     { version: 1, spacingMm: 101, domain: [0, 1] },
   ]) {
     const c = structuredClone(m);
-    c.nodes[0].squeeze = z;
+    c.nodes[0].squeeze = z as import('./freeform.ts').FreeformSqueeze; // invalid on purpose
     assert.throws(() => FF.definition(c, s));
   }
   assert.throws(() => FF.configure(m, 1, 1, 1), /Reset all squeezes/);
@@ -196,9 +196,9 @@ test('Routed straight squeeze uses the same smooth midpoint engine with normal e
       squeeze: { version: 2, shape: 'apex', spacingMm: 80, anchorLane: 1 },
     });
   assert.equal(d.geometry.lanePaths.length, 2);
-  const a = d.geometry.lanePaths[0].segments[0],
-    b = d.geometry.lanePaths[1].segments[0];
+  const a = d.geometry.lanePaths[0].segments[0] as SF.PolylineSegment,
+    b = d.geometry.lanePaths[1].segments[0] as SF.PolylineSegment;
   close(F.dist(a.points[0], b.points[0]), 100);
-  close(F.dist(a.points.at(-1), b.points.at(-1)), 100);
-  assert.ok(b.lengthMm > a.lengthMm);
+  close(F.dist(a.points.at(-1)!, b.points.at(-1)!), 100);
+  assert.ok(b.lengthMm! > a.lengthMm!);
 });

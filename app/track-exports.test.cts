@@ -134,5 +134,5 @@ test('Invalid FreeForm inventories keep quantities but do not claim zero-length 
   assert.equal(X.pieceLength(model.inventory[0].d), null);
   assert.match(X.csv(model), /"freeform","",/);
   const valid = FF.definition(FF.oval(s), s);
-  assert.ok(X.pieceLength(valid) > 0);
+  assert.ok(X.pieceLength(valid)! > 0);
 });

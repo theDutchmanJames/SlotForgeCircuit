@@ -64,7 +64,7 @@ function convertNode(node: Node): void {
   if (node.nodeType === 3) {
     const parent = node.parentElement;
     if (!parent || parent.closest(SKIP)) return;
-    const next = convertText(node.nodeValue);
+    const next = convertText(node.nodeValue!);
     if (next !== node.nodeValue) node.nodeValue = next;
     return;
   }

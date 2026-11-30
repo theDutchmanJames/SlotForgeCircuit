@@ -170,7 +170,7 @@ function computeConnections(items: SF.PlacedPiece[], defs: SF.Definitions, toler
   for (const p of all) {
     const k = cell(p).join(',');
     if (!buckets.has(k)) buckets.set(k, []);
-    buckets.get(k).push(p);
+    buckets.get(k)!.push(p);
   }
   for (const a of all) {
     const [x, y] = cell(a),
@@ -190,7 +190,7 @@ function computeConnections(items: SF.PlacedPiece[], defs: SF.Definitions, toler
     if (matches.length === 1) links.set(key(a), matches[0]);
     else if (matches.length > 1) ambiguous.add(key(a));
   }
-  for (const [k, b] of [...links]) if (!links.has(key(b)) || key(links.get(key(b))) !== k) links.delete(k);
+  for (const [k, b] of [...links]) if (!links.has(key(b)) || key(links.get(key(b))!) !== k) links.delete(k);
   return { all, links, ambiguous, open: all.filter(p => !links.has(key(p))) };
 }
 // Road-side magnets align surfaces only. They never create electrical ports,
@@ -206,25 +206,27 @@ function sideSnap(moving: SF.PlacedPiece, items: SF.PlacedPiece[], defs: SF.Defi
     p.type === 'straight'
       ? [
           [0, 0],
-          [p.lengthMm, 0],
-          [p.lengthMm, p.widthMm],
+          [p.lengthMm!, 0],
+          [p.lengthMm!, p.widthMm],
           [0, p.widthMm],
         ]
-      : [0, 0.5, 1].flatMap(t => [p.innerRadiusMm, p.innerRadiusMm + p.widthMm].map(r => G.pt(r, rad(p.angleDeg * t))));
+      : [0, 0.5, 1].flatMap(t =>
+          [p.innerRadiusMm!, p.innerRadiusMm! + p.widthMm].map(r => G.pt(r, rad(p.angleDeg! * t)))
+        );
   const original = probes.map(q => point(q, moving)),
     motion = (pose: SF.Pose) => Math.max(...probes.map((q, i) => dist(original[i], point(q, pose))));
   const edge = (params: SF.PieceParameters, side: number) =>
     params.type === 'straight'
-      ? `M 0 ${side * params.widthMm} H ${params.lengthMm}`
-      : `M 0 ${-(params.innerRadiusMm + side * params.widthMm)} A ${params.innerRadiusMm + side * params.widthMm} ${params.innerRadiusMm + side * params.widthMm} 0 0 1 ${G.pt(params.innerRadiusMm + side * params.widthMm, rad(params.angleDeg))}`;
-  let best: Snap = null;
+      ? `M 0 ${side * params.widthMm} H ${params.lengthMm!}`
+      : `M 0 ${-(params.innerRadiusMm! + side * params.widthMm)} A ${params.innerRadiusMm! + side * params.widthMm} ${params.innerRadiusMm! + side * params.widthMm} 0 0 1 ${G.pt(params.innerRadiusMm! + side * params.widthMm, rad(params.angleDeg!))}`;
+  let best: Snap | null = null;
   function accept(
     pose: SF.PlacedPiece,
     target: SF.PlacedPiece,
     targetDef: SF.PieceDefinition,
     side: number,
     anchored: boolean
-  ): Snap {
+  ): Snap | null {
     const distance = motion(pose);
     if (distance > threshold + 1e-6) return null;
     return {
@@ -235,10 +237,10 @@ function sideSnap(moving: SF.PlacedPiece, items: SF.PlacedPiece[], defs: SF.Defi
         pieceId: target.id,
         position: point(
           targetDef.parameters.type === 'straight'
-            ? [targetDef.parameters.lengthMm / 2, side * targetDef.parameters.widthMm]
+            ? [targetDef.parameters.lengthMm! / 2, side * targetDef.parameters.widthMm]
             : G.pt(
-                targetDef.parameters.innerRadiusMm + side * targetDef.parameters.widthMm,
-                rad(targetDef.parameters.angleDeg / 2)
+                targetDef.parameters.innerRadiusMm! + side * targetDef.parameters.widthMm,
+                rad(targetDef.parameters.angleDeg! / 2)
               ),
           target
         ),
@@ -247,16 +249,16 @@ function sideSnap(moving: SF.PlacedPiece, items: SF.PlacedPiece[], defs: SF.Defi
       anchored,
     };
   }
-  function choose(fits: Snap[]) {
+  function choose(fits: (Snap | null)[]) {
     const anchored = fits.filter(f => f?.anchored),
-      usable = anchored.length ? anchored : fits.filter(Boolean);
+      usable = (anchored.length ? anchored : fits.filter(Boolean)) as Snap[];
     for (const fit of usable) if (!best || fit.score < best.score) best = fit;
   }
   function overlap(a: SF.Pose, b: SF.PlacedPiece) {
     const aa = direction(-90, a),
       bb = direction(-90, b),
-      as = (a.flip ? -1 : 1) * p.angleDeg,
-      bs = (b.flip ? -1 : 1) * defs[b.definitionId].parameters.angleDeg,
+      as = (a.flip ? -1 : 1) * p.angleDeg!,
+      bs = (b.flip ? -1 : 1) * defs[b.definitionId].parameters.angleDeg!,
       lo = aa + Math.min(0, as),
       hi = lo + Math.abs(as),
       bl = bb + Math.min(0, bs);
@@ -271,19 +273,22 @@ function sideSnap(moving: SF.PlacedPiece, items: SF.PlacedPiece[], defs: SF.Defi
       if (dist([moving.x, moving.y], [target.x, target.y]) > threshold + 1e-6) continue;
       for (const ms of [0, 1])
         for (const ts of [0, 1]) {
-          if (ms === ts || Math.abs(p.innerRadiusMm + ms * p.widthMm - q.innerRadiusMm - ts * q.widthMm) > 0.01)
+          if (ms === ts || Math.abs(p.innerRadiusMm! + ms * p.widthMm - q.innerRadiusMm! - ts * q.widthMm) > 0.01)
             continue;
           const centered = { ...moving, x: target.x, y: target.y },
-            fits: Snap[] = [];
-          if (overlap(centered, target) > Math.min(p.angleDeg, q.angleDeg) * 0.05)
+            fits: (Snap | null)[] = [];
+          if (overlap(centered, target) > Math.min(p.angleDeg!, q.angleDeg!) * 0.05)
             fits.push(accept(centered, target, td, ts, false));
           for (const mi of [0, 1])
             for (const ti of [0, 1]) {
-              const turn = wrap(direction(-90 + ti * q.angleDeg, target) - direction(-90 + mi * p.angleDeg, moving));
+              const turn = wrap(direction(-90 + ti * q.angleDeg!, target) - direction(-90 + mi * p.angleDeg!, moving));
               if (Math.abs(turn) > 15) continue;
               const aligned = { ...centered, angle: wrap(moving.angle + turn) },
                 rotationMotion = Math.max(...probes.map(v => dist(point(v, centered), point(v, aligned))));
-              if (rotationMotion > threshold / 2 || overlap(aligned, target) <= Math.min(p.angleDeg, q.angleDeg) * 0.05)
+              if (
+                rotationMotion > threshold / 2 ||
+                overlap(aligned, target) <= Math.min(p.angleDeg!, q.angleDeg!) * 0.05
+              )
                 continue;
               fits.push(accept(aligned, target, td, ts, true));
             }
@@ -294,12 +299,12 @@ function sideSnap(moving: SF.PlacedPiece, items: SF.PlacedPiece[], defs: SF.Defi
         (a, b) => Math.abs(a) - Math.abs(b)
       )[0];
       if (Math.abs(turn) > 15) continue;
-      const pivot = [p.lengthMm / 2, p.widthMm / 2],
+      const pivot = [p.lengthMm! / 2, p.widthMm / 2],
         center = point(pivot, moving),
         u = [Math.cos(rad(target.angle)), Math.sin(rad(target.angle))],
-        delta = sub(center, point([q.lengthMm / 2, q.widthMm / 2], target));
+        delta = sub(center, point([q.lengthMm! / 2, q.widthMm / 2], target));
       if (
-        Math.abs(dot(delta, u)) > (p.lengthMm + q.lengthMm) / 2 + threshold ||
+        Math.abs(dot(delta, u)) > (p.lengthMm! + q.lengthMm!) / 2 + threshold ||
         Math.abs(dot(delta, [-u[1], u[0]])) > (p.widthMm + q.widthMm) / 2 + threshold
       )
         continue;
@@ -319,14 +324,14 @@ function sideSnap(moving: SF.PlacedPiece, items: SF.PlacedPiece[], defs: SF.Defi
           if (Math.abs(normal) > threshold) continue;
           const projected = { ...rotated, x: rotated.x + normal * tn[0], y: rotated.y + normal * tn[1] },
             start = dot(sub(point([0, ms * p.widthMm], projected), ta), u),
-            end = start + forward * p.lengthMm;
+            end = start + forward * p.lengthMm!;
           const hasOverlap = (shift: number) =>
-            Math.min(Math.max(start, end) + shift, q.lengthMm) - Math.max(Math.min(start, end) + shift, 0) >
-            Math.min(p.lengthMm, q.lengthMm) * 0.05;
-          const fits: Snap[] = [];
+            Math.min(Math.max(start, end) + shift, q.lengthMm!) - Math.max(Math.min(start, end) + shift, 0) >
+            Math.min(p.lengthMm!, q.lengthMm!) * 0.05;
+          const fits: (Snap | null)[] = [];
           if (hasOverlap(0)) fits.push(accept(projected, target, td, ts, false));
           for (const a of [start, end])
-            for (const b of [0, q.lengthMm]) {
+            for (const b of [0, q.lengthMm!]) {
               const shift = b - a;
               if (Math.abs(shift) > threshold / 2 || !hasOverlap(shift)) continue;
               fits.push(
@@ -380,13 +385,13 @@ function outline(def: { parameters: SF.PieceParameters; geometry?: SF.PieceGeome
   if (p.type === 'reference' || p.type.startsWith('straight'))
     return [
       [0, 0],
-      [p.lengthMm, 0],
-      [p.lengthMm, p.widthMm],
+      [p.lengthMm!, 0],
+      [p.lengthMm!, p.widthMm],
       [0, p.widthMm],
     ];
-  const n = Math.max(2, Math.ceil(p.angleDeg / 1));
-  return Array.from({ length: n + 1 }, (_, i) => G.pt(p.innerRadiusMm + p.widthMm, rad((p.angleDeg * i) / n))).concat(
-    Array.from({ length: n + 1 }, (_, i) => G.pt(p.innerRadiusMm, rad(p.angleDeg * (1 - i / n))))
+  const n = Math.max(2, Math.ceil(p.angleDeg! / 1));
+  return Array.from({ length: n + 1 }, (_, i) => G.pt(p.innerRadiusMm! + p.widthMm, rad((p.angleDeg! * i) / n))).concat(
+    Array.from({ length: n + 1 }, (_, i) => G.pt(p.innerRadiusMm!, rad(p.angleDeg! * (1 - i / n))))
   );
 }
 /** [x, y, width, height] of the pieces, in millimetres. */
@@ -505,9 +510,10 @@ export interface LaneRoute {
   id: string;
   lengthMm: number;
   sections: RouteSection[];
+  /** Sampled points (not on FreeForm routes): at() uses them for a route given without segments. */
   points?: RouteSample[];
-  /** World coordinates, one per section (worldSegments()). */
-  segments?: SF.LaneSegment[];
+  /** World coordinates, one per section (worldSegments()); routes() always sets them. */
+  segments: SF.LaneSegment[];
 }
 /** The racing routes of a layout (routes()); routes is empty unless closed. */
 export interface RouteNetwork {
@@ -533,7 +539,7 @@ function routes(items: SF.PlacedPiece[], defs: SF.Definitions): RouteNetwork {
     if (items.length !== 1 || !g.closed)
       return {
         closed: false,
-        openEnds: d.parameters.freeform.closed ? 0 : 2,
+        openEnds: d.parameters.freeform!.closed ? 0 : 2,
         routes: [],
         reason:
           items.length !== 1
@@ -541,11 +547,11 @@ function routes(items: SF.PlacedPiece[], defs: SF.Definitions): RouteNetwork {
             : g.issues[0]?.message || 'Close the FreeForm reference loop.',
       };
     const routes = g.lanePaths.map((lane, i) => {
-      const route: LaneRoute = {
+      const route = {
         id: lane.id,
         lengthMm: lane.lengthMm,
         sections: [{ pieceId: p.id, laneIndex: i, reverse: false, startMm: 0, lengthMm: lane.lengthMm }],
-      };
+      } as LaneRoute; // segments are set next
       route.segments = worldSegments(route, items, defs);
       return route;
     });
@@ -596,7 +602,7 @@ function routes(items: SF.PlacedPiece[], defs: SF.Definitions): RouteNetwork {
       sections.push({ pieceId: p.id, laneIndex: lane, reverse: entry === 1, startMm: total, lengthMm: len });
       list.push(...part.map(q => ({ ...q, d: q.d + total })));
       total += len;
-      const end = part.at(-1).p,
+      const end = part.at(-1)!.p,
         next = order[(i + 1) % order.length],
         nextPorts = ports(next.p, defs)[next.entry];
       lane = nextPorts.lanes.findIndex(l => dist(l, end) < 0.2);
@@ -610,7 +616,7 @@ function routes(items: SF.PlacedPiece[], defs: SF.Definitions): RouteNetwork {
         routes: [],
         reason: 'Lane-swapping routes are not supported in this iteration.',
       };
-    const route: LaneRoute = { id: 'lane-' + (startLane + 1), lengthMm: total, points: list, sections };
+    const route = { id: 'lane-' + (startLane + 1), lengthMm: total, points: list, sections } as LaneRoute; // segments are set next
     route.segments = worldSegments(route, items, defs);
     result.push(route);
   }
@@ -653,7 +659,7 @@ function at(route: LaneRoute, d: number): RoutePoint {
       curvature: Math.sign(segment.sweepDeg) / segment.radiusMm,
     };
   }
-  const ps = route.points;
+  const ps = route.points!; // a route given without segments has points
   let lo = 0,
     hi = ps.length - 1;
   while (lo + 1 < hi) {
@@ -762,7 +768,7 @@ function referenceGeometry(p: SF.PieceParameters): SF.PieceGeometry {
     g = G.derive({ ...q, laneCount: 1, laneSpacingMm: 0 }),
     b = g.boundsMm,
     pad = q.artworkPaddingMm,
-    sx = p.lengthMm / (b[2] + 2 * pad),
+    sx = p.lengthMm! / (b[2] + 2 * pad),
     sy = p.widthMm / (b[3] + 2 * pad);
   const map = ([x, y]: readonly number[]): SF.Point => [
     ((q.reflectX ? b[0] * 2 + b[2] - x : x) - b[0] + pad) * sx,
@@ -809,9 +815,9 @@ function validateDefinition(raw: any): SF.PieceDefinition {
       !Number.isFinite(p.widthMm) ||
       Math.abs(p.widthMm - d.parameters.widthMm) > 1e-6 ||
       !Array.isArray(p.laneOffsetsMm) ||
-      p.laneOffsetsMm.length !== d.parameters.laneOffsetsMm.length ||
+      p.laneOffsetsMm.length !== d.parameters.laneOffsetsMm!.length ||
       p.laneOffsetsMm.some(
-        (v: number, i: number) => !Number.isFinite(v) || Math.abs(v - d.parameters.laneOffsetsMm[i]) > 1e-6
+        (v: number, i: number) => !Number.isFinite(v) || Math.abs(v - d.parameters.laneOffsetsMm![i]) > 1e-6
       )
     )
       throw Error('FreeForm slot offsets disagree with its construction profile.');
@@ -870,8 +876,8 @@ function validateDefinition(raw: any): SF.PieceDefinition {
   }
   if (
     !clean.type.endsWith('border') &&
-    !clean.laneOffsetsMm &&
-    (clean.laneCount - 1) * (clean.laneSpacingMm || 0) >= clean.widthMm
+    !clean.laneOffsetsMm && // without a lane count this is NaN, not a throw; G.derive() reports it
+    (clean.laneCount! - 1) * (clean.laneSpacingMm || 0) >= clean.widthMm
   )
     throw Error('The slots must fit inside the road. Reduce slot spacing or increase surface width.');
   if (p.laneChange !== undefined) {
@@ -957,13 +963,13 @@ function resizeSpaceGuide(raw: any, dx: number, dy: number, proportional = false
   if (proportional) {
     const minimum =
       g.shape?.type === 'boards'
-        ? Math.max(...g.shape.boards.flatMap(b => [10 / b.lengthMm, 10 / b.widthMm]))
+        ? Math.max(...g.shape.boards!.flatMap(b => [10 / b.lengthMm, 10 / b.widthMm]))
         : g.shape
           ? Math.max(
-              10 / g.shape.cutoutLengthMm,
-              10 / g.shape.cutoutWidthMm,
-              10 / (g.lengthMm - g.shape.cutoutLengthMm),
-              10 / (g.widthMm - g.shape.cutoutWidthMm)
+              10 / g.shape.cutoutLengthMm!,
+              10 / g.shape.cutoutWidthMm!,
+              10 / (g.lengthMm - g.shape.cutoutLengthMm!),
+              10 / (g.widthMm - g.shape.cutoutWidthMm!)
             )
           : 10 / Math.min(g.lengthMm, g.widthMm);
     const factor = Math.max(
@@ -973,11 +979,11 @@ function resizeSpaceGuide(raw: any, dx: number, dy: number, proportional = false
         1 + (Math.abs(dx / g.lengthMm) >= Math.abs(dy / g.widthMm) ? dx / g.lengthMm : dy / g.widthMm)
       )
     );
-    return validateSpaceGuide(R.Table.resized(g, g.lengthMm * factor, g.widthMm * factor));
+    return validateSpaceGuide(R.Table.resized(g, g.lengthMm * factor, g.widthMm * factor))!;
   }
   return validateSpaceGuide(
     R.Table.resized(g, Math.max(10, Math.min(50000, g.lengthMm + dx)), Math.max(10, Math.min(50000, g.widthMm + dy)))
-  );
+  )!;
 }
 function moveSpaceGuide(raw: any, dx: number, dy: number): SpaceGuide {
   const g = validateSpaceGuide(raw);
@@ -988,7 +994,7 @@ function moveSpaceGuide(raw: any, dx: number, dy: number): SpaceGuide {
         ...g,
         x: Math.max(-1000000, Math.min(1000000, g.x + dx)),
         y: Math.max(-1000000, Math.min(1000000, g.y + dy)),
-      });
+      })!;
 }
 /** A layout checked by validateLayout(). */
 export interface ValidLayout {
@@ -1154,21 +1160,21 @@ function borderSideMap(
     const component: SF.PlacedPiece[] = [],
       queue = [seed];
     while (queue.length) {
-      const p = queue.pop();
+      const p = queue.pop()!;
       if (seen.has(p.id)) continue;
       seen.add(p.id);
       component.push(p);
       for (let i = 0; i < 2; i++) {
         const next = net.links.get(p.id + ':' + i);
-        if (next && !seen.has(next.pieceId)) queue.push(byId.get(next.pieceId));
+        if (next && !seen.has(next.pieceId)) queue.push(byId.get(next.pieceId)!);
       }
     }
     const circuit = routes(component, defs),
       route = circuit.routes[0],
-      turn = route?.segments.reduce((sum, s) => sum + (s.type === 'arc' ? s.sweepDeg : 0), 0) || 0;
+      turn = route?.segments!.reduce((sum, s) => sum + (s.type === 'arc' ? s.sweepDeg : 0), 0) || 0;
     if (circuit.closed && Math.abs(Math.abs(turn) - 360) < 1) {
       for (const s of route.sections) {
-        const p = byId.get(s.pieceId),
+        const p = byId.get(s.pieceId)!,
           right = turn * (s.reverse ? -1 : 1) * (p.flip ? -1 : 1) > 0;
         inside.set(p.id, right);
       }
@@ -1183,13 +1189,13 @@ function borderSideMap(
       pending = [anchor];
     let conflict = false;
     while (pending.length) {
-      const p = pending.pop();
+      const p = pending.pop()!;
       for (let i = 0; i < 2; i++) {
         const next = net.links.get(p.id + ':' + i);
         if (!next) continue;
-        const q = byId.get(next.pieceId),
+        const q = byId.get(next.pieceId)!,
           sign = (i === 1 ? 1 : -1) * (next.index === 0 ? 1 : -1) * (p.flip ? -1 : 1) * (q.flip ? -1 : 1),
-          right = sign === 1 ? local.get(p.id) : !local.get(p.id);
+          right = sign === 1 ? local.get(p.id)! : !local.get(p.id);
         if (local.has(q.id)) {
           if (local.get(q.id) !== right) conflict = true;
         } else {
@@ -1198,7 +1204,7 @@ function borderSideMap(
         }
       }
     }
-    for (const p of component) inside.set(p.id, conflict ? true : local.get(p.id));
+    for (const p of component) inside.set(p.id, conflict ? true : local.get(p.id)!);
   }
   return { inside, fallback };
 }
@@ -1251,16 +1257,16 @@ function planBorders(
         .filter(border => {
           const b = border.parameters;
           if (border.family !== d.family || b.type !== r.type + '-border') return false;
-          const size = r.type === 'straight' ? r.lengthMm : r.angleDeg,
-            step = r.type === 'straight' ? b.lengthMm : b.angleDeg,
+          const size = r.type === 'straight' ? r.lengthMm! : r.angleDeg!,
+            step = r.type === 'straight' ? b.lengthMm! : b.angleDeg!,
             count = Math.round(size / step);
           if (count < 1 || count > 500 || !near(count * step, size)) return false;
           if (
             r.type === 'curve' &&
             (b.side !== side ||
               !near(
-                side === 'inner' ? b.innerRadiusMm + b.widthMm : b.innerRadiusMm,
-                side === 'inner' ? r.innerRadiusMm : r.innerRadiusMm + r.widthMm
+                side === 'inner' ? b.innerRadiusMm! + b.widthMm : b.innerRadiusMm!,
+                side === 'inner' ? r.innerRadiusMm! : r.innerRadiusMm! + r.widthMm
               ))
           )
             return false;
@@ -1269,7 +1275,7 @@ function planBorders(
         })
         .sort(
           (a, b) =>
-            (b.parameters.lengthMm || b.parameters.angleDeg) - (a.parameters.lengthMm || a.parameters.angleDeg) ||
+            (b.parameters.lengthMm || b.parameters.angleDeg!) - (a.parameters.lengthMm || a.parameters.angleDeg!) ||
             a.id.localeCompare(b.id)
         );
       const border = candidates[0];
@@ -1278,14 +1284,14 @@ function planBorders(
         continue;
       }
       const b = border.parameters,
-        count = Math.round((r.lengthMm || r.angleDeg) / (b.lengthMm || b.angleDeg));
+        count = Math.round((r.lengthMm || r.angleDeg!) / (b.lengthMm || b.angleDeg!));
       for (let i = 0; i < count; i++) {
         let p = { ...pose(border), x: road.x, y: road.y, angle: road.angle, flip: road.flip };
-        if (r.type === 'curve') p.angle = wrap(road.angle + (road.flip ? -1 : 1) * i * b.angleDeg);
+        if (r.type === 'curve') p.angle = wrap(road.angle + (road.flip ? -1 : 1) * i * b.angleDeg!);
         else {
           const flip = (side === 'inner') === (b.side === 'outer'),
             y = side === 'inner' ? (flip ? 0 : -b.widthMm) : flip ? r.widthMm + b.widthMm : r.widthMm,
-            origin = point([i * b.lengthMm, y], road);
+            origin = point([i * b.lengthMm!, y], road);
           p.x = origin[0];
           p.y = origin[1];
           p.flip = road.flip !== flip;
@@ -1317,7 +1323,7 @@ function alternateRoutes(
   fromLaneIndex: number;
   toLaneIndex: number;
   lengthMm: number;
-  segments: SF.LaneSegment[];
+  segments: SF.SwitchSegment[];
 }[] {
   return items.flatMap(p =>
     (defs[p.definitionId].geometry.alternateLanePaths || []).map(route => ({
@@ -1328,8 +1334,10 @@ function alternateRoutes(
       lengthMm: route.lengthMm,
       segments: route.segments.map(segment => {
         const result = { ...segment };
-        for (const key of ['from', 'to', 'control1', 'control2'])
-          if (segment[key]) result[key] = point(segment[key], p);
+        // A line has no control points; the check skips them.
+        for (const key of ['from', 'to', 'control1', 'control2'] as const)
+          if ((segment as SF.CubicSegment)[key])
+            (result as SF.CubicSegment)[key] = point((segment as SF.CubicSegment)[key], p);
         return result;
       }),
     }))
@@ -1346,8 +1354,8 @@ function surfaceMarkings(def: SF.PieceDefinition, print = false): string {
   ) {
     const line = (y: number) =>
       q.type === 'straight'
-        ? `M 0 ${y} H ${q.lengthMm}`
-        : `M 0 ${-(q.innerRadiusMm + y)} A ${q.innerRadiusMm + y} ${q.innerRadiusMm + y} 0 0 1 ${G.pt(q.innerRadiusMm + y, rad(q.angleDeg))}`;
+        ? `M 0 ${y} H ${q.lengthMm!}`
+        : `M 0 ${-(q.innerRadiusMm! + y)} A ${q.innerRadiusMm! + y} ${q.innerRadiusMm! + y} 0 0 1 ${G.pt(q.innerRadiusMm! + y, rad(q.angleDeg!))}`;
     const color = print ? '#777' : '#ddded7';
     let marks = `<g data-artwork="${brand.endsWith('carrera-go') ? 'go' : 'fleischmann'}-road">`;
     for (const y of [3, q.widthMm - 3]) marks += G.path(line(y), 'none', color, 1.2);
@@ -1377,7 +1385,7 @@ function surfaceMarkings(def: SF.PieceDefinition, print = false): string {
     );
   }
   if (p.type === 'reference') {
-    const label = Math.max(8, Math.min(p.widthMm / 8, p.lengthMm / 10)),
+    const label = Math.max(8, Math.min(p.widthMm / 8, p.lengthMm! / 10)),
       image = def.referenceImage
         ? `<image href="${G.attrs(def.referenceImage)}" width="${p.lengthMm}" height="${p.widthMm}" preserveAspectRatio="none"/>`
         : '';
@@ -1394,7 +1402,7 @@ function surfaceMarkings(def: SF.PieceDefinition, print = false): string {
       length = ninco ? 200 : 175,
       stroke = print ? '#555555' : '#eeeee5',
       mark = ninco ? 48 : 42;
-    let body = `<g data-artwork="${ninco ? 'ninco' : 'scalextric'}-start-grid" transform="scale(${p.lengthMm / length} ${p.widthMm / width})">`;
+    let body = `<g data-artwork="${ninco ? 'ninco' : 'scalextric'}-start-grid" transform="scale(${p.lengthMm! / length} ${p.widthMm / width})">`;
     for (const [x, y] of ninco
       ? [
           [35, 45],
@@ -1411,7 +1419,7 @@ function surfaceMarkings(def: SF.PieceDefinition, print = false): string {
   if (!def.family.includes('scaleauto') || !['SC-10001C', 'SC-10001D'].includes(def.sku)) return '';
   const light = print ? '#f5f5f5' : '#e5e7df',
     dark = print ? '#333333' : '#343d3a';
-  let body = `<g data-artwork="scaleauto-start-grid" transform="scale(${p.lengthMm / 400} ${p.widthMm / 200})"><rect x="28" y="0" width="20" height="200" fill="${light}"/>`;
+  let body = `<g data-artwork="scaleauto-start-grid" transform="scale(${p.lengthMm! / 400} ${p.widthMm / 200})"><rect x="28" y="0" width="20" height="200" fill="${light}"/>`;
   for (let y = 0; y < 200; y += 20)
     for (let i = 0; i < 2; i++)
       if ((y / 20 + i) % 2 === 0) body += `<rect x="${28 + i * 10}" y="${y}" width="10" height="20" fill="${dark}"/>`;
@@ -1456,12 +1464,12 @@ function drawBody(d: SF.PieceDefinition, print = false): string {
         half = curb / 2,
         kr = p.type.startsWith('curve')
           ? p.side === 'outer'
-            ? p.innerRadiusMm + half
-            : p.innerRadiusMm + p.widthMm - half
+            ? p.innerRadiusMm! + half
+            : p.innerRadiusMm! + p.widthMm - half
           : 0;
       const line = p.type.startsWith('straight')
         ? `M 0 ${p.side === 'outer' ? half : p.widthMm - half} H ${p.lengthMm}`
-        : `M 0 ${-kr} A ${kr} ${kr} 0 0 1 ${G.pt(kr, rad(p.angleDeg))}`;
+        : `M 0 ${-kr} A ${kr} ${kr} 0 0 1 ${G.pt(kr, rad(p.angleDeg!))}`;
       body +=
         G.path(line, 'none', print ? '#ccc' : '#ebe7db', curb) +
         G.path(line, 'none', print ? '#888' : '#d63a40', curb, 'stroke-dasharray="24 24"');
@@ -1470,11 +1478,11 @@ function drawBody(d: SF.PieceDefinition, print = false): string {
   }
   body += surfaceMarkings(d, print);
   if (d.family.includes('carrera') && d.family !== 'slotforge.carrera-go' && g.lanePaths.length === 2) {
-    const r = p.innerRadiusMm + p.widthMm / 2,
+    const r = p.innerRadiusMm! + p.widthMm / 2,
       line =
         p.type === 'straight'
           ? `M 0 ${p.widthMm / 2} H ${p.lengthMm}`
-          : `M 0 ${-r} A ${r} ${r} 0 0 1 ${G.pt(r, rad(p.angleDeg))}`;
+          : `M 0 ${-r} A ${r} ${r} 0 0 1 ${G.pt(r, rad(p.angleDeg!))}`;
     body += G.path(line, 'none', print ? '#888' : '#dadbd3', 2, 'stroke-dasharray="20 18"');
   }
   const afx = d.family === 'slotforge.afx-racing',
@@ -1532,7 +1540,7 @@ function animationLoop<H>(
   render: (t: number) => void
 ): { start(): void; stop(): void } {
   let active = false,
-    handle: H = null;
+    handle: H | null = null;
   const tick = (t: number) => {
     handle = null;
     if (!active) return;
@@ -1560,7 +1568,7 @@ function worldSegments(
 ): SF.LaneSegment[] {
   const byId = new Map<string, SF.PlacedPiece>(items.map(p => [p.id, p]));
   return route.sections.flatMap(section => {
-    const placement = byId.get(section.pieceId),
+    const placement = byId.get(section.pieceId)!,
       lane = defs[placement.definitionId].geometry.lanePaths[section.laneIndex];
     return lane.segments.map(segment => {
       if (segment.type === 'line')

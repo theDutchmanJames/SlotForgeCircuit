@@ -24,7 +24,7 @@ const STEPS = 8;
 const svg = (name: string) =>
   `<svg class="pw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
-function mount(header: HTMLElement = document.querySelector('.sf-header')) {
+function mount(header: HTMLElement = document.querySelector<HTMLElement>('.sf-header')!) {
   const nav = header?.querySelector('nav');
   if (!nav || header.classList.contains('pitwall')) return null;
   let busy = false; // declared first: the status light below already asks the bar to fit
@@ -41,7 +41,7 @@ function mount(header: HTMLElement = document.querySelector('.sf-header')) {
       const text = a.textContent.trim();
       a.title = text;
       a.innerHTML = `${svg(key)}<span class="pw-name"></span>`;
-      a.querySelector('.pw-name').textContent = text;
+      a.querySelector('.pw-name')!.textContent = text;
       box.append(a);
     }
     if (box.children.length) nav.append(box);
@@ -67,18 +67,18 @@ function mount(header: HTMLElement = document.querySelector('.sf-header')) {
     light.onclick = () => source.click();
     tools.prepend(light);
     const sync = () => {
-      const [state, say] = LIGHT[source.dataset.storage] || ['busy', 'Connecting…'];
-      light.dataset.state = state;
-      light.querySelector('.pw-light-text').textContent = say;
-      light.title = `${say} · click for the storage details`;
-      light.setAttribute('aria-label', `Storage: ${say}`);
+      const [state, say] = LIGHT[source.dataset.storage!] || ['busy', 'Connecting…'];
+      light!.dataset.state = state;
+      light!.querySelector('.pw-light-text')!.textContent = say;
+      light!.title = `${say} · click for the storage details`;
+      light!.setAttribute('aria-label', `Storage: ${say}`);
     };
     new MutationObserver(sync).observe(source, { attributes: true, attributeFilter: ['data-storage'] });
     sync();
   }
 
   function fits() {
-    return header.scrollWidth <= header.clientWidth + 1 && nav.scrollWidth <= nav.clientWidth + 1;
+    return header.scrollWidth <= header.clientWidth + 1 && nav!.scrollWidth <= nav!.clientWidth + 1;
   }
   function fit() {
     if (busy) return;

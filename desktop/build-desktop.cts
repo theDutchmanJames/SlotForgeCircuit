@@ -30,7 +30,8 @@ function options(args: string[]) {
     if (arg === '--quick') result.quick = true;
     else if (arg === '--no-pause') {
     } else if (arg === '--help' || arg === '-h') result.help = true;
-    else if (arg === '--arch') result.arch = args.shift();
+    else if (arg === '--arch')
+      result.arch = args.shift()!; // a missing value is refused below
     else throw Error(`Unknown option: ${arg}. Use --help for instructions.`);
   }
   const allowed = platform === 'mac' ? ['universal', 'x64', 'arm64'] : ['x64', 'arm64'];
@@ -100,6 +101,9 @@ Files are written to dist/desktop/v<version>/.`);
 
   if (quick) console.log('Quick build: automated tests are skipped.');
   else {
+    // Type check (strict TypeScript): the page ids file must match index.html, then tsc checks every file.
+    run(process.execPath, [path.join(__dirname, 'dom-types.cts'), '--check']);
+    run(process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '-p', path.join(root, 'tsconfig.json')]);
     run(process.execPath, [path.join(__dirname, 'run-tests.cts')]);
     // Interface tests open a window, so they need a display (always there on Windows and macOS).
     if (platform !== 'linux' || process.env.DISPLAY || process.env.WAYLAND_DISPLAY)
@@ -163,7 +167,7 @@ if (require.main === module) {
     config = options(process.argv.slice(2));
     build(config);
   } catch (error) {
-    console.error(`\nBuild stopped: ${error.message}`);
+    console.error(`\nBuild stopped: ${(error as Error).message}`);
     process.exitCode = 1;
   }
   if (!process.argv.includes('--no-pause') && !config?.help && process.stdin.isTTY && process.stdout.isTTY) {

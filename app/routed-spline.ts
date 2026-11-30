@@ -18,17 +18,10 @@ export interface CurveSample extends Frame {
   curvature: number;
   curvatureDerivative: number;
 }
-/** A sampled lane, edge or reference line of a flowing curve. */
-export interface PolylineSegment {
-  type: string;
-  samplingTargetMm: number;
-  points: SF.Point[];
-  distancesMm: number[];
-  headingsDeg: number[];
-  curvaturesPerMm: number[];
-  lengthMm: number;
-  referenceFractions?: number[];
-}
+/** A sampled lane of a flowing curve or FreeForm design (SF.PolylineSegment). */
+export type PolylineSegment = SF.PolylineSegment;
+/** A sampled line before it is placed along the reference line: a lane without its fractions, or the reference itself. */
+type SampledLine = Omit<PolylineSegment, 'referenceFractions'>;
 /** The stretch spacing envelope of a squeezed section, as fractions of its length. */
 export interface Envelope {
   peak: number;
@@ -159,11 +152,11 @@ function samples(c: Curve, lo: number, hi: number, s: SF.RoutedProfile, planning
   const cache = new Map<number, CurveSample>(),
     at = (t: number) => {
       if (!cache.has(t)) cache.set(t, evaluate(c, t));
-      return cache.get(t);
+      return cache.get(t)!;
     };
   // Dense curvature checks catch folds between visible handles. Adaptive normal
   // sampling then bounds drawing/chord error and avoids speed jumps at vertices.
-  let worst = null;
+  let worst: { side: 'first' | 'last'; offsetMm: number; factor: number; t: number; curvature: number } | null = null;
   for (let i = 0; i <= 2048; i++) {
     const q = at(i / 2048);
     for (const [side, d] of [
@@ -174,11 +167,12 @@ function samples(c: Curve, lo: number, hi: number, s: SF.RoutedProfile, planning
       if (!worst || factor < worst.factor) worst = { side, offsetMm: d, factor, t: q.t, curvature: q.curvature };
     }
   }
-  if (worst.factor <= 0.002 && !planning) {
-    const lane = worst.side === 'first' ? 1 : s.laneCount,
+  // The loop above always sets it.
+  if (worst!.factor <= 0.002 && !planning) {
+    const lane = worst!.side === 'first' ? 1 : s.laneCount,
       edges = clearances(s),
-      clearanceMm = worst.side === 'first' ? edges.first : edges.last,
-      slotRadiusMm = 1 / Math.abs(worst.curvature) - ((s.laneCount - 1) * s.laneSpacingMm) / 2,
+      clearanceMm = worst!.side === 'first' ? edges.first : edges.last,
+      slotRadiusMm = 1 / Math.abs(worst!.curvature) - ((s.laneCount - 1) * s.laneSpacingMm) / 2,
       kind = slotRadiusMm <= 0 ? 'slot' : s.constructionMode === 'table' ? 'conductor' : 'surface',
       message =
         kind === 'slot'
@@ -218,7 +212,7 @@ function samples(c: Curve, lo: number, hi: number, s: SF.RoutedProfile, planning
   if (out.length > 4097) throw Error('Use shorter sections for this flowing curve.');
   return out;
 }
-function polyline(qs: CurveSample[], d: number, planning = false): PolylineSegment {
+function polyline(qs: CurveSample[], d: number, planning = false): SampledLine {
   const points = qs.map(q => offset(q, d)),
     distancesMm = [0];
   for (let i = 1; i < points.length; i++) distancesMm.push(distancesMm[i - 1] + distance(points[i - 1], points[i]));
@@ -229,7 +223,7 @@ function polyline(qs: CurveSample[], d: number, planning = false): PolylineSegme
     distancesMm,
     headingsDeg: qs.map(q => q.heading),
     curvaturesPerMm: qs.map(q => (planning ? 0 : q.curvature / (1 - d * q.curvature))),
-    lengthMm: distancesMm.at(-1),
+    lengthMm: distancesMm.at(-1)!,
   };
 }
 const cache = new Map<string, SF.PieceGeometry>();
@@ -244,15 +238,15 @@ function derive(p: SplineParameters): SF.PieceGeometry {
     p.squeezeEnvelope,
     p.foldOverride,
   ]);
-  if (cache.has(key)) return cache.get(key);
+  if (cache.has(key)) return cache.get(key)!;
   if (p.squeeze !== undefined) {
     const g = squeezed(p);
-    if (cache.size >= 32) cache.delete(cache.keys().next().value);
+    if (cache.size >= 32) cache.delete(cache.keys().next().value!);
     cache.set(key, g);
     return g;
   }
   const c = curve(p.controlPointsMm),
-    s = p.routed,
+    s = p.routed!,
     edges = clearances(s),
     span = (s.laneCount - 1) * s.laneSpacingMm,
     shift = p.referenceOffsetMm || 0,
@@ -274,7 +268,7 @@ function derive(p: SplineParameters): SF.PieceGeometry {
     return {
       id: 'lane-' + (i + 1),
       start: segment.points[0],
-      end: segment.points.at(-1),
+      end: segment.points.at(-1)!,
       segments: [segment],
       lengthMm: segment.lengthMm,
       d: path(segment.points),
@@ -316,12 +310,12 @@ function derive(p: SplineParameters): SF.PieceGeometry {
     samplingToleranceMm: EPS,
     connectors: [
       { id: 'a', position: [0, 0], outwardAngleDeg: qs[0].heading + 180 } as SF.Connector,
-      { id: 'b', position: c[3].slice(), outwardAngleDeg: qs.at(-1).heading } as SF.Connector,
+      { id: 'b', position: c[3].slice(), outwardAngleDeg: qs.at(-1)!.heading } as SF.Connector,
     ],
   };
   for (const port of g.connectors)
     port.lanes = lanePaths.map(l => ({ pathId: l.id, position: port.id === 'a' ? l.start : l.end }));
-  if (cache.size >= 32) cache.delete(cache.keys().next().value);
+  if (cache.size >= 32) cache.delete(cache.keys().next().value!);
   cache.set(key, g);
   return g;
 }
@@ -423,7 +417,7 @@ function envelope(raw: any): Envelope {
 }
 function squeezed(p: SplineParameters): SF.PieceGeometry {
   const c = curve(p.controlPointsMm),
-    s = p.routed,
+    s = p.routed!,
     z = squeezeSettings(p.squeeze, s),
     arc = arcMeasure(c),
     domain = p.squeezeDomain || [0, 1],
@@ -488,7 +482,7 @@ function squeezed(p: SplineParameters): SF.PieceGeometry {
   }
   const memo = new Map<number, SqueezeSample>();
   function at(t: number): SqueezeSample {
-    if (memo.has(t)) return memo.get(t);
+    if (memo.has(t)) return memo.get(t)!;
     const q = evaluate(c, t),
       r = ramp(arc.at(t) + domain[0] * L),
       tangent = [q.normal[1], -q.normal[0]];
@@ -525,7 +519,7 @@ function squeezed(p: SplineParameters): SF.PieceGeometry {
     });
     const points = [
         offset(lanes[0], -edges.first),
-        offset(lanes.at(-1), edges.last),
+        offset(lanes.at(-1)!, edges.last),
         ...lanes.flatMap(l => [-metal, 0, metal].map(d => offset(l, d))),
       ],
       result = { t, q, lanes, points };
@@ -589,9 +583,9 @@ function squeezed(p: SplineParameters): SF.PieceGeometry {
     .filter((t, i, a) => !i || t - a[i - 1] > 1e-10);
   for (let i = 1; i < breaks.length; i++) split(at(breaks[i - 1]), at(breaks[i]), 14);
   if (qs.length > 4097) throw Error('Use a longer, gentler spacing change or shorter routed sections.');
-  function line(points: SF.Point[], headings: number[], curvatures: number[]) {
+  function line(points: SF.Point[], headings: number[], curvatures: number[]): SampledLine {
     const distancesMm = [0];
-    for (let i = 1; i < points.length; i++) distancesMm.push(distancesMm.at(-1) + distance(points[i - 1], points[i]));
+    for (let i = 1; i < points.length; i++) distancesMm.push(distancesMm.at(-1)! + distance(points[i - 1], points[i]));
     return {
       type: 'polyline',
       samplingTargetMm: EPS,
@@ -599,7 +593,7 @@ function squeezed(p: SplineParameters): SF.PieceGeometry {
       distancesMm,
       headingsDeg: headings,
       curvaturesPerMm: curvatures,
-      lengthMm: distancesMm.at(-1),
+      lengthMm: distancesMm.at(-1)!,
     };
   }
   qs.forEach(q => q.lanes.forEach((l, i) => (minCurvatures[i] = Math.max(minCurvatures[i], Math.abs(l.curvature)))));
@@ -623,14 +617,14 @@ function squeezed(p: SplineParameters): SF.PieceGeometry {
       return {
         id: 'lane-' + (i + 1),
         start: segment.points[0],
-        end: segment.points.at(-1),
+        end: segment.points.at(-1)!,
         segments: [segment],
         lengthMm: segment.lengthMm,
         d: path(segment.points),
       };
     });
   const surfaceFirst = qs.map(v => offset(v.lanes[0], -edges.first)),
-    surfaceLast = qs.map(v => offset(v.lanes.at(-1), edges.last)),
+    surfaceLast = qs.map(v => offset(v.lanes.at(-1)!, edges.last)),
     outline = surfaceFirst.concat(surfaceLast.slice().reverse());
   if (!p.foldOverride && !p.deferIntersections && !simple(outline, true))
     throw Error('The variable-spacing surface crosses itself. Widen the curve or reduce the spacing change.');
@@ -691,7 +685,7 @@ function squeezed(p: SplineParameters): SF.PieceGeometry {
       samplingToleranceMm: EPS,
       connectors: [
         { id: 'a', position: [0, 0], outwardAngleDeg: qs[0].q.heading + 180 } as SF.Connector,
-        { id: 'b', position: c[3].slice(), outwardAngleDeg: qs.at(-1).q.heading } as SF.Connector,
+        { id: 'b', position: c[3].slice(), outwardAngleDeg: qs.at(-1)!.q.heading } as SF.Connector,
       ],
     };
   for (const port of g.connectors)
@@ -701,14 +695,14 @@ function squeezed(p: SplineParameters): SF.PieceGeometry {
 // Shared by CAD export: boundaries follow the actual slot normal, including ramps.
 function edgePoints(p: SplineParameters, g: SF.PieceGeometry, offsetMm: number): Vec[] {
   if (p.squeeze === undefined) {
-    const delta = offsetMm - p.laneOffsetsMm[0] - ((p.routed.laneCount - 1) * p.routed.laneSpacingMm) / 2;
-    return g.parametersT.map((t: number) => offset(evaluate(p.controlPointsMm, t), delta));
+    const delta = offsetMm - p.laneOffsetsMm![0] - ((p.routed!.laneCount - 1) * p.routed!.laneSpacingMm) / 2;
+    return g.parametersT.map((t: number) => offset(evaluate(p.controlPointsMm!, t), delta));
   }
   let lane = 0;
-  for (let i = 1; i < p.laneOffsetsMm.length; i++)
-    if (Math.abs(offsetMm - p.laneOffsetsMm[i]) < Math.abs(offsetMm - p.laneOffsetsMm[lane])) lane = i;
-  const delta = offsetMm - p.laneOffsetsMm[lane],
-    seg = g.lanePaths[lane].segments[0];
+  for (let i = 1; i < p.laneOffsetsMm!.length; i++)
+    if (Math.abs(offsetMm - p.laneOffsetsMm![i]) < Math.abs(offsetMm - p.laneOffsetsMm![lane])) lane = i;
+  const delta = offsetMm - p.laneOffsetsMm![lane],
+    seg = g.lanePaths[lane].segments[0] as PolylineSegment;
   return seg.points.map((v: Vec, i: number) => [
     v[0] - Math.sin(rad(seg.headingsDeg[i])) * delta,
     v[1] + Math.cos(rad(seg.headingsDeg[i])) * delta,
@@ -720,8 +714,8 @@ function geometry(p: SplineParameters): SF.PieceGeometry {
     g.planningOnly = true;
     g.minRadiiMm = g.minRadiiMm.map((): null => null);
     // A folded intermediate lane can leave the two surface-edge bounds.
-    const metal = p.routed.slotWidthMm / 2 + p.routed.conductorGapMm + p.routed.conductorWidthMm,
-      points = g.lanePaths.flatMap(l => l.segments[0].points),
+    const metal = p.routed!.slotWidthMm / 2 + p.routed!.conductorGapMm + p.routed!.conductorWidthMm,
+      points = g.lanePaths.flatMap(l => (l.segments[0] as PolylineSegment).points),
       xs = points.map(p => p[0]),
       ys = points.map(p => p[1]),
       b = g.boundsMm,
@@ -749,7 +743,7 @@ function interval(values: number[], value: number) {
   }
   return { lo, hi, f: (value - values[lo]) / (values[hi] - values[lo] || 1) };
 }
-function at(segment: SF.LaneSegment, d: number) {
+function at(segment: PolylineSegment, d: number) {
   const { lo, hi, f } = interval(segment.distancesMm, Math.max(0, Math.min(segment.lengthMm, d))),
     a = segment.points[lo],
     b = segment.points[hi],
@@ -763,20 +757,20 @@ function at(segment: SF.LaneSegment, d: number) {
     curvature: segment.curvaturesPerMm[lo] * (1 - f) + segment.curvaturesPerMm[hi] * f,
   };
 }
-function distanceAtFraction(segment: SF.LaneSegment, fraction: number) {
+function distanceAtFraction(segment: PolylineSegment, fraction: number) {
   const { lo, hi, f } = interval(segment.referenceFractions, Math.max(0, Math.min(1, fraction)));
   return segment.distancesMm[lo] + (segment.distancesMm[hi] - segment.distancesMm[lo]) * f;
 }
 function crossSection(p: SplineParameters, g: SF.PieceGeometry, fraction: number): Vec[] {
   const { lo, hi, f } = interval(g.reference.distancesMm, fraction * g.reference.lengthMm);
   if (p.squeeze !== undefined)
-    return [0, p.widthMm].map(d => {
+    return [0, p.widthMm!].map(d => {
       const pts = edgePoints(p, g, d);
       return pts[lo].map((v: number, i: number) => v + (pts[hi][i] - v) * f);
     });
   const t = g.parametersT[lo] + (g.parametersT[hi] - g.parametersT[lo]) * f,
-    q = evaluate(p.controlPointsMm, t),
-    s = p.routed,
+    q = evaluate(p.controlPointsMm!, t),
+    s = p.routed!,
     edges = clearances(s),
     span = (s.laneCount - 1) * s.laneSpacingMm;
   return [offset(q, -span / 2 - edges.first), offset(q, span / 2 + edges.last)];

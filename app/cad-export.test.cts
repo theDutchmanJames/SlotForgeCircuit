@@ -21,7 +21,7 @@ test('Black SVG display lines stay visible without changing paths, layers, dimen
   const model = C.build(flowing()),
     before = structuredClone(model),
     paths = (s: string) => [...s.matchAll(/<path\b[^>]*>/g)].map(m => m[0]),
-    attr = (s: string, key: string) => s.match(new RegExp(key + '="([^"]+)"'))[1];
+    attr = (s: string, key: string) => s.match(new RegExp(key + '="([^"]+)"'))![1];
   const fine = C.serializeSVG(model, false, 1, 'layers'),
     black = C.serializeSVG(model);
   assert.deepEqual(paths(black), paths(fine));
@@ -59,7 +59,7 @@ test('SVG preview respects appearance and malformed appearance is rejected', () 
 test('Large SVG pages contain the full visible strokes at every edge and scale', () => {
   const model = C.build(circular());
   model.bounds = [-200, 300, 10000, 5000];
-  const attr = (s: string, key: string) => s.match(new RegExp(key + '="([^"]+)"'))[1];
+  const attr = (s: string, key: string) => s.match(new RegExp(key + '="([^"]+)"'))![1];
   for (const scale of [1, 50, 'compact'] as const) {
     const black = C.serializeSVG(model, false, scale),
       fine = C.serializeSVG(model, false, scale, 'layers'),
@@ -170,8 +170,8 @@ test('An open routed straight has two slot lines and one closed rectangular surf
     m = C.build(raw([d], [p]), { ...only, surfaces: true });
   assert.equal(m.openSlots, 4);
   const outline = m.paths.find(p => p.layer === 'SURFACE_EDGES');
-  assert.equal(outline.closed, true);
-  assert.equal(outline.points.length, 4);
+  assert.equal(outline!.closed, true);
+  assert.equal(outline!.points.length, 4);
   assert.deepEqual(m.bounds, [123, -456, 1000, 300]);
 });
 test('Slot and conductor boundaries use the physical widths at normal offsets', () => {
@@ -192,7 +192,7 @@ test('Flowing centrelines are the same sampled paths used by the editor', () => 
     p = { ...F.pose(d), x: -123.4, y: 567.8, angle: 37, flip: true },
     m = C.build(raw([d], [p]), only);
   for (const [i, path] of m.paths.entries()) {
-    const expected = d.geometry.lanePaths[i].segments[0].points.map(q => F.point(q, p));
+    const expected = (d.geometry.lanePaths[i].segments[0] as SF.PolylineSegment).points.map(q => F.point(q, p));
     assert.deepEqual(path.points, expected);
   }
   assert.equal(m.sampled, true);
@@ -230,25 +230,25 @@ test('DXF headers declare millimetres and use layer names and closed flags consi
   const es = entities(out);
   assert.equal(es.length, m.paths.length);
   for (const e of es) {
-    assert.ok(m.layers.some(l => l.id === e.find(p => p[0] === 8)[1]));
-    assert.equal(+e.find(p => p[0] === 70)[1], 1);
+    assert.ok(m.layers.some(l => l.id === e.find(p => p[0] === 8)![1]));
+    assert.equal(+e.find(p => p[0] === 70)![1], 1);
   }
   assert.deepEqual(pairs.at(-1), [0, 'EOF']);
 });
 test('Shallow circular arcs retain dimensionless bulge precision independently of mm coordinate precision', () => {
   const d = R.definition(R.settings(), { type: 'curve', slotRadiusMm: 10000, angleDeg: 0.01 }),
     out = entities(C.dxf(raw([d], [F.pose(d)]), only));
-  for (const e of out) close(+e.find(p => p[0] === 42)[1], -Math.tan(F.rad(0.01) / 4), 1e-12);
+  for (const e of out) close(+e.find(p => p[0] === 42)![1], -Math.tan(F.rad(0.01) / 4), 1e-12);
 });
 test('SVG is physically full size, flattened into world millimetres and split into named layers', () => {
   const layout = flowing(),
     m = C.build(layout),
     svg = C.svg(layout),
-    root = svg.match(/<svg\b[^>]*>/)[0],
-    w = +root.match(/width="([\d.]+)mm"/)[1],
-    h = +root.match(/height="([\d.]+)mm"/)[1],
+    root = svg.match(/<svg\b[^>]*>/)![0],
+    w = +root.match(/width="([\d.]+)mm"/)![1],
+    h = +root.match(/height="([\d.]+)mm"/)![1],
     box = root
-      .match(/viewBox="([^"]+)"/)[1]
+      .match(/viewBox="([^"]+)"/)![1]
       .split(' ')
       .map(Number);
   close(w, box[2]);
@@ -378,7 +378,7 @@ test('DXF supplies standard symbol tables and valid unique handles for strict na
     ['APPID', 'ACAD'],
     ['DIMSTYLE', 'Standard'],
   ])
-    assert.ok(tables.get(table).some(([code, value]) => code === 2 && value === name));
+    assert.ok(tables.get(table)!.some(([code, value]) => code === 2 && value === name));
   const handles = pairs
     .filter(([code], i) => (code === 5 || code === 105) && pairs[i - 1]?.[1] !== '$HANDSEED')
     .map(p => p[1]);
@@ -402,7 +402,7 @@ test('DXF layers reference a Normal plot style and model/paper blocks reference 
     if (pair[0] === 0) {
       record = { type: pair[1], tags: [] };
       records.push(record);
-    } else if (record) record.tags.push(pair);
+    } else if (record!) record.tags.push(pair);
   }
   const value = (r: DxfRecord, c: number) => r.tags.find(p => p[0] === c)?.[1],
     byHandle = new Map(records.filter(r => value(r, 5)).map(r => [value(r, 5), r]));
@@ -410,14 +410,14 @@ test('DXF layers reference a Normal plot style and model/paper blocks reference 
   assert.ok(plot);
   assert.equal(value(plot, 3), 'Normal');
   assert.equal(value(plot, 340), value(plot, 350));
-  assert.equal(byHandle.get(value(plot, 340)).type, 'ACDBPLACEHOLDER');
+  assert.equal(byHandle.get(value(plot, 340))!.type, 'ACDBPLACEHOLDER');
   for (const layer of records.filter(r => r.type === 'LAYER')) assert.equal(value(layer, 390), value(plot, 340));
   const layouts = records.filter(r => r.type === 'LAYOUT');
   assert.equal(layouts.length, 2);
   for (const block of records.filter(r => r.type === 'BLOCK_RECORD')) {
     const layout = byHandle.get(value(block, 340));
-    assert.equal(layout.type, 'LAYOUT');
-    assert.equal(layout.tags.filter(p => p[0] === 330).at(-1)[1], value(block, 5));
+    assert.equal(layout!.type, 'LAYOUT');
+    assert.equal(layout!.tags.filter(p => p[0] === 330).at(-1)![1], value(block, 5));
   }
 });
 
@@ -426,7 +426,7 @@ test('Scaled SVG keeps every path intact and restores physical dimensions unifor
     before = structuredClone(layout),
     full = C.svg(layout, { ...only, scale: true }),
     pathData = (svg: string) => [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(m => m[1]);
-  const attr = (svg: string, name: string) => svg.match(new RegExp('\\b' + name + '="([^"]+)"'))[1];
+  const attr = (svg: string, name: string) => svg.match(new RegExp('\\b' + name + '="([^"]+)"'))![1];
   for (const factor of [5, 10, 20, 50, 100]) {
     const svg = C.svg(layout, { ...only, scale: true }, factor);
     assert.deepEqual(pathData(svg), pathData(full));
@@ -468,7 +468,7 @@ const example = (name: string) =>
 const svgMetadata = (text: string) =>
   JSON.parse(
     text
-      .match(/<metadata>(.*?)<\/metadata>/s)[1]
+      .match(/<metadata>(.*?)<\/metadata>/s)![1]
       .replaceAll('&quot;', '"')
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
@@ -507,12 +507,12 @@ test('The oval exports one routed profile copied from its definition, and no hei
 test('The figure eight exports spot heights: the bridge pass is above the lower pass at the crossing', () => {
   const model = C.build(example('figure-eight-with-bridge')),
     heights = model.heights;
-  assert.ok(heights.length > 20);
-  for (const h of heights) assert.ok(h.length === 3 && h.every(Number.isFinite));
-  const top = heights.reduce((a, b) => (b[2] > a[2] ? b : a));
+  assert.ok(heights!.length > 20);
+  for (const h of heights!) assert.ok(h.length === 3 && h.every(Number.isFinite));
+  const top = heights!.reduce((a, b) => (b[2] > a[2] ? b : a));
   assert.ok(top[2] > 100, 'the bridge is raised');
   // Under the top of the bridge the other pass runs at ground level.
-  const below = heights.filter(h => Math.hypot(h[0] - top[0], h[1] - top[1]) < 300 && h[2] < 1);
+  const below = heights!.filter(h => Math.hypot(h[0] - top[0], h[1] - top[1]) < 300 && h[2] < 1);
   assert.ok(below.length, 'a lower-pass sample lies near the bridge top');
   assert.ok(model.messages.some(m => m.includes('XY projection') && m.includes('SlotForge Foundry')));
 });
@@ -522,11 +522,11 @@ test('Spot heights follow the road surface within 0.5 mm when interpolated betwe
     built = X.build(example('figure-eight-with-bridge')),
     heights = C.build(example('figure-eight-with-bridge')).heights,
     road = built.pieces.find(p => built.definitions[p.definitionId].parameters.type === 'freeform'),
-    d = built.definitions[road.definitionId],
+    d = built.definitions[road!.definitionId],
     key = (q: number[]) => q.map(v => Math.round(v * 1000) / 1000).join(',');
-  const kept = new Set(heights.map(h => key(h.slice(0, 2))));
+  const kept = new Set(heights!.map(h => key(h.slice(0, 2))));
   for (const lane of d.geometry.lanePaths) {
-    const points = lane.segments[0].points.map(q => F.point(q, road)),
+    const points = (lane.segments[0] as SF.PolylineSegment).points.map(q => F.point(q, road!)),
       z = d.geometry.reference.heightsMm;
     let a = 0,
       worst = 0;

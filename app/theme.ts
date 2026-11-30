@@ -102,7 +102,7 @@ interface ThemeControls {
         )
       );
       (document.querySelectorAll('.theme-switch') as NodeListOf<HTMLElement>).forEach(
-        group => (group.title = 'Current theme: ' + T.THEMES.find(([k]) => k === state.theme)[1])
+        group => (group.title = 'Current theme: ' + T.THEMES.find(([k]) => k === state.theme)![1])
       );
       updateUI();
       updateLinks();
@@ -129,7 +129,7 @@ interface ThemeControls {
     ui.status.textContent = storageOK
       ? 'Theme changes are saved automatically in this browser.'
       : 'Your theme is applied, but this browser is blocking preference saving.';
-    ui.current.textContent = T.THEMES.find(([k]) => k === state.theme)[1];
+    ui.current.textContent = T.THEMES.find(([k]) => k === state.theme)![1];
   }
   function mount() {
     if (!document.getElementById('app-theme-settings')) return;
@@ -194,7 +194,7 @@ interface ThemeControls {
       apply(true);
     });
     ui = {
-      customTile: grid.querySelector('[data-pick-theme="custom"]'),
+      customTile: grid.querySelector<HTMLElement>('[data-pick-theme="custom"]')!,
       inputs,
       warning: document.getElementById('theme-contrast'),
       status: document.getElementById('theme-save-status'),
@@ -206,7 +206,7 @@ interface ThemeControls {
     ready = true;
     mount();
     (document.querySelectorAll('[data-theme-choice]') as NodeListOf<HTMLElement>).forEach(button =>
-      button.addEventListener('click', () => choose(button.dataset.themeChoice))
+      button.addEventListener('click', () => choose(button.dataset.themeChoice!))
     );
     apply();
     document.addEventListener('click', updateLinks, true);

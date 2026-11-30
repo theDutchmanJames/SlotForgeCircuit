@@ -229,13 +229,13 @@ function network(pieces: SF.PlacedPiece[], defs: SF.Definitions): MappedNetwork 
     defs
   );
   for (const r of net.routes) {
-    const d = defs[pieces.find(p => p.id === r.sections[0].pieceId).definitionId];
+    const d = defs[pieces.find(p => p.id === r.sections[0].pieceId)!.definitionId];
     r.id =
       'route-' +
       hash(
         canonical(
           d.parameters.type === 'freeform'
-            ? ['freeform', d.parameters.freeform.id, d.parameters.freeform.laneIds[r.sections[0].laneIndex]]
+            ? ['freeform', d.parameters.freeform!.id, d.parameters.freeform!.laneIds[r.sections[0].laneIndex]]
             : r.sections.map(s => [s.pieceId, s.laneIndex, s.reverse])
         )
       );
@@ -338,7 +338,7 @@ function compatibility(
     components++;
     const queue = [p.id];
     while (queue.length) {
-      const id = queue.pop();
+      const id = queue.pop()!;
       if (visited.has(id)) continue;
       visited.add(id);
       for (let i = 0; i < 2; i++) {
@@ -505,7 +505,7 @@ function prepare<G extends boolean = true>(raw: any, state?: TimingState, withGe
                       ? {
                           type: 'boards',
                           version: 1,
-                          boards: guide.shape.boards.map(({ x, y, lengthMm, widthMm }) => ({
+                          boards: guide.shape.boards!.map(({ x, y, lengthMm, widthMm }) => ({
                             x,
                             y,
                             lengthMm,

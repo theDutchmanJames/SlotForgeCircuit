@@ -3,13 +3,10 @@ import * as F from './core.ts';
 const STORAGE = 'slotforge.custom-library.v2';
 // Every step adds one full road width: adjacent annular road edges coincide.
 /** The shared dimensions of a pack's R1–R8 curves (saved as the R1 curve's parameters). */
-export type CurveFamily = Pick<
-  SF.PieceParameters,
-  'innerRadiusMm' | 'widthMm' | 'angleDeg' | 'laneCount' | 'laneSpacingMm'
-> &
+export type CurveFamily = Required<Pick<SF.PieceParameters, 'innerRadiusMm' | 'widthMm' | 'angleDeg'>> &
   Partial<SF.PieceParameters>;
 /** A curve of a pack's curve family: R1 is the family itself, each step one road width further out. */
-function curveParameters(base: CurveFamily, number = 1): SF.PieceParameters {
+function curveParameters(base: CurveFamily, number = 1): SF.PieceParameters & CurveFamily {
   if (!Number.isInteger(number) || number < 1 || number > 8) throw Error('Choose a radius from R1 to R8.');
   if (!base || typeof base !== 'object') throw Error('Set the curve family dimensions.');
   const p = {
@@ -20,7 +17,9 @@ function curveParameters(base: CurveFamily, number = 1): SF.PieceParameters {
     laneCount: base.laneCount,
     laneSpacingMm: base.laneSpacingMm,
   };
-  return F.validateDefinition({ id: 'custom:family-preview', name: 'Radius preview', parameters: p }).parameters;
+  // A validated curve has its radius and angle.
+  return F.validateDefinition({ id: 'custom:family-preview', name: 'Radius preview', parameters: p })
+    .parameters as SF.PieceParameters & CurveFamily;
 }
 function name(value: unknown, fallback = 'My track pack'): string {
   if (value === undefined) return fallback;
@@ -189,7 +188,7 @@ function addRouted(
   if (!raw?.parameters?.routed) throw Error('Choose a routed section to save.');
   if (next.packs.reduce((n, p) => n + p.pieces.length, 0) >= 500)
     throw Error('The custom library supports up to 500 pieces. Export a pack before making room.');
-  let pack: CustomPack;
+  let pack: CustomPack | undefined;
   if (packId && packId !== 'new') {
     pack = next.packs.find(p => p.id === packId);
     if (!pack) throw Error('The selected track pack is no longer available.');

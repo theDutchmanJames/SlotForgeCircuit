@@ -81,13 +81,13 @@ function init({ change }: RoutedCurveEditorHost) {
   convert.textContent = 'Convert to flowing curve';
   $('routed-curve-fields').append(convert);
   let profile = R.settings(),
-    svg: SVGSVGElement = null,
-    drag: HandleDrag = null,
-    view: number[] = null,
+    svg: SVGSVGElement | null = null,
+    drag: HandleDrag | null = null,
+    view: number[] | null = null,
     fixed = false,
     directions: Record<string, Direction> = {},
     cancelDrag = () => {},
-    lastShape: string = null,
+    lastShape: string | null = null,
     conversionError: unknown = null;
   globalThis.addEventListener('blur', () => cancelDrag());
   const mirrorSign = () => (f.turn.value === 'left' ? -1 : 1);
@@ -108,7 +108,7 @@ function init({ change }: RoutedCurveEditorHost) {
       endX: points[3][0],
       endY: points[3][1],
     }))
-      f[key as FlowingKey].value = Number(value.toFixed(6)) as unknown as string;
+      f[key as FlowingKey].value = String(Number(value.toFixed(6)));
     if (angles) {
       for (const [key, value] of [
         ['startDirection', (Math.atan2(points[1][1], points[1][0]) * 180) / Math.PI],
@@ -117,7 +117,7 @@ function init({ change }: RoutedCurveEditorHost) {
         const exact = Math.abs(value) < 1e-9 ? 0 : value * mirrorSign(),
           shown = Number(exact.toFixed(4));
         directions[key] = { exact, shown };
-        f[key].value = shown as unknown as string;
+        f[key].value = String(shown);
       }
     }
   }
@@ -203,7 +203,7 @@ function init({ change }: RoutedCurveEditorHost) {
     f.flowPreset.value = shape?.type === S.TYPE ? 'custom' : 'bend';
     const starter = R.startingShape('bend', s);
     if (!shape) f.turn.value = starter.flip ? 'left' : 'right';
-    write(shape?.type === S.TYPE ? shape.controlPointsMm : starter.shape.controlPointsMm);
+    write(shape?.type === S.TYPE ? shape.controlPointsMm! : starter.shape.controlPointsMm!);
     activate();
   }
   function move(index: number, q: number[]) {
@@ -237,7 +237,7 @@ function init({ change }: RoutedCurveEditorHost) {
     change();
   }
   function attach() {
-    svg.addEventListener('pointerdown', e => {
+    svg!.addEventListener('pointerdown', e => {
       const index = Number((e.target as SVGElement).dataset.handle);
       if (![1, 2, 3].includes(index) || e.button !== 0) return;
       e.preventDefault();
@@ -245,17 +245,26 @@ function init({ change }: RoutedCurveEditorHost) {
         index,
         id: e.pointerId,
         before: Object.fromEntries(
-          ['handle1X', 'handle1Y', 'handle2X', 'handle2Y', 'endX', 'endY', 'startDirection', 'endDirection'].map(
-            (key: FlowingKey) => [key, f[key].value]
-          )
+          (
+            [
+              'handle1X',
+              'handle1Y',
+              'handle2X',
+              'handle2Y',
+              'endX',
+              'endY',
+              'startDirection',
+              'endDirection',
+            ] as FlowingKey[]
+          ).map((key: FlowingKey) => [key, f[key].value])
         ),
         directions: structuredClone(directions),
       };
-      svg.setPointerCapture(e.pointerId);
+      svg!.setPointerCapture(e.pointerId);
     });
-    svg.addEventListener('pointermove', e => {
+    svg!.addEventListener('pointermove', e => {
       if (!drag || e.pointerId !== drag.id) return;
-      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg!.getScreenCTM()!.inverse());
       move(drag.index, [pt.x, pt.y * (f.turn.value === 'left' ? -1 : 1)]);
     });
     const finish = (cancel = false) => {
@@ -266,15 +275,15 @@ function init({ change }: RoutedCurveEditorHost) {
         for (const [key, value] of Object.entries(previous.before)) f[key as FlowingKey].value = value;
         directions = previous.directions;
       }
-      if (svg.hasPointerCapture(previous.id)) svg.releasePointerCapture(previous.id);
+      if (svg!.hasPointerCapture(previous.id)) svg!.releasePointerCapture(previous.id);
       view = null;
       change();
     };
-    svg.addEventListener('pointerup', () => finish());
-    svg.addEventListener('pointercancel', () => finish(true));
-    svg.addEventListener('lostpointercapture', () => finish(true));
+    svg!.addEventListener('pointerup', () => finish());
+    svg!.addEventListener('pointercancel', () => finish(true));
+    svg!.addEventListener('lostpointercapture', () => finish(true));
     cancelDrag = () => finish(true);
-    svg.addEventListener('keydown', e => {
+    svg!.addEventListener('keydown', e => {
       const index = Number((e.target as SVGElement).dataset.handle),
         delta = (
           { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>
@@ -289,7 +298,7 @@ function init({ change }: RoutedCurveEditorHost) {
       }
       const step = e.shiftKey ? 10 : 1;
       move(index, [p[0] + delta[0] * step, p[1] + delta[1] * step * (f.turn.value === 'left' ? -1 : 1)]);
-      (svg.querySelector('[data-handle="' + index + '"]') as SVGElement)?.focus();
+      (svg!.querySelector('[data-handle="' + index + '"]') as SVGElement)?.focus();
     });
   }
   function render(draft: SF.PieceDefinition | null) {
@@ -351,7 +360,7 @@ function init({ change }: RoutedCurveEditorHost) {
     let tight = '';
     if (draft)
       for (const l of draft.geometry.lanePaths) {
-        const s = l.segments[0];
+        const s = l.segments[0] as SF.PolylineSegment;
         for (let i = 1; i < s.points.length; i++)
           if (Math.max(Math.abs(s.curvaturesPerMm[i - 1]), Math.abs(s.curvaturesPerMm[i])) > 1 / profile.minRadiusMm)
             tight += `<path d="M ${s.points[i - 1]} L ${s.points[i]}" fill="none" stroke="#d24e4e" stroke-width="${radius * 0.55}"/>`;

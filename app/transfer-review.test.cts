@@ -34,7 +34,7 @@ function deferred() {
     resolve = a;
     reject = b;
   });
-  return { promise, resolve, reject };
+  return { promise, resolve: resolve!, reject: reject! };
 }
 function exportContext(request: unknown) {
   const buttons: Record<string, any>[] = [{ hasAttribute: () => false }, { hasAttribute: () => true }],
@@ -68,7 +68,7 @@ test('Deleting a selected library track keeps export disabled after a failed dow
   await t.context.exportSelectedTrack('slotforge');
   assert.ok(t.buttons.every(b => b.disabled));
   assert.equal(t.downloads.length, 0);
-  assert.match(t.get('export-source-error').textContent, /unavailable/);
+  assert.match(t.get('export-source-error')!.textContent, /unavailable/);
 });
 test('An empty track cannot become exportable when an export action finishes', async () => {
   const t = exportContext(Promise.resolve({ pieces: [], layout: {} }));
@@ -96,10 +96,10 @@ test('Stale export failures do not overwrite the newer selection status', async 
     t = exportContext(pending.promise),
     done = t.context.exportSelectedTrack('slotforge');
   t.context.exportSourceGeneration++;
-  t.get('export-source-error').textContent = 'New selection status';
+  t.get('export-source-error')!.textContent = 'New selection status';
   pending.reject(Error('Old request failed'));
   await done;
-  assert.equal(t.get('export-source-error').textContent, 'New selection status');
+  assert.equal(t.get('export-source-error')!.textContent, 'New selection status');
   assert.equal(t.messages.length, 0);
 });
 test('Pack download refuses a file larger than the import byte limit', () => {
@@ -182,9 +182,9 @@ test('Creating a pack does not overwrite a persistence error with a success mess
       },
       say: (...args: unknown[]) => messages.push(args),
     };
-  get('new-pack-name').value = 'New collection';
+  get('new-pack-name')!.value = 'New collection';
   vm.runInNewContext(statementSource(source, "$('new-pack-form').onsubmit"), context);
-  await get('new-pack-form').onsubmit({ preventDefault() {} });
+  await get('new-pack-form')!.onsubmit({ preventDefault() {} });
   assert.equal(messages.length, 1);
   assert.equal(context.customLibrary.packs.length, 1);
   assert.equal(context.location.hash, 'packs');

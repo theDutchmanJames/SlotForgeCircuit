@@ -132,16 +132,16 @@ test('Closing or reopening the CAD dialog cancels pending panel exports without 
     vm.createContext(state);
     vm.runInContext(code, state);
     const promise = state.allPanels();
-    assert.equal(el('cad-panels-zip').disabled, true);
+    assert.equal(el('cad-panels-zip')!.disabled, true);
     state.exportGeneration++;
     state.dialog.open = cancel === 'reopened';
-    el('cad-panels-zip').disabled = false;
-    el('cad-panels-pdf').disabled = false;
-    el('cad-export-status').textContent = 'New dialog';
-    resume();
+    el('cad-panels-zip')!.disabled = false;
+    el('cad-panels-pdf')!.disabled = false;
+    el('cad-export-status')!.textContent = 'New dialog';
+    resume!();
     await promise;
-    assert.equal(el('cad-panels-zip').disabled, false);
-    assert.equal(el('cad-export-status').textContent, 'New dialog');
-    assert.equal(el('cad-panel-error').textContent, '');
+    assert.equal(el('cad-panels-zip')!.disabled, false);
+    assert.equal(el('cad-export-status')!.textContent, 'New dialog');
+    assert.equal(el('cad-panel-error')!.textContent, '');
   }
 });

@@ -3,7 +3,7 @@ import * as T from './design-tools.ts';
 // worldSegments() falls back to each lane's own length when a section has none.
 import type { RouteSection } from './core.ts';
 import type { FreeformModel } from './freeform.ts';
-import type { Vec } from './routed-spline.ts';
+import type { PolylineSegment, Vec } from './routed-spline.ts';
 
 /** An anchor inserted by ramp(): span nodeId was split at t, and newNodeId starts the second part. */
 export interface StretchSplit {
@@ -144,8 +144,9 @@ function ramp(model: FreeformModel, profile: SF.RoutedProfile, start: string, en
   }
   let max = 0;
   for (const i of indices) {
+    // The loop above set the heights at both ends of every span in the stretch.
     const c = FF.controls(m, i),
-      dz = m.nodes[(i + 1) % m.nodes.length].heightMm - m.nodes[i].heightMm;
+      dz = m.nodes[(i + 1) % m.nodes.length].heightMm! - m.nodes[i].heightMm!;
     for (let j = 0; j <= 32; j++) {
       const q = S.evaluate(c, j / 32),
         v = [
@@ -161,7 +162,7 @@ function ramp(model: FreeformModel, profile: SF.RoutedProfile, start: string, en
   }
   return { model: FF.validate(m), splits, maxGradientPct: max, lengthMm: total };
 }
-function fitPolyline(s: SF.LaneSegment, tolerance = 0.1): FittedCurve[] {
+function fitPolyline(s: PolylineSegment, tolerance = 0.1): FittedCurve[] {
   const out: FittedCurve[] = [];
   function fit(lo: number, hi: number, depth: number) {
     const points = s.points,
@@ -239,12 +240,12 @@ function convert(items: SF.PlacedPiece[], defs: SF.Definitions) {
   const keys = Object.keys(base).filter(
     k => !['constructionMode', 'innerClearanceMm', 'outerClearanceMm'].includes(k)
   ) as (keyof SF.RoutedProfile)[];
-  if (order.some(({ d }) => keys.some(k => d.parameters.routed[k] !== base[k])))
+  if (order.some(({ d }) => keys.some(k => d.parameters.routed![k] !== base[k])))
     throw Error('Sections must share lane spacing and construction settings before conversion.');
   const elevation = F.Elevation.settings(order[0].p.elevation, base.boardThicknessMm);
   if (
     order.some(({ p, d }) => {
-      const e = F.Elevation.settings(p.elevation, d.parameters.routed.boardThicknessMm);
+      const e = F.Elevation.settings(p.elevation, d.parameters.routed!.boardThicknessMm);
       return e.thicknessMm !== elevation.thicknessMm || e.clearanceMm !== elevation.clearanceMm;
     })
   )
@@ -254,15 +255,15 @@ function convert(items: SF.PlacedPiece[], defs: SF.Definitions) {
   m.elevation = { ...elevation, startMm: 0, endMm: 0 };
   const profile = F.Routed.settings({ ...base, constructionMode: 'table' });
   let lane = 0,
-    lastEnd: SF.Point = null,
-    firstHeight: number = null,
+    lastEnd: SF.Point | null = null,
+    firstHeight: number | null = null,
     maxError = 0,
     oldLengthMm = 0;
   const curves: (FittedCurve & { z0: number; z1: number })[] = [];
   for (const { p, entry, d } of order) {
     const port = F.ports(p, defs)[entry];
     if (lastEnd) {
-      lane = port.lanes.findIndex(q => F.dist(q, lastEnd) < 0.15);
+      lane = port.lanes.findIndex(q => F.dist(q, lastEnd!) < 0.15);
       if (lane < 0) throw Error('Slots do not match at a connection.');
     }
     const seg = F.worldSegments(
@@ -313,7 +314,7 @@ function convert(items: SF.PlacedPiece[], defs: SF.Definitions) {
       }
       firstHeight = z0;
     }
-    if (curves.length && Math.abs(curves.at(-1).z1 - z0) > 0.15)
+    if (curves.length && Math.abs(curves.at(-1)!.z1 - z0) > 0.15)
       throw Error('Match heights at joins before conversion.');
     for (const f of fitted) {
       curves.push({ ...f, z0: z0 + (z1 - z0) * f.start, z1: z0 + (z1 - z0) * f.end });
@@ -323,7 +324,8 @@ function convert(items: SF.PlacedPiece[], defs: SF.Definitions) {
   }
   if (curves.length + (closed ? 0 : 1) > FF.MAX)
     throw Error('The converted track needs more than 96 anchors. Simplify it first.');
-  if (closed && Math.abs(curves.at(-1).z1 - firstHeight) > 0.15) throw Error('Match the closing heights first.');
+  // The chain has at least one piece, so there are curves and a first height.
+  if (closed && Math.abs(curves.at(-1)!.z1 - firstHeight!) > 0.15) throw Error('Match the closing heights first.');
   for (let i = 0; i < curves.length; i++) {
     const c = curves[i].c,
       prev = curves[(i + curves.length - 1) % curves.length].c;
@@ -338,7 +340,7 @@ function convert(items: SF.PlacedPiece[], defs: SF.Definitions) {
     });
   }
   if (!closed) {
-    const c = curves.at(-1).c;
+    const c = curves.at(-1)!.c;
     m.nodes.push({
       id: FF.uid(),
       p: c[3],
@@ -346,7 +348,7 @@ function convert(items: SF.PlacedPiece[], defs: SF.Definitions) {
       out: [0, 0],
       mode: 'manual',
       locked: false,
-      heightMm: curves.at(-1).z1,
+      heightMm: curves.at(-1)!.z1,
     });
   }
   const model = FF.validate(m),

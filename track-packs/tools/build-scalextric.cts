@@ -90,7 +90,10 @@ function tabs(g: SF.PieceGeometry) {
   return s;
 }
 type RoadStyle = { grid?: boolean; connector?: boolean };
-function road(p: SF.PieceParameters, { grid = false, connector = true }: RoadStyle = {}): Artwork {
+function road(
+  p: SF.PieceParameters,
+  { grid = false, connector = true }: RoadStyle = {}
+): Artwork & { geometry: SF.PieceGeometry } {
   const g = G.derive(p);
   let body = P(g.outlineSvgPath, 'url(#sc-grain)', C.edge, 0.7);
   for (const lane of g.lanePaths) body += rail(lane.d);
@@ -129,8 +132,8 @@ function border(p: SF.PieceParameters): Artwork {
     kerb = `M 0 ${k / 2} H ${p.lengthMm}`;
     barrier = `M 0 ${p.widthMm - 3} H ${p.lengthMm}`;
   } else {
-    kerb = arc(p.side === 'outer' ? p.innerRadiusMm + k / 2 : p.innerRadiusMm + p.widthMm - k / 2, p.angleDeg);
-    barrier = arc(p.side === 'outer' ? p.innerRadiusMm + p.widthMm - 3 : p.innerRadiusMm + 3, p.angleDeg);
+    kerb = arc(p.side === 'outer' ? p.innerRadiusMm! + k / 2 : p.innerRadiusMm! + p.widthMm - k / 2, p.angleDeg!);
+    barrier = arc(p.side === 'outer' ? p.innerRadiusMm! + p.widthMm - 3 : p.innerRadiusMm! + 3, p.angleDeg!);
   }
   body +=
     P(kerb, 'none', C.white, k) +
@@ -430,7 +433,7 @@ for (const [id, hand, other] of [
       },
     }
   );
-  product(id, hand + ' pit kit', pieces.at(-1).assemblyInventory, [
+  product(id, hand + ' pit kit', pieces.at(-1)!.assemblyInventory!, [
     'Use explicit contents (two roads), not the conflicting one-piece tech field.',
   ]);
 }
@@ -606,11 +609,11 @@ for (let i = 0; i < featured.length; i++) {
     rect(x, y, 474, 252, '#222831', '#343b47', 8) +
     text(x + 18, y + 31, title, 20) +
     text(x + 18, y + 56, sub, 14, '#98a0ab') +
-    fit(art.get(id), x + 20, y + 76, 434, 133) +
+    fit(art.get(id)!, x + 20, y + 76, 434, 133) +
     text(
       x + 18,
       y + 232,
-      id + ' · ' + (pieces.find(p => p.id === 'scalextric:' + id).geometry ? 'Nominal model' : 'Illustration'),
+      id + ' · ' + (pieces.find(p => p.id === 'scalextric:' + id)!.geometry ? 'Nominal model' : 'Illustration'),
       12,
       '#e5c66f'
     );

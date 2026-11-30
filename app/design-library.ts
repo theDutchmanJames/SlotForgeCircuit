@@ -66,7 +66,7 @@ function openDB() {
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(SUMMARIES)) {
         const summaries = db.createObjectStore(SUMMARIES, { keyPath: 'id' }),
-          cursor = request.transaction.objectStore(STORE).openCursor();
+          cursor = request.transaction!.objectStore(STORE).openCursor();
         cursor.onsuccess = () => {
           const c = cursor.result;
           if (!c) return;
@@ -200,7 +200,7 @@ async function summaries(): Promise<StoredSummary[]> {
       for (const r of rows) table.put(r);
     });
   }
-  return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+  return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id!.localeCompare(b.id!));
 }
 async function page({ query = '', offset = 0, limit = 24 }: PageOptions = {}): Promise<DesignPage> {
   if (backend) return backend.page({ query, offset, limit });
@@ -212,13 +212,13 @@ async function preview(id: string): Promise<DesignPreview> {
   if (backend) return backend.preview(id);
   const r = await get(id),
     key = id + ':' + r.revision;
-  if (previewCache.has(key)) return previewCache.get(key);
+  if (previewCache.has(key)) return previewCache.get(key)!;
   const result = {
     svg: r.layout.pieces.length ? I.picture(r.layout, { maxDimension: 600 }).svg : '',
     revision: r.revision,
   };
   previewCache.set(key, result);
-  while (previewCache.size > 48) previewCache.delete(previewCache.keys().next().value);
+  while (previewCache.size > 48) previewCache.delete(previewCache.keys().next().value!);
   return result;
 }
 async function get(id: string): Promise<SavedDesign> {
@@ -294,15 +294,16 @@ async function favourite(id: string, on: boolean): Promise<unknown> {
 // The Bin: deleted tracks the disk workspace keeps (the last 20). Browser storage has no Bin.
 const hasBin = () => !!backend?.trash;
 async function bin(): Promise<TrashedDesign[]> {
-  return hasBin() ? backend.trash() : [];
+  return hasBin() ? backend!.trash() : [];
 }
 async function restore(id: string, deletedAt: string) {
   if (!hasBin()) throw Error('The Bin needs the disk workspace.');
-  return backend.restore(id, deletedAt);
+  return backend!.restore(id, deletedAt);
 }
 async function purge(id: string | null = null, deletedAt: string | null = null) {
   if (!hasBin()) throw Error('The Bin needs the disk workspace.');
-  return backend.purge(id, deletedAt);
+  // deletedAt may be null here (the whole Bin); local-workspace.ts purge() passes it on as it is.
+  return backend!.purge(id, deletedAt!);
 }
 export const setBackend = (value: typeof LocalWorkspace | null) => {
   backend = value;

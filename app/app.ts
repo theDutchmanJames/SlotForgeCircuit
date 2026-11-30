@@ -35,9 +35,9 @@ import type { FreeformModel } from './freeform.ts';
 
 // Shapes used only on the main screen.
 /** The available-space guide or table drawn under the track (core.ts validateSpaceGuide). */
-type SpaceGuide = ReturnType<typeof Forge.validateSpaceGuide>;
+type SpaceGuide = NonNullable<ReturnType<typeof Forge.validateSpaceGuide>>;
 /** The saved design the open track came from: its id and revision (design-library.ts source). */
-type LibrarySource = ReturnType<typeof DesignLibrary.source>;
+type LibrarySource = NonNullable<ReturnType<typeof DesignLibrary.source>>;
 /** A reference picture's source: a pack entry or a definition, with its picture and plan (catalogue data). */
 type ReferenceSource = Record<string, any>;
 /** A piece in a pack: a definition, or reference artwork only (no geometry) with its picture and plan. */
@@ -46,6 +46,9 @@ interface CataloguePiece extends SF.PieceDefinition {
   referenceDimensions?: any;
   asset?: string;
 }
+/** A validated curve's parameters (custom-packs.ts curveParameters()): its dimensions are all set. */
+type CurveParameters = SF.PieceParameters &
+  Required<Pick<SF.PieceParameters, 'innerRadiusMm' | 'widthMm' | 'angleDeg' | 'laneCount' | 'laneSpacingMm'>>;
 /** A track pack: built in (catalogue.js), routed wood, or one of the user's own (custom-packs.ts). */
 interface PackInfo {
   id: string;
@@ -72,6 +75,8 @@ type SnapResult = ReturnType<typeof Forge.snap> & { original: SF.PlacedPiece };
 /** A track file to open: read by the desktop app (SF.DesktopFile), or why it could not be read. */
 type TrackFile = { name?: string; text?: string; path?: string; error?: string };
 /** A saved track's card in the Track Library (design-library.ts summarize()); Bin entries add deletedAt. */
+// NOTE: id is typed optional (summarize() accepts records without one), but every stored summary has its id,
+// so uses below assert it with r.id!.
 type DesignSummary = Omit<ReturnType<typeof DesignLibrary.summarize>, 'systems'> & {
   systems: string[];
   deletedAt?: string;
@@ -120,22 +125,32 @@ interface IntegrationState {
   requiresLaneRemap: boolean;
 }
 /** A pointer drag on the canvas: panning, moving the space guide, moving pieces or a selection box. */
-interface Drag {
-  type: 'pan' | 'guide' | 'piece' | 'select';
-  pointerId?: number;
-  startClient?: number[];
-  view?: { x: number; y: number; w: number; h: number };
-  start?: number[];
-  resize?: boolean;
-  original?: SpaceGuide;
-  id?: string;
-  originals?: SF.PlacedPiece[];
-  snapshot?: string;
-  base?: string[];
-  previous?: string[];
-  previousPrimary?: string;
-  moved?: boolean;
-  [key: string]: any;
+type Drag = { pointerId?: number } & (
+  | { type: 'pan'; startClient: number[]; view: { x: number; y: number; w: number; h: number } }
+  | { type: 'guide'; resize: boolean; start: number[]; original: SpaceGuide; snapshot: string; moved: boolean }
+  | {
+      type: 'piece';
+      id: string;
+      start: number[];
+      originals: SF.PlacedPiece[];
+      snapshot: string;
+      moved: boolean;
+      /** The open ends of the pieces standing still, found on the first move. */
+      targets?: OpenPort[];
+    }
+  | SelectDrag
+);
+/** A selection-box drag: where it began and the selection before it. */
+interface SelectDrag {
+  type: 'select';
+  start: number[];
+  startClient: number[];
+  base: string[];
+  previous: string[];
+  previousPrimary: string | null;
+  moved: boolean;
+  /** The selection last drawn, as joined ids. */
+  hitKey?: string;
 }
 
 (async () => {
@@ -193,33 +208,33 @@ interface Drag {
     exportMenuGeneration = 0,
     exportSourceGeneration = 0;
   let planning = F.Planning.validate(),
-    designToolsUI: ReturnType<typeof DesignToolsUI.init> = null;
+    designToolsUI: ReturnType<typeof DesignToolsUI.init> | null = null;
   // Power base and feed wires on this track (power.js), and the latest check of them.
   let power = F.Power.empty(),
-    powerCheck: SF.PowerAnalysis = null,
-    powerUI: ReturnType<typeof PowerUI.init> = null;
+    powerCheck: SF.PowerAnalysis | null = null,
+    powerUI: ReturnType<typeof PowerUI.init> | null = null;
   let previewCar = F.PreviewCar.settings(),
     routedState = F.Routed.workspace(),
-    routedUI: ReturnType<typeof RoutedEditor.init> = null;
+    routedUI: ReturnType<typeof RoutedEditor.init> | null = null;
   const routedPack = F.Routed.pack(routedState.settings);
   packs.push(routedPack);
-  let cadUI: ReturnType<typeof CADExportUI.init> = null,
-    freeformUI: ReturnType<typeof FreeFormEditor.init> = null,
-    elevationUI: ReturnType<typeof ElevationEditor.init> = null,
+  let cadUI: ReturnType<typeof CADExportUI.init> | null = null,
+    freeformUI: ReturnType<typeof FreeFormEditor.init> | null = null,
+    elevationUI: ReturnType<typeof ElevationEditor.init> | null = null,
     exportCadAvailable = false,
     exportTrackAvailable = false;
-  let guideOrigin: { x: number; y: number } = null,
-    spaceGuide: SpaceGuide = null,
-    librarySource: LibrarySource = null,
-    deleteDesignRevision: string = null;
+  let guideOrigin: { x: number; y: number } | null = null,
+    spaceGuide: SpaceGuide | null = null,
+    librarySource: LibrarySource | null = null,
+    deleteDesignRevision: string | null = null;
   const referenceRequests = RA.requestGuard();
-  let referenceChoice: ReferenceSource = null,
-    referenceEditingId: string = null,
+  let referenceChoice: ReferenceSource | null = null,
+    referenceEditingId: string | null = null,
     referenceQueue = Promise.resolve(),
     libraryRender = 0,
     designSaveGeneration = 0,
     designSaveBusy = false,
-    deleteDesignId: string = null;
+    deleteDesignId: string | null = null;
   const folderState: Record<string, boolean> = {};
   try {
     Object.assign(folderState, JSON.parse(localStorage.getItem('slotforge.catalogue-folders.v1') || '{}'));
@@ -228,32 +243,34 @@ interface Drag {
     mirrorNew = false,
     integrationState: IntegrationState = I.newState();
   let customPieceSelection = new Set<string>(),
-    customSelectionPack: string = null,
-    deletePackPieces: { packId: string; ids: string[] } = null,
+    customSelectionPack: string | null = null,
+    deletePackPieces: { packId: string; ids: string[] } | null = null,
     deletePackBusy = false,
-    browserPackBaseline: string;
+    // The pack text last read or written in the browser: null when there was none, unset if unknown.
+    browserPackBaseline: string | null | undefined;
   let customLibrary = CP.empty(),
     customs: SF.PieceDefinition[] = [],
     items: SF.PlacedPiece[] = [],
-    selected: string = null,
+    selected: string | null = null,
     title = 'Club circuit',
     profile = { ...F.presets.Balanced },
     history: string[] = [],
     future: string[] = [],
     view = { x: -300, y: -600, w: 3500, h: 2300 },
     // The lanes found in the layout (Integration.network): closed, routes, and why not when open.
-    network = { closed: false, routes: [] } as LaneNetwork,
+    // Placeholder until the first refresh() fills in the real network (openEnds and reason too).
+    network = { closed: false, routes: [] } as unknown as LaneNetwork,
     snapEnabled = true,
     playing = false,
     carDistances: number[] = [],
     speedPlans: ReturnType<typeof I.travelPlan>[] = [],
     lastTime = 0,
-    drag: Drag = null,
+    drag: Drag | null = null,
     space = false,
     storageAvailable = true,
     browserPackUnsaved = false,
-    toastTimer: ReturnType<typeof setTimeout>,
-    confirmAction: () => void = null;
+    toastTimer: ReturnType<typeof setTimeout> | undefined,
+    confirmAction: (() => void) | null = null;
   const svg = (tag: string, attrs: Record<string, string | number> = {}, parent?: ParentNode) => {
     const el = document.createElementNS(NS, tag);
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v as string); // numbers become text
@@ -272,9 +289,10 @@ interface Drag {
     defOf = (p: SF.PlacedPiece) => defs[p.definitionId],
     meters = (n: number) => (n / 1000).toFixed(2) + ' m';
   const selection = () => items.filter(p => selectedIds.has(p.id));
-  function setSelection(ids: Iterable<string>, primary?: string) {
+  function setSelection(ids: Iterable<string>, primary?: string | null) {
     selectedIds = new Set(DesignTools.expanded(items, [...ids]));
-    selected = selectedIds.has(primary) ? primary : [...selectedIds].at(-1) || null;
+    // has() is false for a missing primary, so primary is a string when chosen.
+    selected = selectedIds.has(primary!) ? primary! : [...selectedIds].at(-1) || null;
     $('status').textContent = selectedIds.size ? selectedIds.size + ' pieces selected' : 'Ready';
   }
   function rememberMirror(value: unknown) {
@@ -330,12 +348,12 @@ interface Drag {
   function undo() {
     if (!history.length) return;
     future.push(snapshot());
-    restore(history.pop());
+    restore(history.pop()!);
   }
   function redo() {
     if (!future.length) return;
     history.push(snapshot());
-    restore(future.pop());
+    restore(future.pop()!);
   }
   // Edits are saved once editing pauses briefly, not after every change: preparing a save
   // takes several milliseconds on a large track and each save writes the whole layout.
@@ -374,7 +392,7 @@ interface Drag {
     } catch (e) {
       saveState('error', 'Saving unavailable');
       storageAvailable = false;
-      say(e.message, true);
+      say((e as Error).message, true);
     }
   }
   function backupStorage(key: string) {
@@ -438,7 +456,7 @@ interface Drag {
     } catch (e) {
       if (!DS.disk) browserPackUnsaved = true;
       saveState('error', 'Packs not saved');
-      say('Track packs were not saved: ' + e.message + ' Export a pack file to keep your changes.', true);
+      say('Track packs were not saved: ' + (e as Error).message + ' Export a pack file to keep your changes.', true);
       return false;
     }
   }
@@ -494,22 +512,24 @@ interface Drag {
     const ref = integrationState.startFinish,
       p = items.find(p => p.id === ref?.pieceId);
     if (!p) return;
+    // p was found by ref's piece id, so ref is set. A straight has a length and width; a curve has
+    // inner radius, width and angle.
     const d = defOf(p),
       q = d.parameters;
     if (!d.geometry.lanePaths.length) return;
     const local =
       q.type === 'freeform'
-        ? F.FreeForm.crossSection(d, ref.fraction)
+        ? F.FreeForm.crossSection(d, ref!.fraction)
         : q.type === 'routed-spline'
-          ? F.Routed.Spline.crossSection(q, d.geometry, ref.fraction)
+          ? F.Routed.Spline.crossSection(q, d.geometry, ref!.fraction)
           : q.type === 'straight'
             ? [
-                [q.lengthMm * ref.fraction, 0],
-                [q.lengthMm * ref.fraction, q.widthMm],
+                [q.lengthMm! * ref!.fraction, 0],
+                [q.lengthMm! * ref!.fraction, q.widthMm!],
               ]
             : [
-                G.pt(q.innerRadiusMm, F.rad(q.angleDeg * ref.fraction)),
-                G.pt(q.innerRadiusMm + q.widthMm, F.rad(q.angleDeg * ref.fraction)),
+                G.pt(q.innerRadiusMm!, F.rad(q.angleDeg! * ref!.fraction)),
+                G.pt(q.innerRadiusMm! + q.widthMm!, F.rad(q.angleDeg! * ref!.fraction)),
               ];
     if (!local) return;
     const [a, b] = local.map(v => F.point(v, p));
@@ -525,17 +545,18 @@ interface Drag {
   // Power base, taps, test points and too-long stretches, drawn from the last power check.
   function renderPower() {
     if (!powerUI) return;
+    // powerCheck is set by refresh(), which start-up runs before powerUI exists.
     const layer = $('power-layer');
     // Labels about 13 px across at any zoom, never smaller than 24 mm on the track.
     layer.innerHTML = F.Power.used(power)
-      ? F.Power.svg(F.Power.marks(powerCheck, network, F.at), Math.max(1, portRadius() / 7.5))
+      ? F.Power.svg(F.Power.marks(powerCheck!, network, F.at), Math.max(1, portRadius() / 7.5))
       : '';
   }
   function updateTimingControls() {
     const ref = integrationState.startFinish,
       p = items.find(p => p.id === ref?.pieceId);
     $('timing-section').textContent = p
-      ? defOf(p).name + ' · ' + (ref.fraction * 100).toFixed(1) + '%'
+      ? defOf(p).name + ' · ' + (ref!.fraction * 100).toFixed(1) + '%'
       : ref
         ? 'Timing section removed — choose another.'
         : 'Select a road piece, then set the timing line.';
@@ -581,7 +602,7 @@ interface Drag {
         maxDimension: ({ small: 800, poster: 2048 } as Record<string, number>)[view.size] || 1600,
       }),
       url = URL.createObjectURL(new Blob([picture.svg], { type: 'image/svg+xml' }));
-    let blob: Blob;
+    let blob: Blob | null;
     try {
       const image = new Image();
       image.src = url;
@@ -589,13 +610,13 @@ interface Drag {
       const canvas = document.createElement('canvas');
       canvas.width = picture.width;
       canvas.height = picture.height;
-      const context = canvas.getContext('2d');
+      const context = canvas.getContext('2d')!; // a new canvas always has a 2D context
       if (view.background !== 'transparent') {
         context.fillStyle = view.background === 'dark' ? '#15171c' : '#ffffff';
         context.fillRect(0, 0, canvas.width, canvas.height);
       }
       context.drawImage(image, 0, 0);
-      blob = await new Promise<Blob>(resolve => canvas.toBlob(resolve, 'image/png'));
+      blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -631,7 +652,7 @@ interface Drag {
     try {
       downloadTrack(layout());
     } catch (e) {
-      say(e.message, true);
+      say((e as Error).message, true);
     }
   }
   function confirmReplace(fn: () => void) {
@@ -642,7 +663,7 @@ interface Drag {
     confirmAction = fn;
     $('confirm-dialog').showModal();
   }
-  function applyImport(raw: any, source: LibrarySource = null) {
+  function applyImport(raw: any, source: LibrarySource | null = null) {
     const result = I.importLayout(raw);
     const merged = F.mergeDefinitions(result.definitions, result.pieces, defs);
     Object.assign(defs, merged.definitions);
@@ -674,12 +695,12 @@ interface Drag {
     d.parameters.routed
       ? F.Routed.draw(d, print, routedState.display)
       : TrackDrawing.body(
-          !print && colourByPiece && pieceColourModel.colour(d) ? { ...d, color: pieceColourModel.colour(d) } : d,
+          !print && colourByPiece && pieceColourModel.colour(d) ? { ...d, color: pieceColourModel.colour(d)! } : d,
           print
         );
   // The colour model and its legend only change when the pieces, packs or setting change.
   let colourInputs: SF.PieceDefinition[] = [],
-    colourLegendKey: string = null;
+    colourLegendKey: string | null = null;
   function updatePieceColours() {
     const inputs = [...allPacks().flatMap(p => p.pieces), ...items.map(defOf)];
     if (inputs.length !== colourInputs.length || inputs.some((d, i) => d !== colourInputs[i])) {
@@ -770,7 +791,7 @@ interface Drag {
     label.textContent =
       (g.kind === 'table' ? 'Table · ' : 'Available space · ') +
       guideSize(g) +
-      (g.shape?.type === 'boards' ? ' · ' + g.shape.boards.length + ' boards' : g.shape ? ' · L shape' : '') +
+      (g.shape?.type === 'boards' ? ' · ' + g.shape.boards!.length + ' boards' : g.shape ? ' · L shape' : '') +
       (g.locked ? ' · Locked' : '');
     if (!g.locked && g.shape?.type !== 'boards')
       svg(
@@ -797,9 +818,9 @@ interface Drag {
       x: spaceGuide?.x ?? view.x + view.w / 2 - g.lengthMm / 2,
       y: spaceGuide?.y ?? view.y + view.h / 2 - g.widthMm / 2,
     };
-    $('guide-length').value = g.lengthMm as unknown as string; // inputs show numbers as text
-    $('guide-width').value = g.widthMm as unknown as string;
-    $('guide-lock').checked = g.locked;
+    $('guide-length').value = String(g.lengthMm);
+    $('guide-width').value = String(g.widthMm);
+    $('guide-lock').checked = g.locked as boolean; // a guide without the flag shows unchecked
     $('guide-kind').value = g.kind || 'guide';
     $('guide-scale').value = '100';
     $('guide-error').textContent = '';
@@ -808,7 +829,7 @@ interface Drag {
     $('space-guide-dialog').showModal();
   }
   const guideShapeHost = document.createElement('div');
-  $('guide-scale').closest('.guide-scale-row').before(guideShapeHost);
+  $('guide-scale').closest('.guide-scale-row')!.before(guideShapeHost); // in index.html
   const guideShape = TableShapeEditor.init(
     'guide-base',
     guideShapeHost,
@@ -851,22 +872,23 @@ interface Drag {
     try {
       const factor = Number($('guide-scale').value) / 100;
       if (!Number.isFinite(factor) || factor <= 0) throw Error('Enter a positive scale percentage.');
+      // Given an object, validateSpaceGuide returns a guide or throws; null is only for no input.
       const g = F.validateSpaceGuide({
         x: 0,
         y: 0,
         lengthMm: Number($('guide-length').value) * factor,
         widthMm: Number($('guide-width').value) * factor,
         locked: false,
-      });
-      $('guide-length').value = g.lengthMm as unknown as string;
-      $('guide-width').value = g.widthMm as unknown as string;
+      })!;
+      $('guide-length').value = String(g.lengthMm);
+      $('guide-width').value = String(g.widthMm);
       guideShape.scale(factor);
       $('guide-scale').value = '100';
       $('guide-error').textContent = '';
     } catch (e) {
       [$('guide-length').value, $('guide-width').value] = before;
       guideShape.render();
-      $('guide-error').textContent = e.message;
+      $('guide-error').textContent = (e as Error).message;
     }
   };
   $('space-guide-form').onsubmit = e => {
@@ -882,7 +904,7 @@ interface Drag {
           kind: $('guide-kind').value,
           locked: $('guide-lock').checked,
           ...(guideShape.read() ? { shape: guideShape.read() } : {}),
-        });
+        })!; // an object in, so a guide out (or a throw)
       checkpoint();
       spaceGuide = g;
       refresh();
@@ -890,7 +912,7 @@ interface Drag {
       $('space-guide-dialog').close();
       say('Available space: ' + guideSize(g) + (g.locked ? ' · Locked' : ''));
     } catch (error) {
-      $('guide-error').textContent = error.message;
+      $('guide-error').textContent = (error as Error).message;
     }
   };
   $('guide-remove').onclick = () => {
@@ -900,7 +922,7 @@ interface Drag {
     $('space-guide-dialog').close();
     say('Space guide removed. Undo restores it.');
   };
-  function renderSnapGuide(guide: SnapGuide) {
+  function renderSnapGuide(guide?: SnapGuide | null) {
     const layer = $('snap-guide');
     layer.replaceChildren();
     if (guide)
@@ -959,7 +981,7 @@ interface Drag {
       current = layer.children;
     if (current.length !== nodes.length || nodes.some((g, i) => current[i] !== g)) layer.replaceChildren(...nodes);
   }
-  function renderCanvas(guide: SnapGuide = null) {
+  function renderCanvas(guide: SnapGuide | null = null) {
     updatePieceColours();
     renderSnapGuide(guide);
     renderSpaceGuide();
@@ -1071,7 +1093,7 @@ interface Drag {
   }
   function summary() {
     const roads = items.filter(p => defOf(p).geometry.lanePaths.length && !defOf(p).parameters.foldOverride),
-      length = roads.reduce((sum, p) => sum + defOf(p).geometry.centrelineLengthMm, 0);
+      length = roads.reduce((sum, p) => sum + defOf(p).geometry.centrelineLengthMm!, 0); // set for every piece with lanes
     return {
       planning: items.filter(p => !!defOf(p).parameters.planning || defOf(p).parameters.foldOverride).length,
       roads: roads.length,
@@ -1088,7 +1110,7 @@ interface Drag {
     const s = summary();
     const ff = items.find(p => defOf(p).parameters.type === 'freeform'),
       invalidFreeform = ff && !defOf(ff).geometry.valid;
-    $('length-total').nextElementSibling.textContent = ff ? 'Reference slot' : 'Track centreline';
+    $('length-total').nextElementSibling!.textContent = ff ? 'Reference slot' : 'Track centreline';
     $('piece-total').textContent = String(ff ? 1 : s.roads + s.planning);
     $('road-total-label').textContent = ff
       ? 'FreeForm circuit'
@@ -1275,9 +1297,9 @@ interface Drag {
     if (saveLocal) persist();
   }
   // Lap time per lane from the Tune profile (same speed plan as Live Preview).
-  let lapTimer: ReturnType<typeof setTimeout> = null;
+  let lapTimer: ReturnType<typeof setTimeout> | null = null;
   function renderLapTimes() {
-    clearTimeout(lapTimer);
+    clearTimeout(lapTimer!); // nothing to clear the first time; clearTimeout ignores null
     lapTimer = setTimeout(() => {
       const box = $('lap-times');
       if (!box) return;
@@ -1294,17 +1316,18 @@ interface Drag {
         lap: F.lapTime(I.travelPlan(r, profile, timingOffset(r.id), integrationState.direction), r.lengthMm),
       }));
       if (laps.some(l => !l.lap)) return note('Lap times are not available for this layout.');
-      const fastest = Math.min(...laps.map(l => l.lap.seconds));
+      // Every lap is set from here on (checked just above).
+      const fastest = Math.min(...laps.map(l => l.lap!.seconds));
       const table = document.createElement('div');
       table.className = 'lap-table';
       for (const { label, lap } of laps) {
         const row = document.createElement('div');
-        row.className = 'lap-row' + (lap.seconds === fastest && laps.length > 1 ? ' fastest' : '');
-        const diff = lap.seconds - fastest;
-        row.innerHTML = `<span class="lap-lane"></span><strong>${lap.seconds.toFixed(2)} s</strong><span class="lap-diff">${
+        row.className = 'lap-row' + (lap!.seconds === fastest && laps.length > 1 ? ' fastest' : '');
+        const diff = lap!.seconds - fastest;
+        row.innerHTML = `<span class="lap-lane"></span><strong>${lap!.seconds.toFixed(2)} s</strong><span class="lap-diff">${
           diff > 0.005 ? '+' + diff.toFixed(2) + ' s' : laps.length > 1 ? 'fastest' : ''
-        }</span><span class="lap-speed">avg ${(lap.averageMmS / 1000).toFixed(2)} m/s</span>`;
-        row.querySelector('.lap-lane').textContent = label;
+        }</span><span class="lap-speed">avg ${(lap!.averageMmS / 1000).toFixed(2)} m/s</span>`;
+        row.querySelector('.lap-lane')!.textContent = label;
         table.append(row);
       }
       box.append(table);
@@ -1392,7 +1415,7 @@ interface Drag {
     // Power: only once the track has power marks, so tracks that don't use them are left alone.
     if (F.Power.used(power) && powerCheck?.state === 'problems') {
       const li = document.createElement('li');
-      li.textContent = 'Power: ' + powerCheck.message.charAt(0).toLowerCase() + powerCheck.message.slice(1);
+      li.textContent = 'Power: ' + powerCheck.message!.charAt(0).toLowerCase() + powerCheck.message!.slice(1); // 'problems' has a message
       list.append(li);
     }
     for (const issue of issues.slice(0, 3)) {
@@ -1518,7 +1541,7 @@ interface Drag {
         b.append(m, document.createTextNode(q.name + (q.inLibrary === false ? ' (draft)' : '')));
         b.onclick = () => {
           $('pack').value = q.id;
-          $('pack').onchange(undefined);
+          $('pack').onchange!(undefined!); // set during start-up; the handler ignores its event
         };
         menu.append(b);
       }
@@ -1580,7 +1603,7 @@ interface Drag {
     }</p>`;
     box.classList.toggle('steep', steep);
   }
-  function select(id: string) {
+  function select(id: string | null) {
     setSelection(id ? [id] : []);
     renderCanvas();
     updateInspector();
@@ -1688,7 +1711,7 @@ interface Drag {
   // Recently used pieces, per pack: the Recent row above the catalogue.
   let recentPieces: Record<string, string[]> = {};
   try {
-    const saved = JSON.parse(localStorage.getItem('slotforge.recent-pieces.v1'));
+    const saved = JSON.parse(localStorage.getItem('slotforge.recent-pieces.v1') as string); // JSON.parse(null) is null
     if (saved && typeof saved === 'object')
       for (const [k, v] of Object.entries(saved))
         if (Array.isArray(v)) recentPieces[k] = v.filter(x => typeof x === 'string').slice(0, 6);
@@ -1769,10 +1792,10 @@ interface Drag {
     $('catalogue').replaceChildren();
     const recent = query
       ? []
-      : (recentPieces[pack.id] || [])
+      : ((recentPieces[pack.id] || [])
           .map(id => list.find(d => d.id === id))
           .filter(Boolean)
-          .slice(0, 6);
+          .slice(0, 6) as CataloguePiece[]);
     if (recent.length) {
       const row = document.createElement('div');
       row.className = 'recent-pieces';
@@ -1868,7 +1891,7 @@ interface Drag {
       $('catalogue').append(n);
     }
   }
-  function openReference(source: ReferenceSource, piece: SF.PlacedPiece = null) {
+  function openReference(source: ReferenceSource, piece: SF.PlacedPiece | null = null) {
     referenceRequests.cancel();
     const preset = source.parameters
       ? packs
@@ -1939,7 +1962,7 @@ interface Drag {
       ratio = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
     canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
-    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height); // a new canvas always has one
     return canvas;
   }
   const referenceImageAdapter = {
@@ -1952,20 +1975,20 @@ interface Drag {
     capture: (image: HTMLImageElement) => referenceCanvas(image).toDataURL('image/png'),
     pixels: (image: HTMLImageElement) => {
       const canvas = referenceCanvas(image);
-      return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
     },
     encode: (image: { width: number; height: number; data: ArrayLike<number> }) => {
       const canvas = document.createElement('canvas');
       canvas.width = image.width;
       canvas.height = image.height;
-      const ctx = canvas.getContext('2d'),
+      const ctx = canvas.getContext('2d')!,
         pixels = ctx.createImageData(image.width, image.height);
       pixels.data.set(image.data);
       ctx.putImageData(pixels, 0, 0);
       return canvas.toDataURL('image/png');
     },
   };
-  async function placeReference(source: ReferenceSource = referenceChoice, { automatic = false } = {}) {
+  async function placeReference(source: ReferenceSource | null = referenceChoice, { automatic = false } = {}) {
     if (!source) return;
     const editingId = automatic ? null : referenceEditingId,
       designId = integrationState.designId,
@@ -2029,8 +2052,8 @@ interface Drag {
       );
     } catch (e) {
       if (!active()) return;
-      if (!automatic) $('reference-error').textContent = e.message;
-      say('Could not place reference: ' + e.message, true);
+      if (!automatic) $('reference-error').textContent = (e as Error).message;
+      say('Could not place reference: ' + (e as Error).message, true);
     } finally {
       if (!automatic && referenceRequests.current(token) && $('reference-dialog').open) button.disabled = false;
     }
@@ -2162,7 +2185,7 @@ interface Drag {
       ...Array(3).fill('carrera:20509'),
       ...Array(6).fill('carrera:20572'),
     ];
-    let last: SF.PlacedPiece;
+    let last: SF.PlacedPiece | undefined;
     for (const id of seq) {
       const d = defs[id];
       let p = F.pose(d, 0, 0);
@@ -2226,7 +2249,8 @@ interface Drag {
     select.replaceChildren(...plastic.map(p => new Option(p.name, p.id)));
     select.value = plastic.some(p => p.id === $('pack').value) ? $('pack').value : plastic[0].id;
     const render = () => {
-      const pack = plastic.find(p => p.id === select.value),
+      // The select only lists these packs, so one matches.
+      const pack = plastic.find(p => p.id === select.value)!,
         list = TrackTemplates.forPack(pack, defs);
       grid.replaceChildren();
       if (!list.length) {
@@ -2240,8 +2264,9 @@ interface Drag {
         card.type = 'button';
         card.className = 'template-card';
         card.innerHTML = `<span class="template-art">${templatePreview(template.definitionIds)}</span><strong></strong><span></span>`;
-        card.querySelector('strong').textContent = template.name;
-        card.querySelector('span:last-child').textContent = `${template.text} ${template.definitionIds.length} pieces.`;
+        card.querySelector('strong')!.textContent = template.name; // both in the markup just above
+        card.querySelector('span:last-child')!.textContent =
+          `${template.text} ${template.definitionIds.length} pieces.`;
         card.onclick = () => {
           dialog.close();
           confirmReplace(() => loadTemplate(template, pack));
@@ -2354,7 +2379,7 @@ interface Drag {
       }
       updateCarControls();
     } catch (e) {
-      $('preview-car-error').textContent = e.message;
+      $('preview-car-error').textContent = (e as Error).message;
     }
   }
   $('preview-car-scale').onchange = () => {
@@ -2417,11 +2442,11 @@ interface Drag {
     }
     updateSliders();
   }
-  let customDraft: SF.PieceDefinition = null,
+  let customDraft: SF.PieceDefinition | null = null,
     customToBuilder = false,
-    customSlotOffsets: number[] = null;
+    customSlotOffsets: number[] | null = null;
   const plasticCustomHost = document.createElement('div');
-  $('piece-form').querySelector('[name=family]').closest('label').after(plasticCustomHost);
+  $('piece-form').querySelector('[name=family]')!.closest('label')!.after(plasticCustomHost); // in index.html
   const plasticCustomFields = PlasticLanesUI.fields(plasticCustomHost, updateCustom);
   const plasticUI = PlasticLanesUI.init({
     packs: () => customLibrary.packs,
@@ -2475,13 +2500,14 @@ interface Drag {
   };
   function familyDraft() {
     const f = $('piece-form').elements;
+    // A validated curve has every one of these dimensions.
     return CP.curveParameters({
       innerRadiusMm: Number(f.baseRadiusMm.value),
       widthMm: Number(f.widthMm.value),
       angleDeg: Number(f.angleDeg.value),
       laneCount: Number(f.laneCount.value),
       laneSpacingMm: Number(f.laneSpacingMm.value),
-    });
+    }) as CurveParameters;
   }
   function matchingCurve() {
     const f = $('piece-form').elements;
@@ -2606,7 +2632,7 @@ interface Drag {
       $('create-piece').disabled = false;
     } catch (e) {
       customDraft = null;
-      $('custom-error').textContent = e.message;
+      $('custom-error').textContent = (e as Error).message;
       $('custom-summary').textContent = 'Adjust the measurements to create a valid piece.';
       $('custom-preview').replaceChildren();
       $('create-piece').disabled = true;
@@ -2619,10 +2645,10 @@ interface Drag {
     $('piece-pack-name').textContent = 'Adding to ' + activePack().name;
     const form = $('piece-form');
     form.reset();
-    plasticCustomFields.set(from?.parameters.laneAdjustment);
+    plasticCustomFields.set(from?.parameters.laneAdjustment as SF.PlasticLaneAdjustment | null); // undefined acts as null
     const f = form.elements;
     if (!from && activePack().curveFamily) {
-      const base = activePack().curveFamily;
+      const base = activePack().curveFamily!; // checked just above
       for (const key of ['widthMm', 'angleDeg', 'laneCount', 'laneSpacingMm'] as const)
         f[key].value = String(base[key]);
       f.baseRadiusMm.value = String(base.innerRadiusMm);
@@ -2637,7 +2663,7 @@ interface Drag {
         f.laneCount.value = String(customSlotOffsets.length);
         f.laneSpacingMm.value = String(
           customSlotOffsets.length > 1
-            ? (customSlotOffsets.at(-1) - customSlotOffsets[0]) / (customSlotOffsets.length - 1)
+            ? (customSlotOffsets.at(-1)! - customSlotOffsets[0]) / (customSlotOffsets.length - 1)
             : 100
         );
       }
@@ -2765,7 +2791,7 @@ interface Drag {
       download(safe + '.track-pack.json', text);
       say(p.name + ' exported with ' + out.pieces.length + ' ' + (out.pieces.length === 1 ? 'piece.' : 'pieces.'));
     } catch (e) {
-      say(e.message, true);
+      say((e as Error).message, true);
     }
   }
 
@@ -2786,7 +2812,7 @@ interface Drag {
     const model = XM.build(raw);
     download(XM.filename(model.title) + '-parts.csv', XM.csv(model), 'text/csv;charset=utf-8');
   }
-  let pdfSnapshot: ReturnType<typeof XM.build>['layout'] = null,
+  let pdfSnapshot: ReturnType<typeof XM.build>['layout'] | null = null,
     pdfBusy = false;
   const pdfDiagram = TrackDrawing.pdfDiagram;
   function openPdfReport(raw = layout()) {
@@ -2808,7 +2834,7 @@ interface Drag {
       $('pdf-error').textContent = '';
       $('pdf-dialog').showModal();
     } catch (e) {
-      say(e.message, true);
+      say((e as Error).message, true);
     }
   }
   async function downloadPDF() {
@@ -2825,7 +2851,7 @@ interface Drag {
       $('pdf-dialog').close();
       say('PDF downloaded: ' + result.title + ' · ' + result.pages + ' ' + (result.pages === 1 ? 'page' : 'pages'));
     } catch (e) {
-      $('pdf-error').textContent = 'Could not generate the PDF: ' + e.message;
+      $('pdf-error').textContent = 'Could not generate the PDF: ' + (e as Error).message;
     } finally {
       pdfBusy = false;
       buttons.forEach(b => (b.disabled = false));
@@ -2938,9 +2964,10 @@ interface Drag {
       stop();
       drag = {
         type: 'guide',
-        resize: nearest(e, '[data-guide]').dataset.guide === 'resize',
+        // The [data-guide] outline and handle are drawn only while there is a guide.
+        resize: nearest(e, '[data-guide]')!.dataset.guide === 'resize',
         start: pos,
-        original: { ...spaceGuide },
+        original: { ...spaceGuide! },
         snapshot: snapshot(),
         moved: false,
       };
@@ -2989,7 +3016,7 @@ interface Drag {
     e.preventDefault();
   });
   // Pointer moves are handled at most once per screen frame; the latest position wins.
-  let pendingMove: PointerEvent = null,
+  let pendingMove: PointerEvent | null = null,
     moveFrame = 0;
   $('canvas').addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.pointerId) return;
@@ -3005,7 +3032,7 @@ interface Drag {
   }
   // While pieces are dragged only they are redrawn; the connector dots show the open ends of
   // the pieces standing still plus those of the moving selection. Drop redraws everything.
-  function renderDragFrame(guide: SnapGuide, openPorts: OpenPort[]) {
+  function renderDragFrame(guide: SnapGuide | undefined, openPorts: OpenPort[]) {
     renderSnapGuide(guide);
     renderPieces();
     renderTimingLine();
@@ -3028,57 +3055,59 @@ interface Drag {
       );
     $('ports').replaceChildren(fragment);
   }
+  // Called only while a drag is under way (flushMove checks), so drag is set throughout.
   function dragMove(e: PointerEvent) {
-    if (drag.type === 'pan') {
+    if (drag!.type === 'pan') {
       const r = $('canvas').getBoundingClientRect();
-      view.x = drag.view.x - ((e.clientX - drag.startClient[0]) / r.width) * view.w;
-      view.y = drag.view.y - ((e.clientY - drag.startClient[1]) / r.height) * view.h;
+      view.x = drag!.view.x - ((e.clientX - drag!.startClient[0]) / r.width) * view.w;
+      view.y = drag!.view.y - ((e.clientY - drag!.startClient[1]) / r.height) * view.h;
       updateView();
       return;
     }
     const pos = world(e);
-    if (drag.type === 'guide') {
-      const dx = pos[0] - drag.start[0],
-        dy = pos[1] - drag.start[1];
-      if (!drag.moved && Math.hypot(dx, dy) < 1) return;
-      spaceGuide = drag.resize
-        ? F.resizeSpaceGuide(drag.original, dx, dy, e.shiftKey)
-        : F.moveSpaceGuide(drag.original, dx, dy);
-      drag.moved = true;
+    if (drag!.type === 'guide') {
+      const dx = pos[0] - drag!.start[0],
+        dy = pos[1] - drag!.start[1];
+      if (!drag!.moved && Math.hypot(dx, dy) < 1) return;
+      spaceGuide = drag!.resize
+        ? F.resizeSpaceGuide(drag!.original, dx, dy, e.shiftKey)
+        : F.moveSpaceGuide(drag!.original, dx, dy);
+      drag!.moved = true;
       renderSpaceGuide();
       $('status').textContent = 'Available space: ' + guideSize(spaceGuide);
       return;
     }
-    if (drag.type === 'select') {
-      if (!drag.moved && Math.hypot(e.clientX - drag.startClient[0], e.clientY - drag.startClient[1]) < 3) return;
-      drag.moved = true;
-      const hits = items.filter(p => F.inSelectionBox(p, defOf(p), drag.start, pos)).map(p => p.id),
-        chosen = [...drag.base, ...hits],
+    if (drag!.type === 'select') {
+      if (!drag!.moved && Math.hypot(e.clientX - drag!.startClient[0], e.clientY - drag!.startClient[1]) < 3) return;
+      drag!.moved = true;
+      // A select drag (checked above); the callback does not keep that narrowing.
+      const hits = items.filter(p => F.inSelectionBox(p, defOf(p), (drag as SelectDrag).start, pos)).map(p => p.id),
+        chosen = [...drag!.base, ...hits],
         key = chosen.join(',');
       // Redraw only when the set changes; the inspector follows once, when the box is let go.
-      if (key !== drag.hitKey) {
-        drag.hitKey = key;
+      if (key !== drag!.hitKey) {
+        drag!.hitKey = key;
         setSelection(chosen);
         renderCanvas();
       }
       const box = $('selection-box');
       box.style.display = 'block';
       for (const [k, v] of Object.entries({
-        x: Math.min(pos[0], drag.start[0]),
-        y: Math.min(pos[1], drag.start[1]),
-        width: Math.abs(pos[0] - drag.start[0]),
-        height: Math.abs(pos[1] - drag.start[1]),
+        x: Math.min(pos[0], drag!.start[0]),
+        y: Math.min(pos[1], drag!.start[1]),
+        width: Math.abs(pos[0] - drag!.start[0]),
+        height: Math.abs(pos[1] - drag!.start[1]),
       }))
         box.setAttribute(k, String(v));
       $('status').textContent = selectedIds.size + ' pieces selected';
       return;
     }
-    const dx = pos[0] - drag.start[0],
-      dy = pos[1] - drag.start[1];
-    if (Math.hypot(dx, dy) < 1 && !drag.moved) return;
-    drag.moved = true;
-    let moved = drag.originals.map(p => ({ ...p, x: p.x + dx, y: p.y + dy })),
-      snapped: SnapResult = null;
+    const dx = pos[0] - drag!.start[0],
+      dy = pos[1] - drag!.start[1];
+    if (Math.hypot(dx, dy) < 1 && !drag!.moved) return;
+    drag!.moved = true;
+    let moved = drag!.originals.map(p => ({ ...p, x: p.x + dx, y: p.y + dy })),
+      snapped: SnapResult | null = null;
     if (snapEnabled && !e.shiftKey) {
       const remaining = items.filter(p => !selectedIds.has(p.id)),
         open = F.connections(moved, defs).open,
@@ -3105,11 +3134,11 @@ interface Drag {
     if (snapped) moved = F.repositionGroup(moved, snapped.original, snapped.pose);
     replaceGroup(moved);
     const movedIds = new Set(moved.map(p => p.id));
-    drag.targets ??= F.connections(
+    drag!.targets ??= F.connections(
       items.filter(p => !movedIds.has(p.id)),
       defs
     ).open;
-    renderDragFrame(snapped?.guide, [...drag.targets, ...F.connections(moved, defs).open]);
+    renderDragFrame(snapped?.guide, [...drag!.targets, ...F.connections(moved, defs).open]);
     $('status').textContent = snapped
       ? snapped.kind === 'side'
         ? 'Road sides aligned · release to place'
@@ -3154,7 +3183,7 @@ interface Drag {
         $('status').textContent = selectedIds.size ? selectedIds.size + ' pieces selected' : 'Ready';
       }
     }
-    const pointerId = drag.pointerId;
+    const pointerId = drag.pointerId!; // set on pointerdown, with the drag
     drag = null;
     if ($('canvas').hasPointerCapture(pointerId)) $('canvas').releasePointerCapture(pointerId);
     if (routedUI) routedUI.render();
@@ -3252,7 +3281,7 @@ interface Drag {
       moved = 0,
       changed = 0;
     for (const p of y.items) {
-      const q = was.get(p.id);
+      const q = was.get(p.id)!; // nothing was added, so every piece was there before
       if (!!q.flip !== !!p.flip) mirrored++;
       else if (q.angle !== p.angle) turned++;
       else if (q.x !== p.x || q.y !== p.y) moved++;
@@ -3332,7 +3361,7 @@ interface Drag {
   $('fit').onclick = fit;
   // Follow canvas size changes (window resize, panels opening, first layout):
   // keep the view centred, and re-fit when the track is no longer on screen.
-  let canvasSize: number[] = null;
+  let canvasSize: number[] | null = null;
   new ResizeObserver(() => {
     const r = $('canvas').getBoundingClientRect();
     if (!r.width || !r.height) {
@@ -3360,7 +3389,7 @@ interface Drag {
   }).observe($('canvas'));
   $('save').onclick = save;
   $('builder-pdf').onclick = () => openPdfReport(layout());
-  $('builder-cad').onclick = () => cadUI.open(layout());
+  $('builder-cad').onclick = () => cadUI!.open(layout()); // cadUI is made at the end of start-up
   $('csv').onclick = () => exportCSV();
   $('new').onclick = () => confirmReplace(newTrack);
   $('demo').onclick = () => confirmReplace(example);
@@ -3415,7 +3444,7 @@ interface Drag {
   $('catalogue-tabs').onclick = e => {
     const b = nearest(e, '[data-folder]');
     if (!b) return;
-    catalogueTab = b.dataset.folder;
+    catalogueTab = b.dataset.folder!; // matched [data-folder]
     try {
       localStorage.setItem('slotforge.catalogue-tab.v1', catalogueTab);
     } catch {}
@@ -3447,7 +3476,7 @@ interface Drag {
       await navigator.clipboard.writeText(title + ' · shopping list\n' + list);
       say('Shopping list copied.');
     } catch (e) {
-      say('Could not copy the list: ' + e.message, true);
+      say('Could not copy the list: ' + (e as Error).message, true);
     }
   };
   $('ts-save-list').onclick = () =>
@@ -3469,7 +3498,7 @@ interface Drag {
     if (customLibrary.packs.some(p => p.id === $('pack').value)) customLibrary.activePackId = $('pack').value;
     openCustom();
   };
-  $('custom-from').onclick = () => current() && openCustom(defOf(current()));
+  $('custom-from').onclick = () => current() && openCustom(defOf(current()!));
   $('piece-form').oninput = updateCustom;
   $('piece-form').onchange = e => {
     const target = e.target as HTMLInputElement | HTMLSelectElement;
@@ -3499,18 +3528,18 @@ interface Drag {
       try {
         applyImport(raw);
       } catch (e) {
-        say(e.message, true);
+        say((e as Error).message, true);
       }
     });
   }
-  function importTrackFile(file: TrackFile) {
+  function importTrackFile(file: TrackFile | null) {
     if (!file) return;
     if (file.error) return say(file.error, true);
     try {
-      importTrack(JSON.parse(file.text));
+      importTrack(JSON.parse(file.text!)); // a file without an error has its text (SF.DesktopFile)
       location.hash = 'builder';
     } catch (e) {
-      say('Could not open ' + (file.name || 'this file') + ': ' + e.message, true);
+      say('Could not open ' + (file.name || 'this file') + ': ' + (e as Error).message, true);
     }
   }
   const desktop = window.slotforgeDesktop;
@@ -3566,7 +3595,7 @@ interface Drag {
       const v = $(id).value.trim() === '' ? NaN : Number($(id).value);
       if (!Number.isFinite(v) || Math.abs(v) > 1000000) {
         say('Enter a finite coordinate within ±1,000,000.', true);
-        if (current()) $(id).value = String(current()[k]);
+        if (current()) $(id).value = String(current()![k]);
         updateInspector();
         return;
       }
@@ -3580,7 +3609,7 @@ interface Drag {
         $(n + '-panel').hidden = id !== n;
       }
     };
-  document.querySelector('.inspector-tabs').addEventListener('keydown', (e: KeyboardEvent) => {
+  (document.querySelector('.inspector-tabs') as HTMLElement).addEventListener('keydown', (e: KeyboardEvent) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
     const id =
@@ -3588,7 +3617,7 @@ interface Drag {
         ? 'layout'
         : e.key === 'End'
           ? 'tune'
-          : document.activeElement.id === 'tab-layout'
+          : document.activeElement!.id === 'tab-layout' // the key came from a focused tab
             ? 'tune'
             : 'layout';
     $('tab-' + id).click();
@@ -3603,7 +3632,7 @@ interface Drag {
     }
   };
   (document.querySelectorAll('[data-close]') as NodeListOf<HTMLElement>).forEach(
-    b => (b.onclick = () => ($(b.dataset.close) as HTMLDialogElement).close())
+    b => (b.onclick = () => ($(b.dataset.close!) as HTMLDialogElement).close())
   );
   $('confirm-cancel').onclick = () => $('confirm-dialog').close();
   $('confirm-save').onclick = save;
@@ -3614,7 +3643,7 @@ interface Drag {
   };
   new ResizeObserver(() => updateView()).observe($('canvas'));
   try {
-    rememberMirror(JSON.parse(localStorage.getItem('slotforge.mirror-new.v1')) === true);
+    rememberMirror(JSON.parse(localStorage.getItem('slotforge.mirror-new.v1') as string) === true); // JSON.parse(null) is null
   } catch {
     rememberMirror(false);
   }
@@ -3632,7 +3661,7 @@ interface Drag {
     if (customs.some(d => defs[d.id])) throw Error('Saved piece IDs collide with installed packs.');
     for (const d of customs) defs[d.id] = d;
     const requested = new URLSearchParams(location.search).get('pack');
-    if (customLibrary.packs.some(p => p.id === requested)) customLibrary.activePackId = requested;
+    if (customLibrary.packs.some(p => p.id === requested)) customLibrary.activePackId = requested!;
     if (requested) {
       const url = new URL(location.href);
       url.searchParams.delete('pack');
@@ -3698,7 +3727,7 @@ interface Drag {
     updateInspector();
   }
 
-  let borderPlan: ReturnType<typeof F.planBorders> = null;
+  let borderPlan: ReturnType<typeof F.planBorders> | null = null;
   function previewBorders() {
     const roads = selection().filter(p => ['straight', 'curve'].includes(defOf(p).parameters.type)),
       side = $('border-sides').value;
@@ -3733,13 +3762,13 @@ interface Drag {
   };
   $('border-sides').onchange = previewBorders;
   $('place-borders').onclick = () => {
-    previewBorders();
-    if (borderPlan.overflow || !borderPlan.added.length) return;
+    previewBorders(); // sets borderPlan
+    if (borderPlan!.overflow || !borderPlan!.added.length) return;
     checkpoint();
     stop();
-    const count = borderPlan.added.length,
-      ids = [...selectedIds, ...borderPlan.added.map(p => p.id)];
-    items.push(...borderPlan.added);
+    const count = borderPlan!.added.length,
+      ids = [...selectedIds, ...borderPlan!.added.map(p => p.id)];
+    items.push(...borderPlan!.added);
     setSelection(ids, selected);
     $('borders-dialog').close();
     refresh();
@@ -3755,7 +3784,7 @@ interface Drag {
       p.inLibrary = true;
       if (await persistCustom()) say(p.name + ' saved to Track Pack Library with ' + p.pieces.length + ' pieces.');
     } catch (e) {
-      say(e.message, true);
+      say((e as Error).message, true);
     }
   }
   // ---------------------------------------------------------------- Track Packs: the Workbench
@@ -3856,7 +3885,7 @@ interface Drag {
     if (!d.geometry) {
       if (d.asset || d.referenceImage) {
         const img = wbEl('img', 'wb-reference');
-        img.src = d.asset || d.referenceImage;
+        img.src = d.asset || d.referenceImage!; // one of them is set (checked above)
         img.alt = d.name;
         return img;
       }
@@ -3927,7 +3956,7 @@ interface Drag {
           persistCustom();
         } catch (e) {
           name.value = p.name;
-          say(e.message, true);
+          say((e as Error).message, true);
         }
       };
       left.append(name);
@@ -4060,7 +4089,7 @@ interface Drag {
       return b;
     };
     const copy = button(own ? 'Copy & adjust' : 'Copy & adjust into ' + (target?.name || 'My packs'), 'btn', () => {
-      if (d.parameters?.routed) return routedUI.createFrom(d, own ? p.id : target.id);
+      if (d.parameters?.routed) return routedUI!.createFrom(d, own ? p.id : target.id);
       if (!own && target) customLibrary.activePackId = target.id;
       openCustom(d);
     });
@@ -4172,10 +4201,11 @@ interface Drag {
     } catch (e) {
       if (committed)
         say(
-          'Pieces were deleted and saved, but the display could not refresh. Reload to update the view. ' + e.message,
+          'Pieces were deleted and saved, but the display could not refresh. Reload to update the view. ' +
+            (e as Error).message,
           true
         );
-      else $('delete-pack-pieces-error').textContent = 'Pieces were not deleted: ' + e.message;
+      else $('delete-pack-pieces-error').textContent = 'Pieces were not deleted: ' + (e as Error).message;
     } finally {
       deletePackBusy = false;
       $('delete-pack-pieces-confirm').disabled = $('delete-pack-pieces-cancel').disabled = false;
@@ -4221,9 +4251,9 @@ interface Drag {
       if (generation !== designSaveGeneration || !$('save-design-dialog').open) return;
       const existing = records.find(r => r.id === integrationState.designId);
       // Its saved copy was deleted (or moved to the Bin): this save starts a new one.
-      if (!existing && librarySource && !records.some(r => r.id === librarySource.id)) librarySource = null;
+      if (!existing && librarySource && !records.some(r => r.id === librarySource!.id)) librarySource = null;
       if (existing && !librarySource && existing.designRevision === layout(false).design.revision)
-        librarySource = DL.source(existing);
+        librarySource = DL.source(existing as Parameters<typeof DL.source>[0]); // a stored summary has its id
       const unknown = !!existing && librarySource?.id !== existing.id;
       $('design-copy').checked = unknown;
       $('design-copy').disabled = unknown;
@@ -4242,7 +4272,7 @@ interface Drag {
       syncSaveChoices(existing);
     } catch (e) {
       if (generation === designSaveGeneration && $('save-design-dialog').open)
-        $('design-save-error').textContent = e.message;
+        $('design-save-error').textContent = (e as Error).message;
     }
   }
   async function saveDesign(e: Event) {
@@ -4262,7 +4292,7 @@ interface Drag {
       afterLibrarySave(record);
       $('save-design-dialog').close();
     } catch (error) {
-      $('design-save-error').textContent = error.message;
+      $('design-save-error').textContent = (error as Error).message;
     } finally {
       designSaveBusy = false;
       buttons.forEach(b => (b.disabled = false));
@@ -4321,8 +4351,8 @@ interface Drag {
     garageShown = GARAGE_PAGE,
     garageBin: DesignSummary[] = [],
     garageBinOpen = false,
-    renameDesign: DesignSummary = null,
-    garagePending: () => Promise<unknown> = null;
+    renameDesign: DesignSummary | null = null,
+    garagePending: (() => Promise<unknown>) | null = null;
   const garageView = (() => {
     try {
       const v = JSON.parse(localStorage.getItem(GARAGE_VIEW) || '{}');
@@ -4437,11 +4467,11 @@ interface Drag {
           location.hash = 'builder';
           routeSection();
         } catch (e) {
-          say(e.message, true);
+          say((e as Error).message, true);
         }
       });
     } catch (e) {
-      say(e.message, true);
+      say((e as Error).message, true);
     }
   }
   function garageMenu(r: DesignSummary, x: number, y: number) {
@@ -4449,7 +4479,7 @@ interface Drag {
       x,
       y,
       [
-        { label: 'Open in builder', action: () => garageOpen(r.id) },
+        { label: 'Open in builder', action: () => garageOpen(r.id!) },
         { label: 'Rename…', action: () => garageRename(r), shortcut: 'F2' },
         { label: 'Duplicate', action: () => garageDuplicate(r) },
         { label: r.favourite ? 'Remove the star' : 'Add a star', action: () => garageStar(r) },
@@ -4467,9 +4497,9 @@ interface Drag {
           label: 'Download track file',
           action: async () => {
             try {
-              designDownload(await DL.get(r.id));
+              designDownload(await DL.get(r.id!));
             } catch (e) {
-              say(e.message, true);
+              say((e as Error).message, true);
             }
           },
         },
@@ -4486,24 +4516,24 @@ interface Drag {
   }
   async function garageStar(r: DesignSummary) {
     try {
-      await DL.favourite(r.id, !r.favourite);
+      await DL.favourite(r.id!, !r.favourite);
       say(r.favourite ? '“' + r.title + '” no longer starred.' : '“' + r.title + '” starred.');
       // A star does not change the track, so the loaded list is updated in place.
       r.favourite = !r.favourite;
       renderDesignLibrary(false);
     } catch (e) {
-      say(e.message, true);
+      say((e as Error).message, true);
     }
   }
   async function garageDuplicate(r: DesignSummary) {
     try {
-      const fresh = await DL.get(r.id),
+      const fresh = await DL.get(r.id!),
         name = (r.title.length > 93 ? r.title.slice(0, 93) : r.title) + ' copy',
         copy = await DL.save(fresh.layout, name, true);
       say('“' + copy.layout.title + '” added to your Track Library.');
       renderDesignLibrary();
     } catch (e) {
-      say(e.message, true);
+      say((e as Error).message, true);
     }
   }
   function garageRename(r: DesignSummary) {
@@ -4515,7 +4545,7 @@ interface Drag {
   }
   function garageDelete(r: DesignSummary) {
     garagePending = null;
-    deleteDesignId = r.id;
+    deleteDesignId = r.id!;
     deleteDesignRevision = r.revision;
     $('delete-design-name').textContent = r.title;
     const bin = DL.hasBin();
@@ -4543,7 +4573,7 @@ interface Drag {
     picture.type = 'button';
     picture.className = 'garage-picture';
     picture.setAttribute('aria-label', 'Open ' + r.title + ' in the builder');
-    picture.onclick = () => garageOpen(r.id);
+    picture.onclick = () => garageOpen(r.id!);
     const frame = document.createElement('span');
     frame.className = 'garage-frame';
     picture.append(frame);
@@ -4587,7 +4617,7 @@ interface Drag {
     open.type = 'button';
     open.className = 'btn sm';
     open.textContent = 'Open';
-    open.onclick = () => garageOpen(r.id);
+    open.onclick = () => garageOpen(r.id!);
     const more = document.createElement('button');
     more.type = 'button';
     more.className = 'btn sm icon garage-more-actions';
@@ -4635,7 +4665,7 @@ interface Drag {
       bench.hidden = true;
       return;
     }
-    const linked = librarySource ? garageAll.find(r => r.id === librarySource.id) : null,
+    const linked = librarySource ? garageAll.find(r => r.id === librarySource!.id) : null,
       changed = linked && linked.designRevision !== current.design.revision;
     bench.hidden = false;
     bench.dataset.state = linked ? (changed ? 'changed' : 'saved') : 'new';
@@ -4650,7 +4680,7 @@ interface Drag {
       : 'Not in your library yet.';
     $('garage-save-changes').hidden = !!linked && !changed;
     $('garage-save-changes').textContent = linked ? 'Save changes' : 'Save to library';
-    $('garage-save-changes').classList.toggle('primary', !linked || changed);
+    $('garage-save-changes').classList.toggle('primary', !linked || changed!); // with linked set, changed is a boolean
     try {
       const svg = I.picture(current, { maxDimension: 640 }).svg,
         image = document.createElement('img');
@@ -4662,7 +4692,7 @@ interface Drag {
     }
   }
   async function garageSaveChanges() {
-    const linked = librarySource ? garageAll.find(r => r.id === librarySource.id) : null;
+    const linked = librarySource ? garageAll.find(r => r.id === librarySource!.id) : null;
     if (!linked) return openDesignSave();
     const button = $('garage-save-changes');
     button.disabled = true;
@@ -4675,7 +4705,7 @@ interface Drag {
       );
       afterLibrarySave(record);
     } catch (e) {
-      say(e.message, true);
+      say((e as Error).message, true);
     } finally {
       button.disabled = false;
     }
@@ -4696,7 +4726,7 @@ interface Drag {
         const facts = document.createElement('span');
         facts.className = 'garage-facts';
         facts.dataset.units = 'raw';
-        facts.textContent = garageFacts(r) + ' · deleted ' + garageAgo(r.deletedAt).toLowerCase();
+        facts.textContent = garageFacts(r) + ' · deleted ' + garageAgo(r.deletedAt!).toLowerCase(); // Bin entries have it
         text.append(name, facts);
         const restore = document.createElement('button');
         restore.type = 'button';
@@ -4705,12 +4735,12 @@ interface Drag {
         restore.onclick = async () => {
           restore.disabled = true;
           try {
-            const back = await DL.restore(r.id, r.deletedAt);
+            const back = await DL.restore(r.id!, r.deletedAt!);
             say('“' + back.layout.title + '” is back in your Track Library.');
             renderDesignLibrary();
           } catch (e) {
             restore.disabled = false;
-            say(e.message, true);
+            say((e as Error).message, true);
           }
         };
         const purge = document.createElement('button');
@@ -4751,14 +4781,14 @@ interface Drag {
   // Saved-track pictures by revision, shared by the Track Library and the Print Shop, so a page
   // drawn again does not ask the workspace for the same pictures again.
   var previewMemo: Map<string, Awaited<ReturnType<typeof DL.preview>>>; // var: start-up may draw the library before this line runs
-  async function cachedPreview(r: { id: string; revision: string }) {
+  async function cachedPreview(r: { id?: string; revision: string }) {
     const key = r.id + ':' + r.revision;
     previewMemo ||= new Map();
-    if (previewMemo.has(key)) return previewMemo.get(key);
-    const result = await DL.preview(r.id);
+    if (previewMemo.has(key)) return previewMemo.get(key)!;
+    const result = await DL.preview(r.id!); // saved tracks have ids
     if (result.revision === r.revision) {
       previewMemo.set(key, result);
-      while (previewMemo.size > 400) previewMemo.delete(previewMemo.keys().next().value);
+      while (previewMemo.size > 400) previewMemo.delete(previewMemo.keys().next().value!);
     }
     return result;
   }
@@ -4807,7 +4837,7 @@ interface Drag {
       $('garage-more').hidden = garageBinOpen || shown.length <= garageShown;
       $('garage-more').textContent = 'Show ' + Math.min(GARAGE_PAGE, shown.length - garageShown) + ' more';
       const cards: HTMLElement[] = [],
-        previews: ReturnType<typeof garagePicture>[] = [];
+        previews: NonNullable<ReturnType<typeof garagePicture>>[] = [];
       for (const r of shown.slice(0, garageShown)) {
         const { card, frame } = garageCard(r);
         cards.push(card);
@@ -4818,7 +4848,7 @@ interface Drag {
       // Two bounded requests at a time; abandoned renders cannot fill the new cards.
       async function loadPreviews() {
         while (previews.length && generation === libraryRender) {
-          const { record, picture } = previews.shift();
+          const { record, picture } = previews.shift()!; // the loop checks the length
           try {
             const result = await cachedPreview(record);
             if (generation !== libraryRender) return;
@@ -4836,7 +4866,7 @@ interface Drag {
             if (generation === libraryRender) {
               picture.classList.remove('loading');
               picture.textContent = 'Preview unavailable';
-              picture.title = e.message;
+              picture.title = (e as Error).message;
             }
           }
         }
@@ -4844,7 +4874,7 @@ interface Drag {
       void loadPreviews();
       void loadPreviews();
     } catch (e) {
-      if (generation === libraryRender) $('design-library-status').textContent = e.message;
+      if (generation === libraryRender) $('design-library-status').textContent = (e as Error).message;
     }
   }
 
@@ -4915,7 +4945,7 @@ interface Drag {
       borders: v.borders !== false,
     };
   })();
-  let shopModel: ShopModel = null;
+  let shopModel: ShopModel | null = null;
   function keepShopView() {
     try {
       localStorage.setItem(SHOP_VIEW, JSON.stringify(shopView));
@@ -5253,10 +5283,10 @@ interface Drag {
                 : shopTrackFile(model)
       );
     } catch (e) {
-      stage.replaceChildren(shopMessage(e.message));
+      stage.replaceChildren(shopMessage((e as Error).message));
     }
   }
-  function shopSource(value: string, name: string, facts: string, art?: Node) {
+  function shopSource(value: string, name: string, facts: string, art?: Node | null) {
     const b = shopEl('button', 'shop-source');
     b.type = 'button';
     b.dataset.choice = value;
@@ -5283,7 +5313,7 @@ interface Drag {
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     return img;
   }
-  var shopPreviewObserver: IntersectionObserver = null;
+  var shopPreviewObserver: IntersectionObserver | null = null;
   function renderShopSources(records: DesignSummary[]) {
     const host = $('shop-sources'),
       parts: HTMLElement[] = [],
@@ -5297,7 +5327,7 @@ interface Drag {
       g.append(shopEl('p', 'shop-label', label), ...list);
       parts.push(g);
     };
-    let bench: HTMLImageElement = null;
+    let bench: HTMLImageElement | null = null;
     try {
       bench = items.length ? shopImage(I.picture(layout(false), { maxDimension: 240 }).svg) : null;
     } catch {}
@@ -5353,7 +5383,7 @@ interface Drag {
       if (running) return;
       running = true;
       while (queue.length && generation === exportMenuGeneration) {
-        const { r, pic } = queue.shift();
+        const { r, pic } = queue.shift()!; // the loop checks the length
         try {
           const result = await cachedPreview(r);
           if (generation === exportMenuGeneration && result.svg) pic.replaceChildren(shopImage(result.svg));
@@ -5372,7 +5402,7 @@ interface Drag {
         entries => {
           for (const e of entries)
             if (e.isIntersecting) {
-              shopPreviewObserver.unobserve(e.target);
+              shopPreviewObserver!.unobserve(e.target); // set before any entries arrive
               take(e.target);
             }
           drain();
@@ -5406,7 +5436,7 @@ interface Drag {
     } catch (e) {
       if (generation !== exportSourceGeneration) return;
       $('shop-stage').replaceChildren(shopMessage('This track is unavailable. Choose another on the left.'));
-      $('export-source-error').textContent = e.message;
+      $('export-source-error').textContent = (e as Error).message;
     }
   }
   function showExportTrack(model: ShopModel) {
@@ -5426,7 +5456,7 @@ interface Drag {
     try {
       records = await DL.summaries();
     } catch (e) {
-      libraryError = e.message;
+      libraryError = (e as Error).message;
     }
     if (generation !== exportMenuGeneration) return;
     let missing = '';
@@ -5451,7 +5481,7 @@ interface Drag {
       const canvas = document.createElement('canvas');
       canvas.width = picture.width;
       canvas.height = picture.height;
-      const context = canvas.getContext('2d');
+      const context = canvas.getContext('2d')!; // a new canvas always has a 2D context
       context.fillStyle = '#fff';
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(image, 0, 0);
@@ -5482,12 +5512,12 @@ interface Drag {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
       say('Picture copied. Paste it into a message or a document.');
     } catch (e) {
-      say('Could not copy the picture: ' + e.message, true);
+      say('Could not copy the picture: ' + (e as Error).message, true);
     } finally {
       exportButtons(false);
     }
   }
-  async function saveBackup(errorTarget: HTMLElement = null) {
+  async function saveBackup(errorTarget: HTMLElement | null = null) {
     try {
       const bundle = DS.disk
         ? await DS.exportBundle()
@@ -5501,8 +5531,8 @@ interface Drag {
       say('Complete workspace backup downloaded.');
       if (document.body.dataset.section === 'settings') renderSdWork();
     } catch (e) {
-      if (errorTarget) errorTarget.textContent = e.message;
-      say(e.message, true);
+      if (errorTarget) errorTarget.textContent = (e as Error).message;
+      say((e as Error).message, true);
     }
   }
   // ---- Import: one way in for every SlotForge file, reviewed before anything changes.
@@ -5532,7 +5562,7 @@ interface Drag {
         try {
           await run();
         } catch (e) {
-          $('import-review-error').textContent = e.message;
+          $('import-review-error').textContent = (e as Error).message;
         } finally {
           actions.querySelectorAll('button').forEach(x => (x.disabled = false));
         }
@@ -5542,7 +5572,14 @@ interface Drag {
     const cancel = shopEl('button', 'btn', 'Cancel');
     cancel.type = 'button';
     cancel.onclick = () => dialog.close();
-    const show = (kind: string, heading: string, facts: string, note: string, art: Element, buttons: HTMLElement[]) => {
+    const show = (
+      kind: string,
+      heading: string,
+      facts: string,
+      note: string,
+      art: Element | null,
+      buttons: HTMLElement[]
+    ) => {
       $('import-review-kind').textContent = kind;
       $('import-review-title').textContent = heading;
       $('import-review-facts').textContent = facts;
@@ -5635,7 +5672,7 @@ interface Drag {
       }
       throw Error('This is not a SlotForge track, track pack or workspace backup.');
     } catch (e) {
-      say('Could not import ' + name + ': ' + e.message, true);
+      say('Could not import ' + name + ': ' + (e as Error).message, true);
     }
   }
   async function exportSelectedTrack(format: string) {
@@ -5655,12 +5692,12 @@ interface Drag {
       else if (format === 'slotforge') downloadTrack(model.layout);
       else if (format === 'png') await exportPNG(model.layout);
       else if (format === 'csv') exportCSV(model.layout);
-      else if (format === 'cad') cadUI.open(model.layout);
+      else if (format === 'cad') cadUI!.open(model.layout); // made during start-up
     } catch (e) {
       if (isCurrent()) {
         if (!resolved) exportTrackAvailable = false;
-        $('export-source-error').textContent = e.message;
-        say(e.message, true);
+        $('export-source-error').textContent = (e as Error).message;
+        say((e as Error).message, true);
       }
     } finally {
       if (isCurrent()) exportButtons(false);
@@ -5768,7 +5805,7 @@ interface Drag {
   };
   $('wb-new-piece').onclick = () => {
     const pack = activePack();
-    if (pack.pieces.length && pack.pieces.every(d => d.parameters.routed)) routedUI.createInPack(pack);
+    if (pack.pieces.length && pack.pieces.every(d => d.parameters.routed)) routedUI!.createInPack(pack);
     else openCustom();
   };
   $('wb-editor').addEventListener('click', e => {
@@ -5780,7 +5817,7 @@ interface Drag {
   $('shop-sources').onclick = e => {
     const b = nearest(e, '[data-choice]');
     if (!b || b.dataset.choice === exportChoice) return;
-    exportChoice = b.dataset.choice;
+    exportChoice = b.dataset.choice!; // matched [data-choice]
     loadExportTrack();
   };
   $('shop-sources').onkeydown = e => {
@@ -5796,7 +5833,7 @@ interface Drag {
   $('shop-formats').onclick = e => {
     const b = nearest(e, '[data-format]');
     if (!b || shopKind() !== 'track' || b.dataset.format === shopView.format) return;
-    shopView.format = b.dataset.format;
+    shopView.format = b.dataset.format!; // matched [data-format]
     keepShopView();
     renderShopTabs();
     renderShopOptions();
@@ -5813,7 +5850,7 @@ interface Drag {
   $('export-import').onclick = () => $('shop-file').click();
   $('shop-drop').onclick = () => $('shop-file').click();
   $('shop-file').onchange = () => {
-    const file = $('shop-file').files[0];
+    const file = $('shop-file').files![0]; // a file input always has a file list
     $('shop-file').value = '';
     shopImportFile(file);
   };
@@ -5825,7 +5862,7 @@ interface Drag {
     addEventListener('dragover', e => {
       if (!hasFiles(e)) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
+      e.dataTransfer!.dropEffect = 'copy'; // hasFiles() found files on it
       overlay.hidden = false;
     });
     addEventListener('dragleave', e => {
@@ -5835,7 +5872,7 @@ interface Drag {
       overlay.hidden = true;
       if (!hasFiles(e)) return;
       e.preventDefault();
-      const file = e.dataTransfer.files[0];
+      const file = e.dataTransfer!.files[0];
       if (!file) return;
       if (!/\.(json|slotforge)$/i.test(file.name))
         return say('Drop a SlotForge file (.json or .slotforge): a track, a track pack or a workspace backup.', true);
@@ -5853,7 +5890,7 @@ interface Drag {
   $('timing-position').onchange = () => {
     const value = Number($('timing-position').value);
     if (!Number.isFinite(value) || value < 0 || value > 100) return;
-    editTiming(() => (integrationState.startFinish.fraction = value / 100));
+    editTiming(() => (integrationState.startFinish!.fraction = value / 100)); // the input is disabled without one
   };
   $('travel-direction').onchange = () =>
     editTiming(() => (integrationState.direction = Number($('travel-direction').value)));
@@ -5884,7 +5921,7 @@ interface Drag {
       routeSection();
       if (await saving) say('Pack created. Add pieces, then save it to the library.');
     } catch (e) {
-      say(e.message, true);
+      say((e as Error).message, true);
     }
   };
   $('packs-import').onclick = () => $('shop-file').click();
@@ -5959,7 +5996,7 @@ interface Drag {
     if (name === r.title) return $('rename-design-dialog').close();
     $('rename-design-submit').disabled = true;
     try {
-      const fresh = await DL.get(r.id),
+      const fresh = await DL.get(r.id!),
         record = await DL.save(fresh.layout, name, false, fresh.revision);
       // The open copy follows its saved track's new name.
       if (librarySource?.id === record.id && librarySource.revision === fresh.revision) {
@@ -5974,7 +6011,7 @@ interface Drag {
       say('Renamed to “' + record.layout.title + '”.');
       renderDesignLibrary();
     } catch (error) {
-      $('rename-design-error').textContent = error.message;
+      $('rename-design-error').textContent = (error as Error).message;
     } finally {
       $('rename-design-submit').disabled = false;
     }
@@ -6006,13 +6043,13 @@ interface Drag {
         return;
       }
       const title = $('delete-design-name').textContent;
-      await DL.remove(id, deleteDesignRevision);
+      await DL.remove(id!, deleteDesignRevision); // no pending action, so the id was set (checked above)
       deleteDesignId = null;
       $('delete-design-dialog').close();
       renderDesignLibrary();
       say(DL.hasBin() ? '“' + title + '” moved to the Bin.' : 'Saved track deleted.');
     } catch (e) {
-      say(e.message, true);
+      say((e as Error).message, true);
     } finally {
       $('delete-design-confirm').disabled = false;
     }
@@ -6070,7 +6107,7 @@ interface Drag {
       $('storage-error').textContent =
         'Previous save downloaded. Import it to recover missing tracks as library copies; your current drawing is kept.';
     } catch (e) {
-      $('storage-error').textContent = e.message;
+      $('storage-error').textContent = (e as Error).message;
     }
   };
   $('storage-export').onclick = () => saveBackup($('storage-error'));
@@ -6087,28 +6124,28 @@ interface Drag {
         ' packs imported. Existing tracks were kept. Reload to see the imported library and packs.';
       $('storage-reload').hidden = false;
     } catch (e) {
-      $('storage-error').textContent = e.message;
+      $('storage-error').textContent = (e as Error).message;
     } finally {
       controls.forEach(b => (b.disabled = false));
     }
   }
   $('storage-import').onclick = () => $('workspace-file').click();
   $('workspace-file').onchange = async () => {
-    const file = $('workspace-file').files[0];
+    const file = $('workspace-file').files![0]; // a file input always has a file list
     $('workspace-file').value = '';
     if (!file) return;
     try {
       if (file.size > 256 * 1024 * 1024) throw Error('Workspace transfer files support up to 256 MiB.');
       await importWorkspace(JSON.parse(await file.text()));
     } catch (e) {
-      $('storage-error').textContent = e.message;
+      $('storage-error').textContent = (e as Error).message;
     }
   };
   $('storage-copy-browser').onclick = async () => {
     try {
       await importWorkspace(await browserBundle());
     } catch (e) {
-      $('storage-error').textContent = e.message;
+      $('storage-error').textContent = (e as Error).message;
     }
   };
   $('storage-reload').onclick = () => location.reload();
@@ -6119,7 +6156,7 @@ interface Drag {
       $('storage-open').textContent = 'Storage: stopped';
       $('storage-open').dataset.storage = 'stopped';
     } catch (e) {
-      $('storage-error').textContent = e.message;
+      $('storage-error').textContent = (e as Error).message;
     }
   };
   function syncRoutedPack() {
@@ -6192,7 +6229,7 @@ interface Drag {
       if (next.selectId) setSelection([next.selectId]);
       routedState = nr;
       syncRoutedPack();
-      routedUI.fill();
+      routedUI!.fill(); // the editor calls this after init() has returned
       refresh();
     },
     newLayout: (exampleTrack: 'flowing' | boolean) => {
@@ -6227,7 +6264,7 @@ interface Drag {
             );
           defs[straight.id] = straight;
           defs[corner.id] = corner;
-          let last: SF.PlacedPiece;
+          let last: SF.PlacedPiece | undefined;
           for (const d of [straight, corner, corner, straight, corner, corner]) {
             let p = F.pose(d);
             if (last) p = F.join(p, d, 0, F.ports(last, defs)[1]);
@@ -6249,7 +6286,7 @@ interface Drag {
         $('track-name').value = title;
         $('pack').value = F.Routed.ID;
         catalogue();
-        routedUI.fill();
+        routedUI!.fill();
         refresh();
         location.hash = 'builder';
         routeSection();
@@ -6276,7 +6313,8 @@ interface Drag {
     }),
     message: say,
     start: (fn: () => void) => confirmReplace(fn),
-    reference: (access: Parameters<typeof designToolsUI.referenceFor>[0]) => designToolsUI.referenceFor(access),
+    reference: (access: Parameters<NonNullable<typeof designToolsUI>['referenceFor']>[0]) =>
+      designToolsUI!.referenceFor(access), // made later in start-up, before any reference is asked for
     apply: (
       model: FreeformModel,
       settings: SF.RoutedProfile,
@@ -6389,9 +6427,9 @@ interface Drag {
         setSelection([items[0].id]);
         refresh();
         dialog.close();
-        freeformUI.open();
+        freeformUI!.open();
       } catch (e) {
-        checks.textContent = e.message;
+        checks.textContent = (e as Error).message;
       }
     };
     function titleText() {
@@ -6456,7 +6494,7 @@ interface Drag {
       power = F.Power.settings(next);
       if (quiet) {
         persist();
-        setTimeout(() => powerUI.render());
+        setTimeout(() => powerUI!.render());
       } else refresh();
       if (message) say(message);
     },
@@ -6501,7 +6539,7 @@ interface Drag {
       stop();
       items = checked.pieces;
       Object.assign(defs, checked.definitions);
-      planning = checked.workspace.planning;
+      planning = checked.workspace!.planning!; // planning was passed in, so it comes back
       refresh();
     },
   });
@@ -6552,7 +6590,7 @@ interface Drag {
   function sdCard(
     key: string,
     title: string,
-    { wide = false, link = null }: { wide?: boolean; link?: { text: string; id?: string; run: () => void } } = {}
+    { wide = false, link = null }: { wide?: boolean; link?: { text: string; id?: string; run: () => void } | null } = {}
   ) {
     const card = sdEl('section', 'sd-card' + (wide ? ' sd-wide' : ''));
     card.id = 'sd-' + key;
@@ -6619,7 +6657,7 @@ interface Drag {
       .forEach(b => b.setAttribute('aria-pressed', String(parseFloat(b.textContent) === rotateStep)));
     renderSdWork();
   }
-  function sdWhen(iso: string) {
+  function sdWhen(iso: string | null) {
     if (!iso) return 'never';
     const t = new Date(iso).getTime();
     return Number.isFinite(t) ? garageAgo(iso).toLowerCase() : 'never';
@@ -6635,7 +6673,7 @@ interface Drag {
     } catch {}
     const own = customLibrary.packs.length,
       pieces = customLibrary.packs.reduce((n, p) => n + p.pieces.length, 0);
-    let last: string = null;
+    let last: string | null = null;
     try {
       last = localStorage.getItem(LAST_BACKUP);
     } catch {}
@@ -6728,7 +6766,7 @@ interface Drag {
         await navigator.clipboard.writeText(DS.directory);
         say('Folder path copied.');
       } catch (e) {
-        say('Could not copy the folder path: ' + e.message, true);
+        say('Could not copy the folder path: ' + (e as Error).message, true);
       }
     };
     copy.hidden = !DS.directory;
@@ -6795,7 +6833,7 @@ interface Drag {
     colours.id = 'sd-colours';
     colours.hidden = true;
     colours.setAttribute('aria-label', 'Your own colours');
-    colours.append(document.querySelector('#app-theme-settings .theme-custom-card'), $('theme-save-status'));
+    colours.append(document.querySelector('#app-theme-settings .theme-custom-card')!, $('theme-save-status')); // in index.html
     host.replaceChildren(look, units, colours, work, updates, building, keys, about);
     $('app-theme-settings').hidden = true;
     UpdateUI.start({ settings: updateHost, say });

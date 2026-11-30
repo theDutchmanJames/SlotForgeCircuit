@@ -19,10 +19,10 @@ test('Saved design baselines validate identity and cover legacy IndexedDB record
     // a legacy IndexedDB record: no revision or updatedAt
     record = { id: layout.design.id, layout } as Parameters<typeof D.source>[0],
     legacy = D.source(record);
-  assert.equal(legacy.revision, layout.design.revision);
-  assert.doesNotThrow(() => D.checkRevision(record, legacy.revision));
+  assert.equal(legacy!.revision, layout.design.revision);
+  assert.doesNotThrow(() => D.checkRevision(record, legacy!.revision));
   const latest = { ...record, revision: 'newer-save' };
-  assert.throws(() => D.checkRevision(latest, legacy.revision), /another window/);
+  assert.throws(() => D.checkRevision(latest, legacy!.revision), /another window/);
   assert.throws(() => D.checkRevision(undefined, 'deleted-save'), /another window/);
   assert.doesNotThrow(() => D.checkRevision(undefined, null));
   assert.throws(() => D.checkRevision(latest, null), /another window/);

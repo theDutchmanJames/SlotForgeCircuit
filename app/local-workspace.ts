@@ -143,7 +143,7 @@ async function init() {
     });
     if (response.status === 404) return;
     if (!response.ok) throw Error('Local storage service is unavailable.');
-    session = await response.json();
+    session = (await response.json()) as Session;
     if (session.storage !== 'disk') throw Error('Unexpected local storage service.');
     if (session.storageEngine !== 'sqlite')
       throw Error('Restart Circuit’s local helper to finish the SQLite update, then reload this page.');
@@ -159,7 +159,7 @@ async function init() {
     [current, packs] = await Promise.all([request<Revisioned | null>('current'), request<Revisioned | null>('packs')]);
   } catch (e) {
     mode = 'unavailable';
-    startupError = 'Disk storage unavailable: ' + e.message;
+    startupError = 'Disk storage unavailable: ' + (e as Error).message;
   }
 }
 function put(key: StoreKey, data: RawData, librarySource: LibrarySource = null): Promise<Revisioned> {
@@ -179,8 +179,8 @@ function put(key: StoreKey, data: RawData, librarySource: LibrarySource = null):
       saveErrors.delete(key);
       return result;
     } catch (e) {
-      saveErrors.set(key, e);
-      if (e.status === 409) blocked.add(key);
+      saveErrors.set(key, e as Error);
+      if ((e as Error & { status?: number }).status === 409) blocked.add(key);
       throw e;
     }
   });
@@ -216,7 +216,7 @@ function trash() {
 function restore(id: string, deletedAt: string) {
   return queue(() => request<SavedDesign>('design-restore', 'POST', { id, deletedAt }));
 }
-function purge(id: string | null, deletedAt: string) {
+function purge(id: string | null, deletedAt: string | null) {
   return queue(() => request<{ removed: number }>('design-purge', 'POST', { id, deletedAt }));
 }
 // One object, not named exports: mode, disk, current … are read live through getters.

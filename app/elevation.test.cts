@@ -91,12 +91,12 @@ test('Crossed track surfaces subtract the upper deck and compare against require
     a = { ...F.pose(d), id: 'a' },
     b = { ...F.pose(d, 600, -400), id: 'b', angle: 90, elevation: level(100) };
   let issue = checks([a, b], defs).find(i => i.code === 'overpass');
-  assert.equal(issue.gapMm, 88);
+  assert.equal(issue!.gapMm, 88);
   b.elevation = level(60);
   issue = checks([a, b], defs).find(i => i.code === 'height-clearance');
-  assert.equal(issue.gapMm, 48);
+  assert.equal(issue!.gapMm, 48);
   b.elevation = level(100, 100, 60);
-  assert.equal(checks([a, b], defs).find(i => i.code === 'height-clearance').gapMm, 40);
+  assert.equal(checks([a, b], defs).find(i => i.code === 'height-clearance')!.gapMm, 40);
 });
 test('Clearance checks inspect the whole overlapping width, including sloping decks', () => {
   const d = road(),
@@ -105,7 +105,7 @@ test('Clearance checks inspect the whole overlapping width, including sloping de
     b = { ...F.pose(d, 600, -400), id: 'b', angle: 90, elevation: level(0, 150) };
   const issue = checks([a, b], defs).find(i => i.code === 'height-clearance');
   assert.ok(issue);
-  assert.ok(Math.abs(issue.gapMm - 48) < 0.01);
+  assert.ok(Math.abs(issue.gapMm! - 48) < 0.01);
 });
 test('Adjoining raised pieces require matching endpoint heights and shared edges are not crossings', () => {
   const d = road(),
@@ -209,7 +209,7 @@ test('Generated borders inherit split ramp heights without becoming false bridge
     plan = F.planBorders([p], [p], defs, ['outer']);
   assert.equal(plan.added.length, 2);
   assert.deepEqual(
-    plan.added.map(p => [p.elevation.startMm, p.elevation.endMm]),
+    plan.added.map(p => [p.elevation!.startMm, p.elevation!.endMm]),
     [
       [0, 50],
       [50, 100],
@@ -227,5 +227,5 @@ test('FreeForm bridge markers follow the placement transform and invalid crossin
   const d = FF.definition(m, profile),
     p = { ...F.pose(d, 100, 200), angle: 45, flip: true },
     issue = checks([p], { [d.id]: d }).find(i => i.code === 'overpass');
-  assert.deepEqual(issue.point, F.point(d.geometry.warnings.find(i => i.code === 'overpass').point, p));
+  assert.deepEqual(issue!.point, F.point(d.geometry.warnings.find(i => i.code === 'overpass')!.point!, p));
 });

@@ -118,7 +118,7 @@ function init(h: RoutedEditorHost) {
     box.append(input);
     $('routed-fields').append(box);
   }
-  const catalogueFoot = document.querySelector('.catalogue-panel .panel-foot'),
+  const catalogueFoot = document.querySelector('.catalogue-panel .panel-foot')!,
     plasticFoot = catalogueFoot.textContent;
   const metres = (v: number) => (v / 1000).toFixed(2) + ' m';
   let editing: string | null = null,
@@ -126,7 +126,7 @@ function init(h: RoutedEditorHost) {
     bridge: RoutedConnection | null = null,
     autoName = false,
     lastReportKey: string | null = null,
-    lastReport: { material: ReturnType<typeof R.materials>; issues: RoutedIssue[] } = null,
+    lastReport: { material: ReturnType<typeof R.materials>; issues: RoutedIssue[] } | null = null,
     lastSavedPack: string | null = null,
     saving = false;
   const curveEditor = RoutedCurveEditor.init({ change: () => sectionPreview() });
@@ -150,7 +150,7 @@ function init(h: RoutedEditorHost) {
   outward.after(spreadHelp);
   function spreadInside() {
     const f = $('routed-section-form').elements,
-      s: SF.RoutedProfile = JSON.parse($('routed-section-form').dataset.profile);
+      s: SF.RoutedProfile = JSON.parse($('routed-section-form').dataset.profile!);
     return f.shape.value === 'curve'
       ? 1
       : f.shape.value === 'routed-spline'
@@ -166,7 +166,7 @@ function init(h: RoutedEditorHost) {
       outwardAnchor();
       sectionPreview();
     } catch (e) {
-      $('routed-section-error').textContent = e.message;
+      $('routed-section-error').textContent = (e as Error).message;
     }
   };
   function spreadHint() {
@@ -221,7 +221,7 @@ function init(h: RoutedEditorHost) {
   selectedBridge.title = 'Join two selected routed sections, even when other gaps remain';
   closeHelp.after(selectedBridge);
   const tools = $('routed-controls');
-  const heading = document.querySelector('.catalogue-panel .panel-heading');
+  const heading = document.querySelector('.catalogue-panel .panel-heading')!;
   heading.insertBefore(tools, $('custom'));
   tools.addEventListener('click', e => {
     if ((e.target as Element).closest('button:not(:disabled)')) tools.open = false;
@@ -234,7 +234,7 @@ function init(h: RoutedEditorHost) {
     e => {
       if (e.key === 'Escape' && tools.open) {
         tools.open = false;
-        tools.querySelector('summary').focus();
+        tools.querySelector('summary')!.focus();
         e.preventDefault();
         e.stopPropagation();
       }
@@ -262,13 +262,13 @@ function init(h: RoutedEditorHost) {
         d = R.definition(s, { type: 'curve', slotRadiusMm: r, angleDeg: 90 });
       $('routed-profile-preview').innerHTML = G.svg(R.draw(d), d.geometry.boundsMm, 'Routed profile preview');
     } catch (e) {
-      $('routed-profile-error').textContent = e.message;
+      $('routed-profile-error').textContent = (e as Error).message;
     }
   }
   function fill() {
     const s = h.get().routed.settings,
       f = $('routed-profile-form').elements;
-    for (const [key] of fields) f[key].value = s[key] as unknown as string;
+    for (const [key] of fields) f[key].value = String(s[key]);
     f.conductor.value = s.conductor;
     f.constructionMode.value = s.constructionMode || 'sections';
     profilePreview();
@@ -294,7 +294,7 @@ function init(h: RoutedEditorHost) {
     $('routed-display').value = model.routed.display;
     const p = model.items.find(p => p.id === model.selected),
       single = model.selectedIds.size === 1;
-    heading.querySelector('h2').textContent = chosen ? 'Sections' : 'Track pieces';
+    heading.querySelector('h2')!.textContent = chosen ? 'Sections' : 'Track pieces';
     if (!chosen) tools.open = false;
     selectedBridge.disabled =
       model.selectedIds.size !== 2 ||
@@ -308,7 +308,7 @@ function init(h: RoutedEditorHost) {
       !single ||
       !p ||
       !model.defs[p.definitionId].parameters.routed ||
-      model.defs[p.definitionId].parameters.routed.laneCount < 2 ||
+      model.defs[p.definitionId].parameters.routed!.laneCount < 2 ||
       model.defs[p.definitionId].parameters.type === 'freeform';
     if (p && single && model.defs[p.definitionId].parameters.routed) {
       $('custom-from').hidden = true;
@@ -376,7 +376,7 @@ function init(h: RoutedEditorHost) {
           const button = document.createElement('button');
           button.className = 'btn small';
           button.textContent = issue.message;
-          button.onclick = () => h.focus(issue);
+          button.onclick = () => h.focus!(issue);
           li.append(button);
         } else li.textContent = issue.message;
         list.append(li);
@@ -445,7 +445,7 @@ function init(h: RoutedEditorHost) {
     f.savePack.value = packs.some(p => p.id === preferred)
       ? preferred
       : packs.some(p => p.id === lastSavedPack)
-        ? lastSavedPack
+        ? lastSavedPack!
         : packs.find(p => p.pieces.some(d => d.parameters.routed))?.id || 'new';
     if (!f.newPackName.value.trim()) f.newPackName.value = 'My routed sections';
     saveFields();
@@ -456,12 +456,11 @@ function init(h: RoutedEditorHost) {
     f.squeezeMode.value = z?.version === 3 ? 'spread' : 'squeeze';
     f.squeezeShape.value = !z || z.shape === 'apex' ? 'apex' : 'hold';
     f.squeezeEnabled.disabled = s.laneCount < 2;
-    f.squeezeSpacing.value = (z?.spacingMm ??
-      Math.max(
-        2 * (s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm) + 1,
-        s.laneSpacingMm * 0.8
-      )) as unknown as string;
-    f.squeezeTransition.value = (z?.transitionMm ?? Math.max(10, Math.min(200, length / 4))) as unknown as string;
+    f.squeezeSpacing.value = String(
+      z?.spacingMm ??
+        Math.max(2 * (s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm) + 1, s.laneSpacingMm * 0.8)
+    );
+    f.squeezeTransition.value = String(z?.transitionMm ?? Math.max(10, Math.min(200, length / 4)));
     f.squeezeAnchor.replaceChildren();
     for (const [value, label] of [
       ['centre', 'Bundle centre'],
@@ -506,11 +505,11 @@ function init(h: RoutedEditorHost) {
             [length, 0],
           ],
         },
-        JSON.parse($('routed-section-form').dataset.profile)
+        JSON.parse($('routed-section-form').dataset.profile!)
       );
     }
     if (enabled && f.shape.value === 'curve') f.shape.value = 'routed-spline';
-    const normal = JSON.parse($('routed-section-form').dataset.profile).laneSpacingMm;
+    const normal = JSON.parse($('routed-section-form').dataset.profile!).laneSpacingMm;
     $('routed-squeeze-summary').textContent =
       normal +
       ' mm at entry → ' +
@@ -557,15 +556,15 @@ function init(h: RoutedEditorHost) {
     autoName = !!d && d.name === R.definition(s, R.shapeOf(d.parameters)).name;
     const f = $('routed-section-form').elements;
     f.constructionMode.value = s.constructionMode || 'sections';
-    f.foldOverride.checked = !!d?.parameters.foldOverride;
+    f.foldOverride!.checked = !!d?.parameters.foldOverride;
     f.sectionName.value = d?.name || (bridge ? 'Connecting curve' : 'My routed section');
     f.shape.value = bridge ? 'routed-spline' : d?.parameters.type || 'straight';
     f.shape.disabled = !!bridge;
-    f.lengthMm.value = (d?.parameters.lengthMm || 1000) as unknown as string;
+    f.lengthMm.value = String(d?.parameters.lengthMm || 1000);
     f.slotRadiusMm.value = (d?.parameters.type === 'curve'
       ? R.shapeOf(d.parameters).slotRadiusMm
       : Math.max(300, s.innerClearanceMm + 50)) as unknown as string;
-    f.angleDeg.value = (d?.parameters.angleDeg || 45) as unknown as string;
+    f.angleDeg.value = String(d?.parameters.angleDeg || 45);
     f.turn.value =
       (bridge?.pose.flip ?? piece?.flip ?? template?.definition?.catalogueFlip ?? false) ? 'left' : 'right';
     $('routed-section-title').textContent = bridge?.closeLoop
@@ -627,7 +626,7 @@ function init(h: RoutedEditorHost) {
     draft = null;
     try {
       const s = R.settings({
-        ...JSON.parse($('routed-section-form').dataset.profile),
+        ...JSON.parse($('routed-section-form').dataset.profile!),
         constructionMode: f.constructionMode.value,
       });
       $('routed-section-profile').textContent =
@@ -706,21 +705,25 @@ function init(h: RoutedEditorHost) {
               ? '. Red sections are tighter than your preferred ' + s.minRadiusMm + ' mm.'
               : '')
           : curve
-            ? 'Slot radii: ' + draft.geometry.lanePaths.map(l => l.segments[0].radiusMm.toFixed(1) + ' mm').join(' / ')
+            ? 'Slot radii: ' +
+              draft.geometry.lanePaths
+                .map(l => (l.segments[0] as SF.ArcSegment).radiusMm.toFixed(1) + ' mm')
+                .join(' / ')
             : 'Every slot: ' + number('lengthMm') + ' mm';
       $('routed-section-error').textContent = '';
       $('routed-section-apply').disabled = false;
       $('routed-section-save').disabled = false;
     } catch (e) {
       draft = null;
-      $('routed-slot-radii').textContent = draft?.parameters.foldOverride
+      // NOTE: possibly a bug: draft was just set to null, so the fold-override message below never shows.
+      $('routed-slot-radii').textContent = (draft as SF.PieceDefinition | null)?.parameters.foldOverride
         ? 'Planning-only fold override. The drawing is not validated for routing; slot lengths and minimum radii are not reported.'
         : flowing
           ? 'This curve is invalid. Current slot lengths and minimum radii are unavailable. The red line shows the middle reference path, not the slots or wood edges.'
           : '';
       if (flowing) curveEditor.render(null);
       else $('routed-section-preview').innerHTML = '<p class="fine">Preview unavailable for these dimensions.</p>';
-      $('routed-section-error').textContent = e.message;
+      $('routed-section-error').textContent = (e as Error).message;
       $('routed-section-apply').disabled = true;
       $('routed-section-save').disabled = true;
     }
@@ -744,8 +747,9 @@ function init(h: RoutedEditorHost) {
             byDefinition.set(old.id, F.validateDefinition(R.definition(s, shape, 'routed:' + F.uid(), old.name)));
           replacements.set(p.id, byDefinition.get(old.id));
         }
+      // No selection (null) works as no anchor, the same as undefined.
       const result = replacements.size
-        ? C.reflow(model.items, model.defs, replacements, model.selected)
+        ? C.reflow(model.items, model.defs, replacements, model.selected!)
         : { items: model.items, definitions: model.defs };
       h.commit({ ...result, routed: { settings: s, display: model.routed.display } });
       h.message(
@@ -754,7 +758,7 @@ function init(h: RoutedEditorHost) {
           : 'Routed defaults saved for new sections.'
       );
     } catch (error) {
-      $('routed-profile-error').textContent = error.message;
+      $('routed-profile-error').textContent = (error as Error).message;
     }
   };
   $('routed-section-form').oninput = e => {
@@ -776,7 +780,7 @@ function init(h: RoutedEditorHost) {
       f = form.elements,
       model = h.get(),
       flip = f.turn.value === 'left';
-    let controls: [HTMLInputElement | HTMLSelectElement | HTMLButtonElement, boolean][] = null;
+    let controls: [HTMLInputElement | HTMLSelectElement | HTMLButtonElement, boolean][] | null = null;
     try {
       if (bridge?.closeLoop && !saveOnly) {
         const d = F.validateDefinition({ ...draft, id: 'routed:' + F.uid() }),
@@ -827,9 +831,9 @@ function init(h: RoutedEditorHost) {
       lastSavedPack = saved.packId;
       h.choosePack(saved.packId);
       if (saveOnly) h.message(saved.definition.name + ' saved to ' + saved.packName + '.');
-      else if (placement && bridge.closeLoop) {
+      else if (placement && bridge!.closeLoop) {
         const current = h.get();
-        h.commit(C.applyClosure(current.items, current.defs, bridge, saved.definition));
+        h.commit(C.applyClosure(current.items, current.defs, bridge!, saved.definition));
         h.message('Section saved to ' + saved.packName + ' and the routed loop is closed.');
         location.hash = 'builder';
       } else if (placement) {
@@ -849,7 +853,7 @@ function init(h: RoutedEditorHost) {
       }
       $('routed-section-dialog').close();
     } catch (error) {
-      $('routed-section-error').textContent = error.message;
+      $('routed-section-error').textContent = (error as Error).message;
     } finally {
       saving = false;
       form.inert = false;
@@ -862,7 +866,7 @@ function init(h: RoutedEditorHost) {
       const model = h.get();
       openSection(null, C.closeLoopDraft(model.items, model.defs));
     } catch (e) {
-      h.message(e.message, true);
+      h.message((e as Error).message, true);
     }
   };
   selectedBridge.onclick = () => {
@@ -870,7 +874,7 @@ function init(h: RoutedEditorHost) {
       const model = h.get();
       openSection(null, C.bridgeDraft(model.items, model.defs, model.selectedIds));
     } catch (e) {
-      h.message(e.message, true);
+      h.message((e as Error).message, true);
     }
   };
   reshapeButton.onclick = () => {
@@ -883,18 +887,17 @@ function init(h: RoutedEditorHost) {
         C.closeLoopDraft(model.items, model.defs, id)
       );
     } catch (e) {
-      h.message(e.message, true);
+      h.message((e as Error).message, true);
     }
   };
   $('routed-section-form').elements.squeezeMode.onchange = () => {
     const f = $('routed-section-form').elements,
-      s: SF.RoutedProfile = JSON.parse($('routed-section-form').dataset.profile);
-    f.squeezeSpacing.value = (f.squeezeMode.value === 'spread'
-      ? Math.min(300, s.laneSpacingMm * 1.2)
-      : Math.max(
-          2 * (s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm) + 1,
-          s.laneSpacingMm * 0.8
-        )) as unknown as string;
+      s: SF.RoutedProfile = JSON.parse($('routed-section-form').dataset.profile!);
+    f.squeezeSpacing.value = String(
+      f.squeezeMode.value === 'spread'
+        ? Math.min(300, s.laneSpacingMm * 1.2)
+        : Math.max(2 * (s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm) + 1, s.laneSpacingMm * 0.8)
+    );
     if (f.squeezeMode.value === 'spread') {
       try {
         outwardAnchor();

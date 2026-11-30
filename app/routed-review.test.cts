@@ -499,7 +499,7 @@ test('Repeated submit during a pending pack save adds exactly one saved section'
   assert.equal(e.calls.save, 1);
   assert.equal(e.context.saving, true);
   assert.equal(e.form.inert, true);
-  finish();
+  finish!();
   await first;
   assert.equal(e.calls.add, 1);
   assert.equal(e.calls.close, 1);

@@ -5,3 +5,11 @@ app/vendor/* -text -whitespace
 *.command text eol=lf
 
 installer/NODE-LICENSE.txt -text -whitespace
+
+# GitHub's language bar: the code is TypeScript; the pack data and the
+# track-pack gallery pages are generated.
+*.ts linguist-language=TypeScript
+*.cts linguist-language=TypeScript
+app/catalogue.js linguist-generated
+track-packs/custom-library.js linguist-generated
+track-packs/*/index.html linguist-generated

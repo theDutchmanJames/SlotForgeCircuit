@@ -1,28 +1,29 @@
+import type { Artwork, PackPiece, PieceOptions, Product, ProductComponent, Source } from './pack-types.d.ts';
 // Static design-pack authoring. All drawing coordinates are illustrative, not millimetres.
 const fs = require('node:fs'),
   path = require('node:path'),
-  G = require('./geometry.ts'),
+  G: typeof import('./geometry.ts') = require('./geometry.ts'),
   publish = require('./design-gallery.cts');
 const root = path.resolve(__dirname, '../scx'),
-  pieces = [],
-  products = [],
-  art = new Map();
+  pieces: PackPiece[] = [],
+  products: Product[] = [],
+  art = new Map<string, Artwork>();
 fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
 const P = G.path,
   E = G.attrs,
   W = 170,
   S = 85,
   shared = ['scx-classic-original-analogue', 'scx-advance'];
-const rect = (x, y, w, h, c, stroke = 'none', rx = 0) =>
+const rect = (x: number, y: number, w: number, h: number, c: string, stroke = 'none', rx = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${c}" stroke="${stroke}"/>`;
-const txt = (x, y, s, z = 14, c = '#eef0ee') =>
+const txt = (x: number, y: number, s: string, z = 14, c = '#eef0ee') =>
   `<text x="${x}" y="${y}" font-family="Segoe UI,sans-serif" font-size="${z}" fill="${c}">${E(s)}</text>`;
 const defs =
   '<defs><pattern id="scx-grain" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#424f60"/><circle cx="1.5" cy="2" r=".45" fill="#647183"/><circle cx="5" cy="5" r=".4" fill="#283643"/></pattern></defs>';
-const surface = d => P(d, 'url(#scx-grain)', '#83909e', 0.8),
-  rail = d => P(d, 'none', '#9aa2aa', 8) + P(d, 'none', '#e3e5e3', 6) + P(d, 'none', '#18212c', 2.4);
-const pt = (r, a) => G.pt(r, (a * Math.PI) / 180),
-  arc = (r, a) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${pt(r, a)}`;
+const surface = (d: string) => P(d, 'url(#scx-grain)', '#83909e', 0.8),
+  rail = (d: string) => P(d, 'none', '#9aa2aa', 8) + P(d, 'none', '#e3e5e3', 6) + P(d, 'none', '#18212c', 2.4);
+const pt = (r: number, a: number) => G.pt(r, (a * Math.PI) / 180),
+  arc = (r: number, a: number) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${pt(r, a)}`;
 const sp = (L = 360, n = 2) => ({
   type: 'straight',
   lengthMm: L,
@@ -39,7 +40,7 @@ const cp = (r = 2, a = 45, n = 2) => ({
   laneSpacingMm: S,
 });
 // G is reused only as an SVG drawing helper: none of its assumed dimensions enter pack.geometry.
-function loops(g) {
+function loops(g: SF.PieceGeometry) {
   return g.connectors
     .map(
       c =>
@@ -56,11 +57,11 @@ function loops(g) {
     )
     .join('');
 }
-function road(p: Record<string, any> = sp()) {
+function road(p: SF.PieceParameters = sp()): Artwork {
   const g = G.derive(p);
   return { body: surface(g.outlineSvgPath) + loops(g) + g.lanePaths.map(l => rail(l.d)).join(''), bounds: g.boundsMm };
 }
-function add(id, name, category, v, o: Record<string, any> = {}) {
+function add(id: string, name: string, category: string, v: Artwork, o: PieceOptions = {}) {
   const isRoad = o.road ?? !['Borders', 'Barriers', 'Supports', 'Trackside devices'].includes(category);
   const p = {
     id: 'scx:' + id,
@@ -73,7 +74,7 @@ function add(id, name, category, v, o: Record<string, any> = {}) {
     asset: `assets/${id}.svg`,
     physicalTrackPieces: o.trackCount !== undefined ? o.trackCount : isRoad ? 1 : 0,
     physicalAccessoryPieces: o.accessoryCount !== undefined ? o.accessoryCount : isRoad ? 0 : 1,
-    geometry: null,
+    geometry: null as null,
     publishedDimensions: o.dimensions || {},
     preview: {
       status: o.provisional ? 'provisional-family-illustration' : 'illustrative-only',
@@ -116,15 +117,15 @@ function add(id, name, category, v, o: Record<string, any> = {}) {
   if (o.product !== false) product(o.sku || id, name, [component(id, o.qty ?? null)], o.productNotes || []);
   return p;
 }
-const component = (id, quantity) => ({ pieceId: 'scx:' + id, quantity });
-function product(sku, name, contents, notes = []) {
+const component = (id: string, quantity: number): ProductComponent => ({ pieceId: 'scx:' + id, quantity });
+function product(sku: string, name: string, contents: ProductComponent[], notes: string[] = []) {
   products.push({ sku, name, contents, sourceIds: ['scx-2026'], notes });
 }
 const fixed = {
   mode: 'forbidden',
   reason: 'Directional hardware: do not mirror sensors, switching mechanisms or device housings.',
 };
-const sources = [
+const sources: Source[] = [
   {
     id: 'scx-2026',
     title: 'SCX manufacturer catalogue 2026, printed pp. 6–7 and 49–61',
@@ -253,7 +254,7 @@ add('U10364X200', 'Universal to legacy-black adapter', 'Special track', adapter,
     'Grey Universal to older black SCX track. The manufacturer explicitly excludes legacy black track from Advance compatibility. The tapered drawing does not establish exact endpoint spacing.',
   ],
 });
-function finish(body, x = 165) {
+function finish(body: string, x = 165) {
   for (let row = 0; row < 2; row++)
     for (let y = 0; y < W; y += 10) body += rect(x + row * 10, y, 10, 10, (y / 10 + row) % 2 ? '#eaeae5' : '#202b36');
   return body;
@@ -273,8 +274,8 @@ add('U10360X400', 'Original terminal track', 'Power and timing', terminal, {
     'Grid markings, finish line and red side power pod follow catalogue appearance. Full housing footprint and road length remain unresolved.',
   ],
 });
-function shoulder(r = null, a = 45, striped = true) {
-  const p =
+function shoulder(r: number | null = null, a = 45, striped = true): Artwork {
+  const p: SF.PieceParameters =
       r === null
         ? { type: 'straight-border', lengthMm: 180, widthMm: 48, side: 'outer' }
         : { type: 'curve-border', innerRadiusMm: 55 + r * W, widthMm: 48, angleDeg: a, side: 'outer' },
@@ -672,9 +673,9 @@ const pack = {
     ],
   },
   defaults: {
-    trackWidthMm: null,
-    laneSpacingMm: null,
-    slotOffsetsMm: null,
+    trackWidthMm: null as null,
+    laneSpacingMm: null as null,
+    slotOffsetsMm: null as null,
     status: 'unverified',
     note: 'No modern SCX cross-section established. Drawing helper uses arbitrary 170/85 coordinate proportions; these are not SCX measurements.',
   },
@@ -738,8 +739,8 @@ const pack = {
   precisionPolicy: {
     illustrationsAreNotGeometry: true,
     exactFitAllowed: false,
-    unknownLength: null,
-    unknownCount: null,
+    unknownLength: null as null,
+    unknownCount: null as null,
     nominalLengthsMustBeLabelled: true,
   },
   outstanding: [

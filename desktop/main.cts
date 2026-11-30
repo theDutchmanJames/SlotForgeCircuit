@@ -2,14 +2,36 @@
 // SlotForge Circuit desktop shell.
 // Runs the same loopback-only server and SQLite workspace as the browser
 // launcher (app/serve.cts, app/disk-store.cts) and shows it in its own window.
-const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain, net } = require('electron');
-const fs = require('node:fs');
-const path = require('node:path');
-const http = require('node:http');
-const crypto = require('node:crypto');
-const location = require('./data-location.cts');
-const { createTrackFiles } = require('./track-files.cts');
-const { UpdateCheck } = require('./update-check.cts');
+import type { BrowserWindow as Window, MenuItemConstructorOptions } from 'electron';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { DataLocationModule } from './data-location.cts';
+import type { TrackFilesModule } from './track-files.cts';
+import type { UpdateCheckModule } from './update-check.cts';
+import type { UiTestsModule } from './ui-tests.cts';
+import type { DiskStoreModule, WorkspaceStore } from '../app/disk-store.cts';
+import type { ServeModule, HandlerOptions } from '../app/serve.cts';
+import type { StorageStartupModule } from '../app/storage-startup.cts';
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  dialog,
+  shell,
+  session,
+  ipcMain,
+  net,
+}: typeof import('electron') = require('electron');
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
+const http: typeof import('node:http') = require('node:http');
+const crypto: typeof import('node:crypto') = require('node:crypto');
+const location: DataLocationModule = require('./data-location.cts');
+const { createTrackFiles }: TrackFilesModule = require('./track-files.cts');
+const { UpdateCheck }: UpdateCheckModule = require('./update-check.cts');
+
+/** The running local server: the app's own page and its storage. */
+type Listening = { http: Server; options: HandlerOptions; store: WorkspaceStore };
 
 const ROOT = path.resolve(__dirname, '..');
 const PREFERRED_PORT = 8173; // Same range as the browser launcher, so each detects the other.
@@ -20,7 +42,7 @@ const where = location.resolve({ packaged: app.isPackaged });
 if (where.profile) app.setPath('userData', where.profile);
 app.setAppUserModelId('nl.slotforge.circuit');
 
-function log(message) {
+function log(message: string) {
   try {
     fs.mkdirSync(path.dirname(where.log), { recursive: true });
     try {
@@ -30,7 +52,7 @@ function log(message) {
   } catch {}
 }
 
-function fail(title, message) {
+function fail(title: string, message: string) {
   log(`${title}: ${message}`);
   if (process.env.SLOTFORGE_DESKTOP_SMOKE)
     fs.writeFileSync(process.env.SLOTFORGE_DESKTOP_SMOKE, JSON.stringify({ failed: title, message }));
@@ -43,10 +65,10 @@ function fail(title, message) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  let win = null;
-  let server = null;
-  let shutdown = null;
-  let origin = null;
+  let win: Window | null = null;
+  let server: Listening | null = null;
+  let shutdown: (Promise<void> & { done?: boolean }) | null = null;
+  let origin: string | null = null;
   const automated = !!(process.env.SLOTFORGE_DESKTOP_SMOKE || process.env.SLOTFORGE_UI_TESTS);
   const trackFiles = createTrackFiles({ app, dialog, ipcMain, getWindow: () => win, log, automated });
   // "A new version is available": installed and portable apps ask GitHub once, a few seconds
@@ -150,7 +172,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
 
   // Refuse to share a data folder with a browser-launched helper that is still running.
-  async function otherHelper(instanceId) {
+  async function otherHelper(instanceId: string) {
     const probes = Array.from({ length: PORT_COUNT }, async (_, i) => {
       try {
         const response = await fetch(`http://127.0.0.1:${PREFERRED_PORT + i}/api/health`, {
@@ -181,9 +203,9 @@ if (!app.requestSingleInstanceLock()) {
     }
     log(`Starting ${app.getVersion()} (${where.mode}) with data in ${where.workspace}`);
 
-    const { DiskStore } = require(path.join(ROOT, 'app/disk-store.cts'));
-    const { createHandler } = require(path.join(ROOT, 'app/serve.cts'));
-    const { createStorageStartup } = require(path.join(ROOT, 'app/storage-startup.cts'));
+    const { DiskStore }: DiskStoreModule = require(path.join(ROOT, 'app/disk-store.cts'));
+    const { createHandler }: ServeModule = require(path.join(ROOT, 'app/serve.cts'));
+    const { createStorageStartup }: StorageStartupModule = require(path.join(ROOT, 'app/storage-startup.cts'));
     const store = new DiskStore(where.workspace);
     const instanceId = crypto.createHash('sha256').update(store.directory).digest('hex');
 
@@ -199,17 +221,17 @@ if (!app.requestSingleInstanceLock()) {
     const startup = createStorageStartup(store);
     if (!startup) await store.init();
     const buildId = `desktop-${app.getVersion()}`;
-    let listening = null;
+    let listening: Listening | null = null;
     for (let i = 0; i <= PORT_COUNT && !listening; i++) {
       const port = i === PORT_COUNT ? 0 : PREFERRED_PORT + i; // Fall back to any free port.
-      const options: Record<string, any> = { store, port, buildId, startup };
+      const options: HandlerOptions = { store, port, buildId, startup };
       const instance = http.createServer(createHandler(ROOT, options));
       try {
-        await new Promise((resolve, reject) => {
+        await new Promise<void>((resolve, reject) => {
           instance.once('error', reject);
           instance.listen(port, '127.0.0.1', resolve);
         });
-        options.port = instance.address().port;
+        options.port = (instance.address() as AddressInfo).port;
         options.onQuit = () => app.quit(); // Storage > Stop local app closes the desktop app.
         listening = { http: instance, options, store };
       } catch (e) {
@@ -248,14 +270,14 @@ if (!app.requestSingleInstanceLock()) {
         spellcheck: false,
       },
     });
-    const sameOrigin = url => {
+    const sameOrigin = (url: string) => {
       try {
         return new URL(url).origin === origin;
       } catch {
         return false;
       }
     };
-    const external = url => {
+    const external = (url: string) => {
       try {
         const u = new URL(url);
         if (['https:', 'http:', 'mailto:'].includes(u.protocol)) shell.openExternal(url);
@@ -285,7 +307,7 @@ if (!app.requestSingleInstanceLock()) {
     win.webContents.on('did-create-window', child => {
       child.setSize(1200, 860);
       child.center();
-      const intoApp = url => {
+      const intoApp = (url: string) => {
         try {
           const u = new URL(url);
           return u.origin === origin && /^\/app\/(index\.html)?$/.test(u.pathname) ? u.hash || '#builder' : null;
@@ -361,7 +383,7 @@ if (!app.requestSingleInstanceLock()) {
     else if (process.env.SLOTFORGE_UI_TESTS)
       // Interface tests (desktop/ui-tests.cts) are only present in the source tree, not in builds.
       win.webContents.once('did-finish-load', () =>
-        require('./ui-tests.cts')
+        (require('./ui-tests.cts') as UiTestsModule)
           .run(win, { app, where, origin, trackFiles, updateCheck })
           .then(result => fs.writeFileSync(process.env.SLOTFORGE_UI_TESTS, JSON.stringify(result, null, 2)))
           .catch(e => fs.writeFileSync(process.env.SLOTFORGE_UI_TESTS, JSON.stringify({ crashed: e.stack })))
@@ -374,8 +396,8 @@ if (!app.requestSingleInstanceLock()) {
   }
 
   // Automated check used by desktop/smoke.cts: report what the page shows, then quit.
-  function smoke(resultFile) {
-    const errors = [];
+  function smoke(resultFile: string) {
+    const errors: string[] = [];
     win.webContents.on('console-message', event => {
       if (event.level === 'error') errors.push(event.message);
     });
@@ -403,8 +425,8 @@ if (!app.requestSingleInstanceLock()) {
 
   function menu() {
     const mac = process.platform === 'darwin';
-    const template = [
-      ...(mac ? [{ role: 'appMenu' }] : [{ label: 'File', submenu: [{ role: 'quit' }] }]),
+    const template: MenuItemConstructorOptions[] = [
+      ...(mac ? [{ role: 'appMenu' as const }] : [{ label: 'File', submenu: [{ role: 'quit' as const }] }]),
       { role: 'editMenu' },
       {
         label: 'View',

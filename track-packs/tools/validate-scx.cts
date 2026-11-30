@@ -1,12 +1,13 @@
+import type { CheckResult, TrackPack } from './pack-types.d.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../scx'),
-  pack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
-  checks = [];
-const find = id => pack.pieces.find(p => p.id === 'scx:' + id),
-  product = id => pack.products.find(p => p.sku === id);
-function check(name, fn) {
+  pack: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
+  checks: CheckResult[] = [];
+const find = (id: string) => pack.pieces.find(p => p.id === 'scx:' + id),
+  product = (id: string) => pack.products.find(p => p.sku === id);
+function check(name: string, fn: () => void) {
   fn();
   checks.push({ name, result: 'passed' });
 }
@@ -58,7 +59,7 @@ check('Curve angles have provenance, approximate diameters are never treated as 
     ['U10296X200', 45],
     ['U10322X200', 22.5],
     ['U10401X100', 22.5],
-  ]) {
+  ] as [string, number][]) {
     assert.equal(find(id).publishedDimensions.angleDeg, a);
     assert.equal(find(id).publishedDimensions.innerRadiusMm, null);
     assert.equal(find(id).publishedDimensions.outerRadiusMm, null);

@@ -1,16 +1,22 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  vm = require('node:vm'),
-  path = require('node:path'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  vm: typeof import('node:vm') = require('node:vm'),
+  path: typeof import('node:path') = require('node:path'),
   { script } = require('./test-bundle.cts');
+// A request the fake fetch saw; body is the parsed JSON.
+interface Call {
+  endpoint: string;
+  method: string;
+  body: any;
+}
 function client(handler: (call: any) => any, extra = {}) {
-  const calls = [],
+  const calls: Call[] = [],
     context: Record<string, any> = {
       location: { protocol: 'http:' },
       structuredClone,
       AbortSignal,
-      fetch: async (url, options: Record<string, any> = {}) => {
+      fetch: async (url: string, options: Record<string, any> = {}) => {
         const call = {
           endpoint: url.slice(5),
           method: options.method || 'GET',
@@ -34,7 +40,7 @@ function client(handler: (call: any) => any, extra = {}) {
   return { api: context.LocalWorkspace, calls };
 }
 function service(override: (call: any) => any = () => undefined) {
-  return async call => {
+  return async (call: Call) => {
     const result = await override(call);
     if (result) return result;
     return {
@@ -66,7 +72,7 @@ test('Listing and previewing library records cannot replace an editor revision b
   assert.equal(calls.at(-1).body.expectedRevision, 'delete-dialog-revision');
 });
 test('Queued saves snapshot data and source at invocation, including when another save is pending', async () => {
-  let release;
+  let release: (value?: unknown) => void;
   const gate = new Promise(resolve => (release = resolve)),
     { api, calls } = client(
       service(async call => {
@@ -146,7 +152,7 @@ test('Failed startup does not fall back to an empty writable browser workspace',
   assert.equal(api.unsaved, true);
 });
 test('Shutdown also drains saves appended while an earlier save is still pending', async () => {
-  let releaseFirst, releaseSecond;
+  let releaseFirst: (value?: unknown) => void, releaseSecond: (value?: unknown) => void;
   const firstGate = new Promise(r => (releaseFirst = r)),
     secondGate = new Promise(r => (releaseSecond = r)),
     { api, calls } = client(
@@ -188,7 +194,7 @@ test('An older running helper is rejected with restart guidance before autosave 
 });
 
 test('Client waits for visible migration completion before reading saved data', async () => {
-  let finish,
+  let finish: (value?: unknown) => void,
     shown = false;
   const gate = new Promise(r => (finish = r)),
     { api, calls } = client(

@@ -5,23 +5,24 @@
 // its size count matches its rows, and the original JSON from before the SQLite move is untouched.
 //
 // CIRCUIT_CRASH_ROUNDS=60 node app/storage-crash.test.cts runs more kills.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  os = require('node:os'),
-  { spawn } = require('node:child_process'),
+type TestContext = import('node:test').TestContext;
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
+  { spawn }: typeof import('node:child_process') = require('node:child_process'),
   { DatabaseSync } = require('node:sqlite');
 const store = require('./sqlite-store.cts'),
-  I = require('./integration.ts'),
-  CP = require('./custom-packs.ts'),
-  DL = require('./design-library.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
+  DL: typeof import('./design-library.ts') = require('./design-library.ts'),
   Legacy = require('./legacy-disk-store.cts').DiskStore;
 const fixtures = ['01-closed-oval', '02-reflected-oval', '03-open-layout', '04-lane-changer'].map(name =>
   I.prepare(require(`../integration/slotforge-timing/fixtures/${name}.slotforge.json`), undefined, false)
 );
 
 // Child: save forever, printing the workspace revision after every save that returned.
-async function child(dir, mode) {
-  const call = (method, ...args) => store.run(dir, method, args);
+async function child(dir: string, mode: string) {
+  const call = (method: string, ...args: unknown[]): Promise<any> => store.run(dir, method, args);
   let n = 0;
   const say = async () => {
     const db = new DatabaseSync(path.join(dir, 'workspace.sqlite'), { readOnly: true });
@@ -83,11 +84,11 @@ if (process.argv[2] === 'child') {
 } else {
   // The tests: this file also runs as the crashing child process above.
 
-  const test = require('node:test'),
-    assert = require('node:assert/strict');
+  const test: typeof import('node:test') = require('node:test'),
+    assert: typeof import('node:assert/strict') = require('node:assert/strict');
   const ROUNDS = Number(process.env.CIRCUIT_CRASH_ROUNDS || 12);
 
-  function temp(t) {
+  function temp(t: TestContext) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-crash-'));
     t.after(() => {
       store.release(dir);
@@ -96,13 +97,13 @@ if (process.argv[2] === 'child') {
     return dir;
   }
   // Runs the child until it has printed `after` lines plus a random extra moment, then kills it.
-  function runAndKill(dir, mode, { after = 1, extraMs = 0 } = {}) {
+  function runAndKill(dir: string, mode: string, { after = 1, extraMs = 0 } = {}) {
     return new Promise<{ lines: string[]; killed: boolean }>((resolve, reject) => {
       const p = spawn(process.execPath, [__filename, 'child', dir, mode], { stdio: ['ignore', 'pipe', 'pipe'] }),
-        lines = [];
+        lines: string[] = [];
       let buffer = '',
         errors = '',
-        timer = null,
+        timer: ReturnType<typeof setTimeout> = null,
         killed = false;
       const kill = () => {
         if (killed) return;
@@ -131,10 +132,10 @@ if (process.argv[2] === 'child') {
       setTimeout(kill, 60000).unref();
     });
   }
-  function inspect(dir) {
+  function inspect(dir: string) {
     const db = new DatabaseSync(path.join(dir, 'workspace.sqlite'));
     try {
-      const value = key => JSON.parse(db.prepare('SELECT value FROM meta WHERE key=?').get(key).value);
+      const value = (key: string) => JSON.parse(db.prepare('SELECT value FROM meta WHERE key=?').get(key).value);
       return {
         integrity: db.prepare('PRAGMA integrity_check').get().integrity_check,
         revision: value('workspace').revision,
@@ -263,7 +264,7 @@ if (process.argv[2] === 'child') {
 
   test('The write lock is complete the moment it exists, and drives without hard links still lock', async t => {
     const dir = temp(t),
-      fsp = require('node:fs/promises'),
+      fsp: typeof import('node:fs/promises') = require('node:fs/promises'),
       link = fsp.link;
     const legacy = new Legacy(dir);
     fs.mkdirSync(dir, { recursive: true });

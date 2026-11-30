@@ -1,14 +1,14 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,
   S = R.Spline,
-  I = require('./integration.ts'),
-  CP = require('./custom-packs.ts'),
-  CAD = require('./cad-export.ts'),
-  C = require('./routed-checks.ts');
-const near = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
-function section(overrides = {}, shape = null, profile = {}) {
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
+  CAD: typeof import('./cad-export.ts') = require('./cad-export.ts'),
+  C: typeof import('./routed-checks.ts') = require('./routed-checks.ts');
+const near = (a: number, b: number, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
+function section(overrides = {}, shape: number[][] = null, profile = {}) {
   const s = R.settings({ ...R.defaults, laneCount: 4, innerClearanceMm: 50, outerClearanceMm: 75, ...profile });
   return F.validateDefinition(
     R.definition(
@@ -27,7 +27,7 @@ function section(overrides = {}, shape = null, profile = {}) {
     )
   );
 }
-function raw(d, flip = false) {
+function raw(d: SF.PieceDefinition, flip = false) {
   return {
     format: 'slotforge.layout',
     version: 1,
@@ -66,7 +66,9 @@ test('A chosen lane stays exactly on its original curve; mirrored placement pres
     d = section({ anchorLane: 3 }, shape.controlPointsMm),
     g = d.geometry;
   const lane = g.lanePaths[2].segments[0];
-  g.parametersT.forEach((t, j) => near(F.dist(lane.points[j], S.offset(S.evaluate(shape.controlPointsMm, t), 50)), 0));
+  g.parametersT.forEach((t: number, j: number) =>
+    near(F.dist(lane.points[j], S.offset(S.evaluate(shape.controlPointsMm, t), 50)), 0)
+  );
   const ports = F.ports(raw(d, true).pieces[0], { [d.id]: d });
   for (let k = 0; k < 2; k++)
     for (let i = 0; i < 4; i++)
@@ -221,7 +223,9 @@ test('Closed-loop routes, timing offsets and reverse animation use the squeezed 
   assert.deepEqual(again.track, output.track);
   assert.deepEqual(again.timing.startFinishOffsets, output.timing.startFinishOffsets);
   for (const route of net.routes) {
-    const offset = I.offsets(net, state.startFinish).find(v => v.routeId === route.id);
+    const offset = I.offsets(net, state.startFinish).find(
+      (v: { routeId: string; offsetMm: number }) => v.routeId === route.id
+    );
     assert.ok(offset);
     const speed = I.travelPlan(route, clean.profile, -1, offset.offsetMm);
     for (const t of [0, 0.25, 0.5, 0.75, 1]) assert.ok(Number.isFinite(speed(route.lengthMm * t)));
@@ -256,7 +260,7 @@ test('All lanes at the supported eight-lane limit can anchor an S-bend squeeze',
   }
 });
 
-function apexSection(shape = null, profile = {}, anchorLane: string | number = 'centre') {
+function apexSection(shape: number[][] = null, profile = {}, anchorLane: string | number = 'centre') {
   const s = R.settings({ ...R.defaults, laneCount: 4, innerClearanceMm: 50, outerClearanceMm: 75, ...profile });
   return F.validateDefinition(
     R.definition(
@@ -324,7 +328,7 @@ test('A 180-degree hairpin retains its joins and is narrowest at the apex under 
       for (let i = 0; i < 4; i++) near(F.dist(a[k].lanes[i], ports[k].lanes[i]), 0);
     }
     const pts = d.geometry.lanePaths.map(l => l.segments[0].points),
-      index = d.geometry.parametersT.findIndex(t => Math.abs(t - 0.5) < 1e-8);
+      index = d.geometry.parametersT.findIndex((t: number) => Math.abs(t - 0.5) < 1e-8);
     assert.ok(index >= 0);
     for (let i = 0; i < 3; i++) near(F.dist(pts[i][index], pts[i + 1][index]), 80);
   }
@@ -356,7 +360,9 @@ test('Smooth apex preserves anchoring, slot-normal conductor widths and sampled 
     p = d.parameters,
     g = d.geometry,
     seg = g.lanePaths[2].segments[0];
-  g.parametersT.forEach((t, j) => near(F.dist(seg.points[j], S.offset(S.evaluate(p.controlPointsMm, t), 50)), 0));
+  g.parametersT.forEach((t: number, j: number) =>
+    near(F.dist(seg.points[j], S.offset(S.evaluate(p.controlPointsMm, t), 50)), 0)
+  );
   const a = S.edgePoints(p, g, p.laneOffsetsMm[0] + 2.6),
     b = S.edgePoints(p, g, p.laneOffsetsMm[0] + 8.6);
   a.forEach((pt, i) => near(F.dist(pt, b[i]), 6));

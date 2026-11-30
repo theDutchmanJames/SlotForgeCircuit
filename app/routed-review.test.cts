@@ -1,36 +1,37 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  vm = require('node:vm'),
-  path = require('node:path'),
-  F = require('./core.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  vm: typeof import('node:vm') = require('node:vm'),
+  path: typeof import('node:path') = require('node:path'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,
-  I = require('./integration.ts'),
-  C = require('./routed-checks.ts'),
-  CAD = require('./cad-export.ts');
-const source = name => require('./test-source.cts').appSource(name);
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  C: typeof import('./routed-checks.ts') = require('./routed-checks.ts'),
+  CAD: typeof import('./cad-export.ts') = require('./cad-export.ts');
+const source = (name: string): string => require('./test-source.cts').appSource(name);
 const { functionSource } = require('./test-source.cts');
 const { script } = require('./test-bundle.cts');
-const close = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
+const close = (a: number, b: number, eps = 1e-5) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
 test('Track Packs Configure opens Routed Wood for regenerated packs', () => {
   const app = source('app.ts');
+  // A fake page element: only what renderWbPackBar touches.
   const element = () => ({
-    children: [],
+    children: [] as any[],
     dataset: {},
     style: { setProperty() {} },
     value: '',
-    append(...nodes) {
+    append(...nodes: any[]) {
       this.children.push(...nodes);
     },
-    replaceChildren(...nodes) {
+    replaceChildren(...nodes: any[]) {
       this.children = nodes;
     },
     setAttribute() {},
   });
   for (const settings of [R.defaults, { ...R.defaults, laneCount: 4, constructionMode: 'table' }]) {
     const nodes = new Map(),
-      get = id => {
+      get = (id: string) => {
         if (!nodes.has(id)) nodes.set(id, element());
         return nodes.get(id);
       },
@@ -42,14 +43,15 @@ test('Track Packs Configure opens Routed Wood for regenerated packs', () => {
       {
         $: get,
         document: { createElement: element },
-        wbEl: (tag, className, text) => Object.assign(element(), { className, textContent: text }),
+        wbEl: (tag: string, className: string, text: string) =>
+          Object.assign(element(), { className, textContent: text }),
         F,
         pack,
         customLibrary: { packs: [] },
         location,
       }
     );
-    const descendants = node => [node, ...(node.children || []).flatMap(descendants)],
+    const descendants = (node: any): any[] => [node, ...(node.children || []).flatMap(descendants)],
       configure = descendants(get('wb-pack-bar')).find(n => n.textContent === 'Configure in Routed Wood');
     assert.ok(configure);
     configure.onclick();
@@ -171,14 +173,14 @@ function editor(profile = R.settings()) {
     get value() {
       return this._value;
     }
-    append(...children) {
+    append(...children: any[]) {
       this.children.push(...children);
     }
     after() {}
-    replaceChildren(...children) {
+    replaceChildren(...children: any[]) {
       this.children = children;
     }
-    contains(child) {
+    contains(child: unknown) {
       return this.children.includes(child);
     }
     querySelectorAll() {
@@ -187,17 +189,17 @@ function editor(profile = R.settings()) {
     querySelector() {
       return new Element();
     }
-    setAttribute(k, v) {
+    setAttribute(k: string, v: unknown) {
       this.attributes[k] = v;
     }
-    addEventListener(name, callback) {
+    addEventListener(name: string, callback: (event: any) => void) {
       this.events[name] = callback;
     }
     focus() {}
-    setPointerCapture(id) {
+    setPointerCapture(id: number) {
       this.capture = id;
     }
-    hasPointerCapture(id) {
+    hasPointerCapture(id: number) {
       return this.capture === id;
     }
     releasePointerCapture() {
@@ -246,16 +248,19 @@ function editor(profile = R.settings()) {
   controls.turn.value = 'right';
   controls.lockTangents.checked = true;
   let changes = 0;
-  const root = { RoutedTracks: R, addEventListener: (name, callback) => windowEvents.set(name, callback) },
+  const root = {
+      RoutedTracks: R,
+      addEventListener: (name: string, callback: (event?: any) => void) => windowEvents.set(name, callback),
+    },
     document = {
-      getElementById: id => nodes.get(id),
-      createElement: tag => new Element(tag),
-      createElementNS: (_, tag) => new Element(tag),
+      getElementById: (id: string) => nodes.get(id),
+      createElement: (tag: string) => new Element(tag),
+      createElementNS: (_: string, tag: string) => new Element(tag),
     },
     DOMPoint = class {
       declare y: any;
       declare x: any;
-      constructor(x, y) {
+      constructor(x: number, y: number) {
         this.x = x;
         this.y = y;
       }
@@ -326,7 +331,7 @@ for (const button of [false, true])
     }
   );
 test('A failed routed pack write does not register a piece or replace the current library', async () => {
-  const CP = require('./custom-packs.ts'),
+  const CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
     library = CP.empty(),
     defs = {},
     context: Record<string, any> = {
@@ -352,7 +357,13 @@ test('A failed routed pack write does not register a piece or replace the curren
   assert.equal(context.customLibrary, library);
   assert.equal(Object.keys(defs).length, 0);
 });
-function saveForm(write?) {
+interface SavedSection {
+  definition: SF.PieceDefinition;
+  packId: string;
+  packName: string;
+}
+/** `args` are whatever the editor passes on to saveDefinition. */
+function saveForm(write?: (saved: SavedSection, ...args: any[]) => Promise<unknown>) {
   const controls = [{ disabled: false }, { disabled: false }],
     form: Record<string, any> = {
       elements: { turn: { value: 'right' }, savePack: { value: 'new' }, newPackName: { value: 'Bench sections' } },
@@ -376,8 +387,8 @@ function saveForm(write?) {
       C,
       location: { hash: '#routed' },
       h: {
-        get: () => ({ items: [], defs: {} }),
-        saveDefinition: async (...args) => {
+        get: () => ({ items: [] as SF.PlacedPiece[], defs: {} }),
+        saveDefinition: async (...args: any[]) => {
           calls.save++;
           return write ? write(saved, ...args) : saved;
         },
@@ -388,7 +399,7 @@ function saveForm(write?) {
           return true;
         },
       },
-      $: id =>
+      $: (id: string) =>
         id === 'routed-section-form' ? form : id === 'routed-section-dialog' ? { close: () => calls.close++ } : error,
     },
     app = source('routed-editor.ts'),
@@ -401,7 +412,7 @@ function saveForm(write?) {
     error,
     calls,
     context,
-    event: saveOnly => ({
+    event: (saveOnly: boolean) => ({
       preventDefault() {},
       submitter: { id: saveOnly ? 'routed-section-save' : 'routed-section-apply' },
     }),
@@ -451,8 +462,8 @@ test('Adding a new section inside a saved routed pack inherits its profile witho
     bridge: null,
     autoName: false,
     h: { get: () => ({ routed: R.workspace(), defs: {} }) },
-    $: id => nodes.get(id),
-    saveChoices: id => (preferred = id),
+    $: (id: string) => nodes.get(id),
+    saveChoices: (id: string) => (preferred = id),
     squeezeOpen() {},
     sectionPreview() {},
     curveEditor: { open() {} },
@@ -477,7 +488,7 @@ test('A pack storage failure leaves the section editor and measurements availabl
   assert.ok(e.controls.every(c => !c.disabled));
 });
 test('Repeated submit during a pending pack save adds exactly one saved section', async () => {
-  let finish;
+  let finish: (value?: unknown) => void;
   const pending = new Promise(resolve => (finish = resolve)),
     e = saveForm(async saved => {
       await pending;
@@ -496,11 +507,15 @@ test('Repeated submit during a pending pack save adds exactly one saved section'
   assert.equal(e.form.inert, false);
 });
 
-function closingForm(replace = false, write?) {
+interface ClosingModel {
+  items: SF.PlacedPiece[];
+  defs: SF.Definitions;
+}
+function closingForm(replace = false, write?: (model: ClosingModel) => Promise<void>) {
   const clean = F.validateLayout(
       require('../integration/slotforge-timing/routed-examples/closed-routed-oval.slotforge.json')
     ),
-    model = { items: clean.pieces.slice(1), defs: { ...clean.definitions } },
+    model: ClosingModel = { items: clean.pieces.slice(1), defs: { ...clean.definitions } },
     id = replace ? model.items[0].id : null,
     connection = C.closeLoopDraft(model.items, model.defs, id);
   const e = saveForm(async (saved, draft) => {
@@ -521,7 +536,7 @@ function closingForm(replace = false, write?) {
   e.form.elements.turn.value = connection.pose.flip ? 'left' : 'right';
   e.context.h.get = () => model;
   e.calls.commit = 0;
-  e.context.h.commit = result => {
+  e.context.h.commit = (result: { items: SF.PlacedPiece[]; definitions: SF.Definitions }) => {
     e.calls.commit++;
     model.items = result.items;
     model.defs = result.definitions;
@@ -609,10 +624,10 @@ test('The Track Pack Library reads disk packs without depending on browser stora
       this.children = [];
       this.textContent = '';
     }
-    append(...v) {
+    append(...v: any[]) {
       this.children.push(...v);
     }
-    replaceChildren(...v) {
+    replaceChildren(...v: any[]) {
       this.children = v;
     }
   }
@@ -629,7 +644,7 @@ test('The Track Pack Library reads disk packs without depending on browser stora
       },
     },
     context = {
-      window: { LocalWorkspace: workspace, addEventListener: (k, v) => (events[k] = v) },
+      window: { LocalWorkspace: workspace, addEventListener: (k: string, v: unknown) => (events[k] = v) },
       document: { getElementById: () => host, createElement: () => new Element() },
       localStorage: {
         getItem: () => {
@@ -690,11 +705,11 @@ test('Ending a canvas gesture recalculates routed checks after clearing interact
   const app = source('app.ts'),
     start = app.indexOf('function finishDrag('),
     end = app.indexOf("$('canvas').addEventListener('pointerup'", start),
-    reports = [],
+    reports: unknown[] = [],
     context = {
       drag: { type: 'piece', moved: true, pointerId: 1, snapshot: 'before' },
-      history: [],
-      future: [],
+      history: [] as unknown[],
+      future: [] as unknown[],
       selectedIds: new Set(['piece']),
       refresh() {},
       replaceGroup() {},
@@ -718,7 +733,7 @@ test('A full layout rejects adding a section before checkpointing or discarding 
   assert.equal(context.result, false);
 });
 test('Large portable JSON omits only regenerable geometry and round-trips all source and timing data', () => {
-  const X = require('./track-exports.ts'),
+  const X: typeof import('./track-exports.ts') = require('./track-exports.ts'),
     raw = structuredClone(
       require('../integration/slotforge-timing/routed-examples/closed-flowing-track.slotforge.json')
     ),

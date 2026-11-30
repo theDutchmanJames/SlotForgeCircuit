@@ -8,6 +8,7 @@
 //
 // The library is copied with SQLite's own online copy (VACUUM INTO), which is safe while Circuit
 // is open on it; the original is only read.
+import type { UiReport } from './ui-tests.cts';
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -15,7 +16,7 @@ const { spawnSync } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 
 const root = path.resolve(__dirname, '..');
-const arg = name => {
+const arg = (name: string) => {
   const i = process.argv.indexOf('--' + name);
   return i < 0 ? null : process.argv[i + 1];
 };
@@ -84,7 +85,7 @@ function start() {
     stdio: ['ignore', 'ignore', 'pipe'],
     encoding: 'utf8',
   });
-  let report;
+  let report: UiReport;
   try {
     report = JSON.parse(fs.readFileSync(result, 'utf8'));
   } catch {

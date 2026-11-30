@@ -1,7 +1,15 @@
 // A generic reference silhouette, not the dimensions of a particular car model.
 const reference = Object.freeze({ lengthMm: 4500, widthMm: 1800 }),
   scales = Object.freeze(['1:32', '1:24', '1:42', '1:64']);
-function settings(raw?) {
+/** The preview car's size, saved at workspace.previewCar: a model scale, or custom millimetres. */
+export interface PreviewCarSettings {
+  version: 1;
+  /** '1:32', '1:24', '1:42', '1:64' or 'custom'. */
+  scale: string;
+  lengthMm?: number;
+  widthMm?: number;
+}
+function settings(raw?: any): PreviewCarSettings {
   if (raw === undefined) return { version: 1, scale: '1:32' };
   if (
     !raw ||
@@ -20,13 +28,13 @@ function settings(raw?) {
       throw Error('Car length and width must each be between 5 and 1,000 mm.');
   return { version: 1, scale: 'custom', lengthMm: raw.lengthMm, widthMm: raw.widthMm };
 }
-function dimensions(raw) {
+function dimensions(raw: any): { lengthMm: number; widthMm: number } {
   const s = settings(raw);
   if (s.scale === 'custom') return { lengthMm: s.lengthMm, widthMm: s.widthMm };
   const denominator = Number(s.scale.slice(2));
   return { lengthMm: reference.lengthMm / denominator, widthMm: reference.widthMm / denominator };
 }
-function draw(raw, color = '#ec6167') {
+function draw(raw: any, color = '#ec6167'): string {
   const d = dimensions(raw),
     fill = /^#[0-9a-f]{6}$/i.test(color) ? color : '#ec6167';
   // Exact 100 x 40 outer footprint including tyres/stroke. The guide is (0,0),

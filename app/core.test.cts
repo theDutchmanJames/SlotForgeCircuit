@@ -1,6 +1,6 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts');
 const straight = F.validateDefinition({
   id: 'test:straight',
   name: 'Straight',
@@ -216,23 +216,24 @@ test('Definition collisions never modify the catalogue or undo history definitio
   assert.equal(Object.keys(same.definitions).length, 0);
 });
 test('Browser shortcut modifiers cannot accidentally rotate or mirror a layout', () => {
-  assert.equal(F.shortcut({ key: 'r', ctrlKey: true }), null);
-  assert.equal(F.shortcut({ key: 'm', metaKey: true }), null);
-  assert.equal(F.shortcut({ key: 'r', altKey: true }), null);
-  assert.equal(F.shortcut({ key: 'r' }), 'rotate');
-  assert.equal(F.shortcut({ key: 'R', shiftKey: true }), 'rotateBack');
-  assert.equal(F.shortcut({ key: 'z', ctrlKey: true, shiftKey: true }), 'redo');
+  // Partial key events: a modifier left out is simply not held.
+  assert.equal(F.shortcut({ key: 'r', ctrlKey: true } as KeyboardEvent), null);
+  assert.equal(F.shortcut({ key: 'm', metaKey: true } as KeyboardEvent), null);
+  assert.equal(F.shortcut({ key: 'r', altKey: true } as KeyboardEvent), null);
+  assert.equal(F.shortcut({ key: 'r' } as KeyboardEvent), 'rotate');
+  assert.equal(F.shortcut({ key: 'R', shiftKey: true } as KeyboardEvent), 'rotateBack');
+  assert.equal(F.shortcut({ key: 'z', ctrlKey: true, shiftKey: true } as KeyboardEvent), 'redo');
 });
 test('Preview start/stop never accumulates animation callbacks', () => {
   let next = 0,
     frames = 0;
-  const pending = new Map();
+  const pending = new Map<number, (t: number) => void>();
   const loop = F.animationLoop(
-    fn => {
+    (fn: (t: number) => void) => {
       pending.set(++next, fn);
       return next;
     },
-    id => pending.delete(id),
+    (id: number) => pending.delete(id),
     () => frames++
   );
   loop.start();
@@ -255,7 +256,7 @@ test('Exported world-coordinate arcs and lines are continuous after reflection',
     { x: 0, y: 0, angle: 0, flip: false },
     { x: 350, y: -600, angle: 43, flip: true }
   );
-  const endpoint = (s, end) =>
+  const endpoint = (s: SF.LaneSegment, end: boolean) =>
     s.type === 'line'
       ? end
         ? s.to
@@ -291,9 +292,9 @@ test('Malformed and conflicting input is rejected before changing a layout', () 
     assert.throws(() => F.validateDefinition({ ...straight, parameters }));
 });
 test('Every bundled buildable definition survives the same import/export validation', () => {
-  const fs = require('node:fs'),
-    path = require('node:path'),
-    vm = require('node:vm'),
+  const fs: typeof import('node:fs') = require('node:fs'),
+    path: typeof import('node:path') = require('node:path'),
+    vm: typeof import('node:vm') = require('node:vm'),
     ctx: { window: Record<string, any> } = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), ctx);
   let count = 0;
@@ -338,12 +339,12 @@ test('Maximum-size straight chain keeps only its two external ends open', () => 
   assert.equal(network.links.size, 998);
   assert.equal(network.ambiguous.size, 0);
 });
-function borderDefinition(id, parameters, family = 'test') {
+function borderDefinition(id: string, parameters: SF.PieceParameters, family = 'test') {
   return F.validateDefinition({ id, name: id, family, parameters });
 }
 test('Automatic straight borders tile both edges and follow rotated, mirrored roads', () => {
   const border = borderDefinition('border', { type: 'straight-border', lengthMm: 115, widthMm: 100, side: 'outer' }),
-    ds = { ...defs, border },
+    ds: SF.Definitions = { ...defs, border },
     road = { ...F.pose(straight), x: 400, y: 700, angle: 37, flip: true };
   const result = F.planBorders([road], [road], ds);
   assert.equal(result.added.length, 6);
@@ -405,7 +406,7 @@ test('Border matching rejects incompatible families, radii and non-tiling length
 });
 test('Border placement obeys requested sides and reports the layout limit before mutation', () => {
   const border = borderDefinition('border', { type: 'straight-border', lengthMm: 345, widthMm: 100, side: 'outer' }),
-    ds = { ...defs, border },
+    ds: SF.Definitions = { ...defs, border },
     road = F.pose(straight);
   assert.equal(F.planBorders([road], [road], ds, ['inner']).added.length, 1);
   const full = Array.from({ length: 500 }, (_, i) => ({ ...F.pose(straight), x: i * 345 }));
@@ -413,15 +414,15 @@ test('Border placement obeys requested sides and reports the layout limit before
   assert.equal(full.length, 500);
 });
 test('Published Policar and ScaleAuto borders repeat shorter sections without changing lane length', () => {
-  const fs = require('node:fs'),
-    path = require('node:path'),
-    vm = require('node:vm'),
+  const fs: typeof import('node:fs') = require('node:fs'),
+    path: typeof import('node:path') = require('node:path'),
+    vm: typeof import('node:vm') = require('node:vm'),
     ctx: { window: Record<string, any> } = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), ctx);
   const ds = Object.fromEntries(
-    ctx.window.TRACK_PACKS.flatMap(p => p.pieces)
-      .filter(d => d.parameters)
-      .map(d => [d.id, F.validateDefinition(JSON.parse(JSON.stringify(d)))])
+    ctx.window.TRACK_PACKS.flatMap((p: { pieces: Record<string, any>[] }) => p.pieces)
+      .filter((d: Record<string, any>) => d.parameters)
+      .map((d: Record<string, any>) => [d.id, F.validateDefinition(JSON.parse(JSON.stringify(d)))])
   );
   for (const id of ['policar:P009', 'scaleauto:SC-10008']) {
     const road = F.pose(ds[id]),

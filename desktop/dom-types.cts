@@ -3,14 +3,14 @@
 // knows `$('power-metres')` is an <input> and `$('help-dialog')` a <dialog>.
 //   node desktop/dom-types.cts           rewrite the file
 //   node desktop/dom-types.cts --check   fail if the file is out of date (part of `npm run typecheck`)
-const fs = require('node:fs');
-const path = require('node:path');
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'app', 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
 const target = path.join(root, 'app', 'dom-ids.d.ts');
 
-const ids = new Map();
+const ids = new Map<string, string>();
 for (const m of html.matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)) {
   const id = /\sid\s*=\s*"([^"]+)"/.exec(m[2])?.[1];
   if (!id) continue;
@@ -19,9 +19,9 @@ for (const m of html.matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)) {
 }
 // Named controls of each <form id="…">, so `$('piece-form').elements.lengthMm` is known to be an <input>.
 // A name used by several controls (radio buttons) is a RadioNodeList, as in the browser.
-const forms = new Map();
+const forms = new Map<string, Map<string, string>>();
 for (const m of html.matchAll(/<form\b[^>]*\sid\s*=\s*"([^"]+)"[^>]*>([\s\S]*?)<\/form>/g)) {
-  const named = new Map();
+  const named = new Map<string, string>();
   for (const c of m[2].matchAll(/<(input|select|textarea|button|output|fieldset)\b([^>]*)>/g)) {
     const name = /\sname\s*=\s*"([^"]+)"/.exec(c[2])?.[1];
     if (name) named.set(name, named.has(name) ? 'RadioNodeList' : `SF.Tag<'${c[1]}'>`);
@@ -29,7 +29,7 @@ for (const m of html.matchAll(/<form\b[^>]*\sid\s*=\s*"([^"]+)"[^>]*>([\s\S]*?)<
   forms.set(m[1], named);
 }
 const byName = ([a]: [string, ...unknown[]], [b]: [string, ...unknown[]]) => (a < b ? -1 : a > b ? 1 : 0);
-const key = k => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : `'${k}'`);
+const key = (k: string) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : `'${k}'`);
 const lines = [...ids]
   .sort(byName)
   .map(([id, tag]) => (forms.has(id) ? `    '${id}': SF.FormWith<Forms['${id}']>;` : `    '${id}': SF.Tag<'${tag}'>;`));

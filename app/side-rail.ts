@@ -9,7 +9,7 @@
 //   });
 //   rail.select(key);  rail.current();  rail.count(key, 12);
 
-const ICONS = {
+const ICONS: Record<string, string> = {
   ruler: '<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>',
   palette:
     '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-.9-.7-1.3-.7-2.1 0-.8.6-1.4 1.5-1.4H17a4 4 0 0 0 4-4C21 6.7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>',
@@ -22,7 +22,7 @@ const ICONS = {
   share:
     '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/>',
 };
-const icon = name =>
+const icon = (name: string) =>
   `<svg class="rail-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
 /** One section in the rail: its key, label, optional icon and the page elements it shows. */
@@ -110,8 +110,8 @@ function mount(
     list.append(box);
   }
 
-  let active = null;
-  function select(key, fromUser = false) {
+  let active: string | null = null;
+  function select(key: string, fromUser = false) {
     const item = items.find(i => i.key === key) || items[0];
     active = item.key;
     const visible = new Set(item.sections.filter(Boolean));
@@ -133,7 +133,7 @@ function mount(
   } catch {}
   select(saved || initial);
   // A small number on the right of an item (for example how many packs it shows).
-  function count(key, value) {
+  function count(key: string, value: string | number | null) {
     const badge = buttons.get(key)?.querySelector('.rail-count');
     if (!badge) return;
     badge.hidden = value == null || value === '';

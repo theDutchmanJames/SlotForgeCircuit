@@ -6,7 +6,7 @@
 import * as Menus from './menus.ts';
 
 const $ = (id => document.getElementById(id) as any) as <K extends string>(id: K) => SF.ById<K>;
-const ICONS = {
+const ICONS: Record<string, string> = {
   pointer: '<path d="M6 3l12 9-5 1 3 6-3 1-3-6-4 4z"/>',
   sheet: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
   stairs: '<path d="M3 20h5v-5h5v-5h5V5h3"/>',
@@ -21,16 +21,16 @@ const ICONS = {
   hideRight: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/><path d="m9 10 2 2-2 2"/>',
   full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
 };
-const icon = (name, cls = 'bl-ico') =>
+const icon = (name: string, cls = 'bl-ico') =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
-const load = (key, fallback) => {
+const load = <T>(key: string, fallback: T): T => {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? fallback;
   } catch {
     return fallback;
   }
 };
-const store = (key, value) => {
+const store = (key: string, value: unknown) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {}
@@ -71,7 +71,7 @@ function toolsMenu() {
   const all = [
     ...(document.querySelectorAll('#planning-tools button, .selection-tools button') as NodeListOf<HTMLButtonElement>),
   ];
-  const find = text => all.find(b => b.textContent.trim() === text);
+  const find = (text: string) => all.find(b => b.textContent.trim() === text);
   for (const [label, names] of GROUPS) {
     const found = names.map(find).filter(Boolean);
     if (!found.length) continue;
@@ -116,11 +116,28 @@ function toolsMenu() {
 
 // ---------------------------------------------------------------- Inspector rail
 
-let railView = null;
+/** The inspector rail: shows one section at a time. */
+export interface RailView {
+  select(key: string, fromUser?: boolean): string;
+  /** Shows the section that holds the element with this id. */
+  reveal(id: string): void;
+  current(): string | null;
+  nav: HTMLElement;
+  body: HTMLDivElement;
+  hide: HTMLButtonElement;
+}
+/** The two sidebars: hide or show each, or both at once. */
+export interface Panels {
+  toggle(): void;
+  set(left: boolean, right: boolean): void;
+  state: { left: boolean; right: boolean };
+}
+
+let railView: RailView | null = null;
 function inspectorRail() {
   const insp = document.querySelector('#builder-view .inspector');
   if (!insp || insp.classList.contains('has-insp-rail')) return null;
-  const sec = sel => insp.querySelector(sel)?.closest('section');
+  const sec = (sel: string) => insp.querySelector(sel)?.closest('section');
   const items = [
     { key: 'sheet', text: 'Track sheet', icon: 'sheet', el: $('track-sheet') },
     { key: 'selection', text: 'Selected piece', icon: 'pointer', el: $('inspector-selection') },
@@ -158,7 +175,7 @@ function inspectorRail() {
   nav.append(list, hide);
   insp.append(nav, body);
 
-  const buttons = new Map<any, any>();
+  const buttons = new Map<string, HTMLButtonElement>();
   for (const item of items) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -196,14 +213,14 @@ function inspectorRail() {
     if (summary && summary.parentElement.matches('.inspector-folder')) e.preventDefault();
   });
 
-  let active = null;
-  function select(key, fromUser = false) {
+  let active: string | null = null;
+  function select(key: string, fromUser = false) {
     const item = items.find(i => i.key === key && !buttons.get(i.key).hidden) || items[0];
     active = item.key;
     if (item.tune) $('tab-tune')?.click();
     else $('tab-layout')?.click();
     for (const i of items) if (!i.tune) i.el.classList.toggle('rail-off', i !== item);
-    for (const folder of item.el.querySelectorAll('details.inspector-folder')) folder.open = true;
+    for (const folder of item.el.querySelectorAll<HTMLDetailsElement>('details.inspector-folder')) folder.open = true;
     for (const [k, b] of buttons) {
       b.setAttribute('aria-selected', String(k === active));
       b.tabIndex = k === active ? 0 : -1;
@@ -215,7 +232,7 @@ function inspectorRail() {
   followRouted();
   select(load('slotforge.inspector-rail.v1', 'sheet'));
   // Shows the rail section that holds an element (for example a folder opened from a menu).
-  const reveal = id => {
+  const reveal = (id: string) => {
     const target = $(id),
       item = target && items.find(i => i.el.contains(target));
     if (item) select(item.key);
@@ -226,13 +243,13 @@ function inspectorRail() {
 
 // ---------------------------------------------------------------- Sidebars
 
-let panels = null;
+let panels: Panels | null = null;
 function sidebars() {
   const editor = $('builder-view'),
     canvas = editor?.querySelector('.canvas-wrap');
   if (!editor || !canvas || panels) return panels;
   const state = Object.assign({ left: true, right: true }, load('slotforge.builder-panels.v1', {}));
-  const edge = (side, label) => {
+  const edge = (side: 'left' | 'right', label: string) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `edge-tab edge-${side}`;
@@ -270,7 +287,7 @@ function sidebars() {
     full.setAttribute('aria-pressed', String(!state.left && !state.right));
     store('slotforge.builder-panels.v1', state);
   }
-  const set = (left, right) => {
+  const set = (left: boolean, right: boolean) => {
     state.left = left;
     state.right = right;
     apply();
@@ -295,7 +312,7 @@ function mount() {
 }
 
 export const toggleSidebars = () => panels?.toggle();
-export const reveal = id => {
+export const reveal = (id: string) => {
   if (panels && !panels.state.right) panels.set(panels.state.left, true);
   railView?.reveal(id);
 };

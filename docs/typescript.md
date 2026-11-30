@@ -9,7 +9,8 @@ at each stage.
 | 2     | ES modules (`import` / `export`), bundled for the page        | done  |
 | 3     | Rename the app files to `.ts`                                 | done  |
 | 4     | Desktop shell, installer, track-pack tools and tests to `.ts` | done  |
-| 5     | Stricter rules (`noImplicitAny`, `strictNullChecks`)          | next  |
+| 5a    | `noImplicitAny`: every value has a type                       | done  |
+| 5b    | `strictNullChecks` and the rest of `strict`                   | next  |
 
 Every source file is TypeScript now. The only JavaScript left is generated or third-party: `app/catalogue.js` (pack
 data), `track-packs/custom-library.js` (data), `app/vendor/` (jsPDF and fonts) and the build output.
@@ -75,7 +76,13 @@ This runs the TypeScript compiler (`tsc -p tsconfig.json`) in check-only mode; n
 - Elements found by selector or made by script are typed where they're used:
   `host.querySelectorAll('[data-piece]') as NodeListOf<HTMLElement>`. In `app.ts`, `nearest(e, selector)` finds the
   element an event happened on.
-- The settings are loose for now (`strict` is off), so values with no known type are allowed.
+- `noImplicitAny` is on: every parameter and variable has a type. Raw input that a function validates (file
+  contents, JSON, saved data) is `any` on purpose; elsewhere `any` is rare. `strictNullChecks` is still off.
+- A `.cts` file shares its types with `export type` (erased) and imports others with `import type`. Its `require()` of
+  an app module is typed with `const F: typeof import('./core.ts') = require('./core.ts')`.
+- Numbers written to text properties (`input.value`, `setAttribute`) are cast `as unknown as string` for now: `String()`
+  would differ from the browser for `null`. Once `strictNullChecks` shows which values cannot be empty, they become
+  `String()`.
 
 **How the renames were checked:** every `.ts` and `.cts` file, compiled back to JavaScript, matches the JavaScript it
 replaced, apart from deliberate changes with the same result: a `String()` the browser applied anyway, `dist(a, b)` for

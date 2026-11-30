@@ -1,13 +1,55 @@
 // Runs only in the storage worker. Geometry stays portable JSON; library queries
 // read small indexed summaries instead of reconstructing unrelated designs.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  crypto = require('node:crypto');
-const { DatabaseSync } = require('node:sqlite'),
-  L = require('./legacy-disk-store.cts'),
-  CP = require('./custom-packs.ts'),
-  DL = require('./design-library.ts'),
-  I = require('./integration.ts');
+import type { CustomPack } from './custom-packs.ts';
+import type { DatabaseSync as Database, SQLInputValue, StatementSync } from 'node:sqlite';
+import type {
+  LegacyStoreModule,
+  WorkspaceState,
+  WorkspaceTransfer,
+  CurrentRecord,
+  PacksRecord,
+  PackLibraryData,
+  DesignRecord,
+  TrashRecord,
+  StorageError,
+} from './legacy-disk-store.cts';
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto');
+const { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite'),
+  L: LegacyStoreModule = require('./legacy-disk-store.cts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
+  DL: typeof import('./design-library.ts') = require('./design-library.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts');
+
+// What the records table holds, by kind. The packs are kept a row per pack and per piece.
+type PackLibraryHead = Omit<PacksRecord, 'data'> & { data: Omit<PackLibraryData, 'packs'>; order: string[] };
+type StoredPack = Omit<PackLibraryData['packs'][number], 'pieces'> & { pieceOrder: string[] };
+type Records = {
+  current: CurrentRecord;
+  packs: PackLibraryHead;
+  pack: StoredPack;
+  piece: SF.PieceDefinition;
+  design: DesignRecord;
+  trash: TrashRecord[];
+};
+type Kind = keyof Records;
+/** Reads one stored record (of the saved state, or of a previous one). */
+type RecordGetter = <K extends Kind>(kind: K, id?: string) => Records[K] | null;
+/** A changed row, kept in the history for recovery: its JSON before the change. */
+type Change = { kind: Kind; id: string; before: string | null };
+/** A row of the selected columns: each query knows its own. */
+type Row = Record<string, any>;
+interface Statement {
+  get(...values: SQLInputValue[]): Row | undefined;
+  all(...values: SQLInputValue[]): Row[];
+  run(...values: SQLInputValue[]): unknown;
+}
+type LegacyStamp = { size: number; mtime: number; ctime: number; ino: number };
+/** What a first start found and moved from the older JSON workspace. */
+export type MigrationResult = { migrated: boolean; tracks: number; packs: number; pieces: number; current: boolean };
+/** What `require('./sqlite-store.cts')` returns. */
+export type SqliteStoreModule = { run: typeof run; release: typeof release; MAX_DATA: number; MAX_TRACKS: number };
 const FORMAT = 1,
   APP = 0x53464349,
   MAX_DATA = 200 * 1024 * 1024,
@@ -15,27 +57,27 @@ const FORMAT = 1,
 const uid = () => crypto.randomUUID(),
   json = JSON.stringify,
   parse = JSON.parse;
-function fail(message, status = 400) {
+function fail(message: string, status = 400): never {
   throw Object.assign(Error(message), { status });
 }
 // Compiled statements, kept per open database. Compiling the same few checks again took about
 // two thirds of a small request; a statement is finished together with its database.
-const compiled = new WeakMap();
-function sql(db, text) {
+const compiled = new WeakMap<Database, Map<string, StatementSync>>();
+function sql(db: Database, text: string): Statement {
   let statements = compiled.get(db);
   if (!statements) compiled.set(db, (statements = new Map()));
   let statement = statements.get(text);
   if (!statement) statements.set(text, (statement = db.prepare(text)));
   return statement;
 }
-function summary(r) {
+function summary(r: DesignRecord) {
   return DL.summarize(r);
 }
 // Older workspaces keep v1 summaries: fill in the new card facts once, without touching the
 // designs themselves (the summary column is not part of the workspace size or history).
 // Once per workspace per start: rows written afterwards always carry the current summary.
-const upgradedSummaries = new Set();
-function upgradeSummaries(db, file) {
+const upgradedSummaries = new Set<string>();
+function upgradeSummaries(db: Database, file: string): void {
   if (upgradedSummaries.has(file)) return;
   const stale = sql(
     db,
@@ -55,7 +97,7 @@ function upgradeSummaries(db, file) {
     throw e;
   }
 }
-function schema(db) {
+function schema(db: Database) {
   db.exec(`PRAGMA application_id=${APP}; PRAGMA user_version=${FORMAT};
  CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT NOT NULL) STRICT;
  CREATE TABLE records(kind TEXT NOT NULL,id TEXT NOT NULL,json TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',updated TEXT NOT NULL DEFAULT '',summary TEXT,PRIMARY KEY(kind,id)) STRICT;
@@ -67,7 +109,7 @@ function schema(db) {
  CREATE TRIGGER bytes_update AFTER UPDATE OF json ON records BEGIN UPDATE meta SET value=CAST(CAST(value AS INTEGER)+length(CAST(new.json AS BLOB))-length(CAST(old.json AS BLOB)) AS TEXT) WHERE key='bytes'; END;
  CREATE TRIGGER bytes_delete AFTER DELETE ON records BEGIN UPDATE meta SET value=CAST(CAST(value AS INTEGER)-length(CAST(old.json AS BLOB)) AS TEXT) WHERE key='bytes'; END;`);
 }
-function connect(file, reading = false) {
+function connect(file: string, reading = false) {
   if (!fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink())
     fail('SQLite file is not a regular file. Original retained.', 500);
   const db = new DatabaseSync(file);
@@ -83,7 +125,7 @@ function connect(file, reading = false) {
 // by another program is still refused. They share one read transaction: on its own each read
 // locks and unlocks the file, which on Windows cost more than the reads themselves.
 // With `reading` the transaction stays open for the request's own reads (run() ends it).
-function checkDatabase(db, reading = false) {
+function checkDatabase(db: Database, reading = false) {
   db.exec('BEGIN');
   let ok = false;
   try {
@@ -113,8 +155,8 @@ function checkDatabase(db, reading = false) {
 // releases it as soon as its queue is empty (release()), so an idle app never holds the file
 // open (Windows could not then move or delete the data folder). It is opened again when the
 // file on disk is a different file, and dropped after any error.
-const connections = new Map();
-function connection(file, reading = false) {
+const connections = new Map<string, { db: Database; id: string }>();
+function connection(file: string, reading = false) {
   const stat = fs.lstatSync(file, { bigint: true }),
     id = stat.dev + ':' + stat.ino,
     kept = connections.get(file);
@@ -131,7 +173,7 @@ function connection(file, reading = false) {
   connections.set(file, { db, id });
   return db;
 }
-function forget(file) {
+function forget(file: string) {
   const kept = connections.get(file);
   if (!kept) return;
   connections.delete(file);
@@ -139,25 +181,25 @@ function forget(file) {
     kept.db.close();
   } catch {}
 }
-function record(db, kind, id = '') {
+function record<K extends Kind>(db: Database, kind: K, id = ''): Records[K] | null {
   const row = sql(db, 'SELECT json FROM records WHERE kind=? AND id=?').get(kind, id);
   return row ? parse(row.json) : null;
 }
-function meta(db, key) {
+function meta(db: Database, key: string) {
   const row = sql(db, 'SELECT value FROM meta WHERE key=?').get(key);
   return row ? parse(row.value) : null;
 }
-function setMeta(db, key, value) {
+function setMeta(db: Database, key: string, value: unknown) {
   sql(db, 'INSERT INTO meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, json(value));
 }
-function write(db, kind, id, value, changes?, { keepPreview = false } = {}) {
+function write(db: Database, kind: Kind, id: string, value: unknown, changes?: Change[], { keepPreview = false } = {}) {
   const old = sql(db, 'SELECT json FROM records WHERE kind=? AND id=?').get(kind, id)?.json ?? null,
     text = value === null ? null : json(value);
   if (old === text) return false;
   if (changes) changes.push({ kind, id, before: old });
   if (text === null) sql(db, 'DELETE FROM records WHERE kind=? AND id=?').run(kind, id);
   else {
-    const s = kind === 'design' ? summary(value) : null;
+    const s = kind === 'design' ? summary(value as DesignRecord) : null;
     sql(
       db,
       'INSERT INTO records(kind,id,json,title,updated,summary) VALUES(?,?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET json=excluded.json,title=excluded.title,updated=excluded.updated,summary=excluded.summary'
@@ -167,7 +209,7 @@ function write(db, kind, id, value, changes?, { keepPreview = false } = {}) {
   if (kind === 'design' && !keepPreview) sql(db, 'DELETE FROM previews WHERE id=?').run(id);
   return true;
 }
-function assemblePacks(get) {
+function assemblePacks(get: RecordGetter): PacksRecord | null {
   const head = get('packs');
   if (!head) return null;
   const { order, ...rest } = head;
@@ -192,10 +234,10 @@ function assemblePacks(get) {
   };
 }
 // All packs and pieces in two queries, instead of one query per pack and per piece.
-function getPacks(db) {
+function getPacks(db: Database) {
   const head = record(db, 'packs');
   if (!head) return null;
-  const rows = { pack: new Map(), piece: new Map() };
+  const rows: Record<string, Map<string, string>> = { pack: new Map(), piece: new Map() };
   for (const row of sql(db, "SELECT kind,id,json FROM records WHERE kind IN ('pack','piece')").all())
     rows[row.kind].set(row.id, row.json);
   return assemblePacks((kind, id = '') => {
@@ -204,26 +246,26 @@ function getPacks(db) {
     return text === undefined ? null : parse(text);
   });
 }
-function writePacks(db, r, changes?) {
-  const keep = { pack: new Set(), piece: new Set() };
+function writePacks(db: Database, r: PacksRecord | null, changes?: Change[]) {
+  const keep: Record<string, Set<string>> = { pack: new Set(), piece: new Set() };
   if (r) {
     for (const p of r.data.packs) {
       keep.pack.add(p.id);
       const { pieces, ...body } = p;
-      write(db, 'pack', p.id, { ...body, pieceOrder: pieces.map(d => d.id) }, changes);
+      write(db, 'pack', p.id, { ...body, pieceOrder: pieces.map((d: SF.PieceDefinition) => d.id) }, changes);
       for (const d of pieces) {
         keep.piece.add(d.id);
         write(db, 'piece', d.id, d, changes);
       }
     }
     const { packs, ...data } = r.data;
-    write(db, 'packs', '', { ...r, data, order: packs.map(p => p.id) }, changes);
+    write(db, 'packs', '', { ...r, data, order: packs.map((p: CustomPack) => p.id) }, changes);
   } else write(db, 'packs', '', null, changes);
-  for (const kind of ['pack', 'piece'])
+  for (const kind of ['pack', 'piece'] as const)
     for (const row of sql(db, 'SELECT id FROM records WHERE kind=?').all(kind))
       if (!keep[kind].has(row.id)) write(db, kind, row.id, null, changes);
 }
-function read(db) {
+function read(db: Database): WorkspaceState {
   return {
     ...meta(db, 'workspace'),
     current: record(db, 'current'),
@@ -234,7 +276,7 @@ function read(db) {
     trash: record(db, 'trash') || [],
   };
 }
-function seed(db, state) {
+function seed(db: Database, state: WorkspaceState) {
   const { current, packs, designs, trash, ...head } = state;
   setMeta(db, 'workspace', head);
   write(db, 'current', '', current);
@@ -242,11 +284,11 @@ function seed(db, state) {
   for (const r of designs) write(db, 'design', r.id, r);
   write(db, 'trash', '', trash);
 }
-function same(a, b) {
+function same(a: unknown, b: unknown) {
   return I.canonical(a) === I.canonical(b);
 }
-const legacyChecks = new Map();
-function legacyStamp(directory) {
+const legacyChecks = new Map<string, { stamp: LegacyStamp; digest: string }>();
+function legacyStamp(directory: string): LegacyStamp | null {
   const file = path.join(directory, 'workspace.json');
   if (!fs.existsSync(file)) return null;
   const s = fs.lstatSync(file);
@@ -254,13 +296,13 @@ function legacyStamp(directory) {
     fail('The preserved JSON workspace is invalid. Original retained.', 500);
   return { size: s.size, mtime: s.mtimeMs, ctime: s.ctimeMs, ino: s.ino };
 }
-function legacyDigest(directory) {
+function legacyDigest(directory: string) {
   return crypto
     .createHash('sha256')
     .update(fs.readFileSync(path.join(directory, 'workspace.json')))
     .digest('hex');
 }
-function ensureLegacyDigest(db, directory) {
+function ensureLegacyDigest(db: Database, directory: string) {
   if (sql(db, "SELECT 1 FROM meta WHERE key='legacyDigest'").get()) return;
   // Compatibility with the first, unreleased SQLite implementation: only bless
   // an original file whose old stamp still matches. Never approve changed data.
@@ -271,7 +313,7 @@ function ensureLegacyDigest(db, directory) {
   if (!old && now) fail('An older Circuit copy created a JSON workspace. Keep both copies for recovery.', 409);
   setMeta(db, 'legacyDigest', now ? legacyDigest(directory) : null);
 }
-function guardLegacy(db, directory) {
+function guardLegacy(db: Database, directory: string) {
   const expected = meta(db, 'legacyDigest'),
     stamp = legacyStamp(directory);
   // SQLite is self-contained. Removing an old recovery copy does not erase or
@@ -291,8 +333,8 @@ function guardLegacy(db, directory) {
   while (legacyChecks.size > 16) legacyChecks.delete(legacyChecks.keys().next().value);
 }
 
-async function init(directory) {
-  let migrationResult = null;
+async function init(directory: string) {
+  let migrationResult: MigrationResult | null = null;
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   if (fs.lstatSync(directory).isSymbolicLink()) fail('The data directory must not be a symbolic link.', 500);
   const file = path.join(directory, 'workspace.sqlite'),
@@ -371,7 +413,7 @@ async function init(directory) {
           migrated: sourceDigest !== null,
           tracks: state.designs.length,
           packs: state.packs?.data.packs.length || 0,
-          pieces: state.packs?.data.packs.reduce((n, p) => n + p.pieces.length, 0) || 0,
+          pieces: state.packs?.data.packs.reduce((n: number, p: CustomPack) => n + p.pieces.length, 0) || 0,
           current: !!state.current,
         };
         try {
@@ -398,11 +440,11 @@ async function init(directory) {
   }
   return migrationResult;
 }
-function check(r, expected) {
+function check(r: { revision: string } | null, expected: string | null | undefined) {
   if ((r?.revision || null) !== (expected ?? null))
     fail('This file changed in another window. Reload before saving, or export your current work as JSON.', 409);
 }
-function trimTrash(db, changes) {
+function trimTrash(db: Database, changes: Change[]) {
   const bytes = Number(meta(db, 'bytes'));
   if (bytes <= MAX_DATA) return;
   const old = record(db, 'trash') || [];
@@ -414,10 +456,10 @@ function trimTrash(db, changes) {
   }
   if (count) write(db, 'trash', '', old.slice(count), changes);
 }
-function transaction(db, fn) {
+function transaction<T>(db: Database, fn: (changes: Change[]) => T): T {
   db.exec('BEGIN IMMEDIATE');
   try {
-    const changes = [],
+    const changes: Change[] = [],
       before = meta(db, 'workspace'),
       value = fn(changes);
     if (changes.length) {
@@ -445,7 +487,7 @@ function transaction(db, fn) {
     throw e;
   }
 }
-function transfer(s) {
+function transfer(s: WorkspaceState): WorkspaceTransfer {
   if (s.current) L.cleanLayout(s.current.data);
   if (s.packs) CP.read(s.packs.data);
   for (const r of s.designs) L.cleanLayout(r.layout);
@@ -475,7 +517,7 @@ function options(o: { offset?: unknown; limit?: unknown; query?: unknown } = {})
 }
 // SQLite's own errors (a damaged or unreadable file) get the recovery advice, also when they
 // come from opening the file rather than from a request.
-function storageError(e) {
+function storageError(e: StorageError) {
   if (e.code?.startsWith('ERR_SQLITE') || /database.*(malformed|encrypted)|not a database/i.test(e.message))
     return Object.assign(
       Error('Cannot read or write the SQLite workspace. Original retained; restore a verified backup. ' + e.message),
@@ -483,7 +525,7 @@ function storageError(e) {
     );
   return e;
 }
-async function run(directory, method, args) {
+async function run(directory: string, method: string, args: any[]) {
   const file = path.join(directory, 'workspace.sqlite');
   if (method === 'init') {
     forget(file);
@@ -590,7 +632,7 @@ async function run(directory, method, args) {
         if (row.before === null) rows.delete(key);
         else rows.set(key, row.before);
       }
-      const get = (kind, id = '') => {
+      const get = (kind: Kind, id = '') => {
         const value = rows.get(json([kind, id]));
         return value === undefined ? null : parse(value);
       };
@@ -721,7 +763,7 @@ async function run(directory, method, args) {
         let added = 0,
           skipped = 0,
           packCount = 0;
-        const existing = sql(db, "SELECT json FROM records WHERE kind='design'")
+        const existing: DesignRecord[] = sql(db, "SELECT json FROM records WHERE kind='design'")
             .all()
             .map(r => parse(r.json)),
           signatures = new Set(existing.map(r => r.importSignature || L.layoutSignature(r.layout))),
@@ -756,7 +798,8 @@ async function run(directory, method, args) {
         const target = CP.read(getPacks(db)?.data);
         for (const p of packs.packs) {
           const pack = CP.exportPack(p);
-          if (target.packs.some(t => L.packSignature(CP.exportPack(t)) === L.packSignature(pack))) continue;
+          if (target.packs.some((t: CustomPack) => L.packSignature(CP.exportPack(t)) === L.packSignature(pack)))
+            continue;
           target.packs.push({ ...CP.importPack(pack, target), inLibrary: p.inLibrary });
           packCount++;
         }
@@ -777,7 +820,7 @@ async function run(directory, method, args) {
     if (failed) forget(file);
   }
 }
-function release(directory) {
+function release(directory: string) {
   forget(path.join(directory, 'workspace.sqlite'));
 }
 module.exports = { run, release, MAX_DATA, MAX_TRACKS };

@@ -2,8 +2,20 @@ import { jsPDF as jsPDF, fonts as fonts } from './pdf-library.ts';
 import * as C from './cad-export.ts';
 import * as P from './table-panel-export.ts';
 
-function create(prepared, { stock = null } = {}) {
-  const mm = v => String(Number(v.toFixed(3)));
+/** A board or placed panel drawn on a page; number labels it (P1, P2 …). */
+interface PanelBox {
+  x: number;
+  y: number;
+  lengthMm: number;
+  widthMm: number;
+  number?: number;
+}
+
+function create(
+  prepared: P.PreparedPanels,
+  { stock = null }: { stock?: ReturnType<typeof P.stock> | null } = {}
+): { bytes: ArrayBuffer; pages: number } {
+  const mm = (v: number) => String(Number(v.toFixed(3)));
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -11,18 +23,18 @@ function create(prepared, { stock = null } = {}) {
     compress: true,
     putOnlyUsedFonts: true,
   });
-  for (const style of ['regular', 'bold']) {
+  for (const style of ['regular', 'bold'] as const) {
     const name = 'NotoSans-' + style + '.ttf';
     doc.addFileToVFS(name, fonts[style]);
     doc.addFont(name, 'NotoSans', style === 'regular' ? 'normal' : 'bold');
   }
-  const text = (value, x, y, size = 10, bold = false) => {
+  const text = (value: string | string[], x: number, y: number, size = 10, bold = false) => {
     doc.setFont('NotoSans', bold ? 'bold' : 'normal');
     doc.setFontSize(size);
     doc.setTextColor(35, 43, 50);
     doc.text(Array.isArray(value) ? value : String(value), x, y);
   };
-  function page(title, subtitle) {
+  function page(title: string, subtitle: string) {
     text('SLOTFORGE CIRCUIT / TABLE PANELS', 14, 14, 8, true);
     doc.setFont('NotoSans', 'bold');
     doc.setFontSize(15);
@@ -33,7 +45,7 @@ function create(prepared, { stock = null } = {}) {
     doc.setDrawColor(210, 215, 220);
     doc.line(14, 46, 283, 46);
   }
-  function scene(paths, bounds, boards = []) {
+  function scene(paths: C.CadPath[], bounds: number[], boards: PanelBox[] = []) {
     const scale = Math.min(263 / Math.max(1, bounds[2]), 123 / Math.max(1, bounds[3])),
       ox = 148.5 - (bounds[2] * scale) / 2 - bounds[0] * scale,
       oy = 111 - (bounds[3] * scale) / 2 - bounds[1] * scale;
@@ -44,7 +56,7 @@ function create(prepared, { stock = null } = {}) {
       doc.rect(ox + b.x * scale, oy + b.y * scale, b.lengthMm * scale, b.widthMm * scale, 'FD');
     }
     for (const p of paths) {
-      const colour = C.layers[p.layer]?.color || '#444444';
+      const colour = C.layers[p.layer as C.LayerId]?.color || '#444444';
       doc.setDrawColor(colour);
       doc.setLineWidth(p.layer === 'TABLE' ? 0.35 : 0.15);
       const points = [p.points[0]];

@@ -1,12 +1,14 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
-  I = require('./integration.ts'),
-  CP = require('./custom-packs.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
   PL = F.PlasticLanes;
+import type { LaneRoute } from './core.ts';
 const straight = { type: 'straight', lengthMm: 600, widthMm: 400, laneCount: 4, laneSpacingMm: 90 },
   curve = { type: 'curve', innerRadiusMm: 400, angleDeg: 180, widthMm: 400, laneCount: 4, laneSpacingMm: 90 };
-const def = p =>
+// Raw parameters, checked by validateDefinition.
+const def = (p: Record<string, any>) =>
   F.validateDefinition({
     id: 'custom:lane-test',
     name: 'Lane test',
@@ -14,9 +16,13 @@ const def = p =>
     family: 'custom',
     parameters: p,
   });
-const adjust = (p, mode = 'squeeze', spacingMm = 70, anchor = p.type === 'curve' ? 'inner' : 'centre') =>
-  def({ ...p, laneAdjustment: { version: 1, mode, spacingMm, anchor } });
-for (const p of [straight, curve] as Record<string, any>[])
+const adjust = (
+  p: Record<string, any>,
+  mode = 'squeeze',
+  spacingMm = 70,
+  anchor = p.type === 'curve' ? 'inner' : 'centre'
+) => def({ ...p, laneAdjustment: { version: 1, mode, spacingMm, anchor } });
+for (const p of [straight, curve] as SF.PieceParameters[])
   for (const mode of ['squeeze', 'spread'])
     test(`${p.type} ${mode}: only slot geometry changes, with tangent joins and midpoint peak`, () => {
       const old = def(p),
@@ -69,7 +75,7 @@ test('invalid, unsupported, outside-road and overlapping lane changes fail clear
     { ...good, unexpected: true },
     { ...good, anchor: 'wrong' },
     { ...good, mode: 'squeeze' },
-  ])
+  ] as any[]) // deliberately malformed lane adjustments
     assert.throws(() => def({ ...straight, laneAdjustment: bad }));
   assert.throws(() => adjust(straight, 'spread', 200), /leave the road/);
   assert.throws(() => adjust(straight, 'squeeze', 7), /room between/);
@@ -88,16 +94,21 @@ test('corner spread keeps the inner lane round, mirrored world routes retain the
     radius = curve.innerRadiusMm + PL.info(curve).offsets[0];
   for (const p of r.points) assert.ok(Math.abs(Math.hypot(...p) - radius) < 1e-5);
   const p = { ...F.pose(d), x: 150, angle: 32, flip: true },
-    net = F.worldSegments({ sections: [{ pieceId: p.id, laneIndex: 0, reverse: true }] }, [p], { [d.id]: d });
+    net = F.worldSegments(
+      // only the fields worldSegments reads
+      { sections: [{ pieceId: p.id, laneIndex: 0, reverse: true }] } as Pick<LaneRoute, 'sections'>,
+      [p],
+      { [d.id]: d }
+    );
   assert.equal(net[0].lengthMm, r.lengthMm);
   assert.deepEqual(net[0].points[0], F.point(d.geometry.lanePaths[0].end, p));
-  assert.ok(net[0].curvaturesPerMm.every(k => k > 0));
+  assert.ok(net[0].curvaturesPerMm.every((k: number) => k > 0));
 });
 test('layout round trip, route identity, timing offset and reverse animation use adjusted slots', () => {
   const raw = structuredClone(require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json')),
     before = I.prepare(raw),
-    old = raw.definitions.find(d => d.parameters.type === 'straight'),
-    piece = raw.pieces.find(p => p.definitionId === old.id),
+    old = raw.definitions.find((d: SF.PieceDefinition) => d.parameters.type === 'straight'),
+    piece = raw.pieces.find((p: SF.PlacedPiece) => p.definitionId === old.id),
     variant = { ...adjust(old.parameters, 'squeeze', 80), family: old.family };
   raw.definitions.push(variant);
   piece.definitionId = variant.id;
@@ -119,7 +130,9 @@ test('layout round trip, route identity, timing offset and reverse animation use
   const model = F.validateLayout(out),
     net = I.network(model.pieces, model.definitions);
   for (const route of net.routes) {
-    const offset = I.offsets(net, state.startFinish).find(o => o.routeId === route.id).offsetMm,
+    const offset = I.offsets(net, state.startFinish).find(
+        (o: { routeId: string; offsetMm: number }) => o.routeId === route.id
+      ).offsetMm,
       q = I.atTravel(route, 0, offset),
       reverse = I.atTravel(route, 0, offset, -1);
     assert.ok(Number.isFinite(q.x) && Number.isFinite(reverse.curvature));

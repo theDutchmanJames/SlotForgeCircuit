@@ -1,7 +1,9 @@
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
-const I = require('../../app/integration.ts');
+const I: typeof import('../../app/integration.ts') = require('../../app/integration.ts');
+// prepare() adds preparedGeometry unless asked not to (its third argument).
+type Prepared = Extract<ReturnType<typeof I.prepare>, { preparedGeometry: unknown }>;
 const root = path.join(__dirname, 'v1-fixtures'),
   expected = JSON.parse(fs.readFileSync(path.join(root, 'expected-results.json')));
 let passed = 0;
@@ -13,7 +15,7 @@ for (const [name, want] of Object.entries(expected.files as Record<string, any>)
     continue;
   }
   const imported = I.importLayout(raw),
-    out = I.prepare(raw, imported.state);
+    out = I.prepare(raw, imported.state) as Prepared;
   assert.equal(out.preparedGeometry.closed, want.closed, name);
   const lengths = out.track.lanes.map(l => l.lengthMm);
   assert.equal(lengths.length, want.lengthsMm.length);

@@ -1,9 +1,9 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  P = require('./preview-car.ts'),
-  F = require('./core.ts'),
-  I = require('./integration.ts'),
-  DL = require('./design-library.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  P: typeof import('./preview-car.ts') = require('./preview-car.ts'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  DL: typeof import('./design-library.ts') = require('./design-library.ts');
 test('Scale presets use physical millimetres from the declared reference car', () => {
   assert.deepEqual(P.settings(), { version: 1, scale: '1:32' });
   for (const scale of ['1:32', '1:24', '1:42', '1:64']) {

@@ -10,16 +10,19 @@
 // exit wipes that shared folder, so opening the portable while it is already running deleted the
 // running copy's files ("Cannot find module …disk-store.cts"). electron-builder documents `false`
 // for this, but 26.x treats `false` like unset; `true` is what reaches the per-launch folder.
-const fs = require('node:fs');
-const path = require('node:path');
-const crypto = require('node:crypto');
-const { spawnSync } = require('node:child_process');
+import type { SpawnSyncOptions } from 'node:child_process';
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
+const crypto: typeof import('node:crypto') = require('node:crypto');
+const { spawnSync }: typeof import('node:child_process') = require('node:child_process');
 
+/** electron-builder's name for an operating system. */
+type Target = 'win' | 'mac' | 'linux';
 const root = path.resolve(__dirname, '..');
-const PLATFORMS = { win32: 'win', darwin: 'mac', linux: 'linux' };
-const NAMES = { win: 'Windows', mac: 'macOS', linux: 'Linux' };
+const PLATFORMS: Partial<Record<NodeJS.Platform, Target>> = { win32: 'win', darwin: 'mac', linux: 'linux' };
+const NAMES: Record<Target, string> = { win: 'Windows', mac: 'macOS', linux: 'Linux' };
 
-function options(args) {
+function options(args: string[]) {
   const platform = PLATFORMS[process.platform];
   const result = { platform, quick: false, help: false, arch: platform === 'mac' ? 'universal' : process.arch };
   while (args.length) {
@@ -36,7 +39,7 @@ function options(args) {
   return result;
 }
 
-function run(command, args, extra = {}) {
+function run(command: string, args: string[], extra: SpawnSyncOptions = {}) {
   // npm is a .cmd script on Windows and needs a shell; its arguments here are fixed words.
   const shell = process.platform === 'win32' && command === 'npm';
   const result = shell
@@ -48,7 +51,7 @@ function run(command, args, extra = {}) {
 }
 
 // electron-builder names Linux files with each format's own architecture label.
-function artifacts(platform, version, arch) {
+function artifacts(platform: Target, version: string, arch: string) {
   if (platform === 'win')
     return [`SlotForgeCircuit-${version}-Setup-${arch}.exe`, `SlotForgeCircuit-${version}-Portable-${arch}.exe`];
   if (platform === 'mac')
@@ -59,7 +62,7 @@ function artifacts(platform, version, arch) {
   ];
 }
 
-function build(config) {
+function build(config: ReturnType<typeof options>) {
   const { platform, arch, quick } = config;
   if (!platform) throw Error(`Unsupported operating system: ${process.platform}.`);
   if (config.help) {

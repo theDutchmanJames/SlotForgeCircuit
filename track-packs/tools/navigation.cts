@@ -1,10 +1,10 @@
 // One header template for the editor and every generated catalogue page.
 const fs = require('node:fs'),
   path = require('node:path');
-function themeTools(appPath, active?) {
+function themeTools(appPath: string, active?: string) {
   return `<div class="sf-header-tools"><a class="sf-settings-link sf-nav-link" data-section="settings" href="${appPath}#settings" aria-label="Settings"${active === 'settings' ? ' aria-current="page"' : ''}><span aria-hidden="true">⚙</span><span class="settings-label">Settings</span></a><div class="theme-switch" role="group" aria-label="Quick colour themes"><button type="button" data-theme-choice="light" aria-pressed="false"><span aria-hidden="true">☀</span> Light</button><button type="button" data-theme-choice="dark" aria-pressed="true"><span aria-hidden="true">☾</span> Dark</button></div><span class="sf-version">v${require('../../app/integration.js').VERSION}</span></div>`;
 }
-function header(appPath, packsPath, active = 'packs') {
+function header(appPath: string, packsPath: string, active = 'packs') {
   const links = [
     ['builder', 'Track Builder', appPath + '#builder'],
     ['routed', 'Routed Wood', appPath + '#routed'],
@@ -16,7 +16,7 @@ function header(appPath, packsPath, active = 'packs') {
   const assets = appPath.replace(/[^/]+$/, '../designs/brand/');
   return `<header class="sf-header"><a class="sf-brand" href="${appPath}#builder" aria-label="SlotForge Circuit"><img class="sf-app-icon" src="${appPath.replace(/[^/]+$/, 'icon.svg')}" width="42" height="42" alt="" aria-hidden="true"><span class="sf-brand-copy"><span class="sf-wordmark"><img class="sf-logo-light" src="${assets}circuit-light.svg" width="511" height="90" alt=""><img class="sf-logo-dark" src="${assets}circuit-dark.svg" width="511" height="90" alt=""></span><small>DESIGN IT. BUILD IT. RACE IT.</small></span></a><nav aria-label="Main navigation">${links.map(([id, label, url]) => `<a class="sf-nav-link" data-section="${id}" href="${url}"${id === active ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>${themeTools(appPath, active)}</header>`;
 }
-function install(directory) {
+function install(directory: string) {
   const file = path.join(directory, 'index.html'),
     app = path.relative(directory, path.resolve(__dirname, '../../app')).replaceAll('\\', '/'),
     packs = path.relative(directory, path.resolve(__dirname, '..')).replaceAll('\\', '/');
@@ -33,7 +33,7 @@ function install(directory) {
   html = themeAssets(html, app);
   fs.writeFileSync(file, html);
 }
-function themeAssets(html, app) {
+function themeAssets(html: string, app: string) {
   if (!html.includes('data-theme-choice'))
     html = html.replace(/<span class="sf-version">[^<]*<\/span>/, themeTools(app + '/index.html'));
   if (!html.includes('/theme.js'))

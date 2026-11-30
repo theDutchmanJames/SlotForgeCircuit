@@ -1,24 +1,28 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  vm = require('node:vm'),
-  path = require('node:path'),
-  F = require('./core.ts'),
-  I = require('./integration.ts'),
-  RA = require('./reference-artwork.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  vm: typeof import('node:vm') = require('node:vm'),
+  path: typeof import('node:path') = require('node:path'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  RA: typeof import('./reference-artwork.ts') = require('./reference-artwork.ts');
 const code = require('./test-source.cts').appSource('app.ts'),
   place = code.slice(code.indexOf('async function placeReference('), code.indexOf('function modify(')),
   image =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
   plan = { type: 'straight', lengthMm: 360, widthMm: 200 };
-function harness(source, { editing = false, load = async () => ({}) } = {}) {
-  const fields = new Map(),
-    added = [],
-    messages = [],
+// source: a partial definition, as the reference dialog has it before placing
+function harness(
+  source: any,
+  { editing = false, load = async () => ({}) }: { editing?: boolean; load?: () => Promise<unknown> } = {}
+) {
+  const fields = new Map<string, Record<string, any>>(),
+    added: SF.PieceDefinition[] = [],
+    messages: string[] = [],
     placed = F.pose(source),
     items = editing ? [placed] : [],
     stats = { checkpoints: 0, refreshes: 0, captures: 0 };
-  const field = id => {
+  const field = (id: string) => {
     if (!fields.has(id))
       fields.set(id, {
         value: id === 'reference-width' ? 350 : 200,
@@ -50,7 +54,7 @@ function harness(source, { editing = false, load = async () => ({}) } = {}) {
         return image;
       },
     },
-    add: d => added.push(d),
+    add: (d: SF.PieceDefinition) => added.push(d),
     checkpoint() {
       stats.checkpoints++;
     },
@@ -58,7 +62,7 @@ function harness(source, { editing = false, load = async () => ({}) } = {}) {
     refresh() {
       stats.refreshes++;
     },
-    say: m => messages.push(m),
+    say: (m: string) => messages.push(m),
   };
   vm.runInNewContext(place, context);
   return { context, added, messages, field, placed, stats };
@@ -71,7 +75,7 @@ const source = () => ({
   asset: 'local.svg',
 });
 test('Closing a reference dialog while its image loads does not place or autosave the piece', async () => {
-  let release;
+  let release: (value: unknown) => void;
   const gate = new Promise(r => (release = r)),
     h = harness(source(), { load: () => gate }),
     pending = h.context.placeReference();
@@ -85,7 +89,7 @@ test('Closing a reference dialog while its image loads does not place or autosav
   assert.equal(h.messages.length, 0);
 });
 test('A cancelled request cannot close or enable controls belonging to a newer editor', async () => {
-  let release;
+  let release: (value: unknown) => void;
   const gate = new Promise(r => (release = r)),
     h = harness(source(), { load: () => gate }),
     pending = h.context.placeReference();
@@ -131,7 +135,7 @@ test('Valid imported references without artwork can be edited and retain a visib
   assert.equal(h.field('reference-error').textContent, '');
 });
 test('Decode failures from cancelled requests stay quiet and cannot mutate a newer layout', async () => {
-  let reject;
+  let reject: (reason?: unknown) => void;
   const gate = new Promise((_, r) => (reject = r)),
     h = harness(source(), { load: () => gate }),
     pending = h.context.placeReference();

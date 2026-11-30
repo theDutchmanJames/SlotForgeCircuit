@@ -1,11 +1,19 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  vm = require('node:vm'),
-  CP = require('./custom-packs.ts'),
-  F = require('./core.ts'),
-  I = require('./integration.ts');
-function library() {
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  vm: typeof import('node:vm') = require('node:vm'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts');
+import type { CustomLibrary } from './custom-packs.ts';
+/** A stand-in page element: only what the deletion code touches. */
+interface FakeNode {
+  disabled: boolean;
+  textContent: string;
+  closed?: boolean;
+  close(): void;
+}
+function library(): CustomLibrary {
   const d = F.Routed.definition(F.Routed.settings(), { type: 'straight', lengthMm: 900 }),
     first = CP.addRouted(CP.empty(), d, { packName: 'Routed pieces' }),
     second = CP.addRouted(first.library, d, { packId: first.pack.id });
@@ -47,7 +55,7 @@ test('Stale selections and incorrect pack IDs cannot delete unrelated pieces', (
     [p.id, []],
     [p.id, [p.pieces[0].id, 'missing']],
     [p.id, [p.pieces[0].id, p.pieces[0].id]],
-  ])
+  ] as [string, string[]][])
     assert.throws(() => CP.removePieces(lib, pack, ids));
   assert.deepEqual(CP.serialize(lib), before);
 });
@@ -86,8 +94,8 @@ test('Deletion commits only after successful storage and keeps definitions for b
         p = lib.packs[1],
         defs = Object.fromEntries(p.pieces.map(d => [d.id, d])),
         before = CP.serialize(lib),
-        nodes = new Map(),
-        get = id => {
+        nodes = new Map<string, FakeNode>(),
+        get = (id: string) => {
           if (!nodes.has(id))
             nodes.set(id, {
               disabled: false,
@@ -145,8 +153,8 @@ test('Deletion commits only after successful storage and keeps definitions for b
 function deletionContext({ disk = false, stored = 'before', renderError = false } = {}) {
   const lib = library(),
     p = lib.packs[1],
-    nodes = new Map(),
-    get = id => {
+    nodes = new Map<string, FakeNode>(),
+    get = (id: string) => {
       if (!nodes.has(id))
         nodes.set(id, {
           disabled: false,
@@ -187,7 +195,7 @@ function deletionContext({ disk = false, stored = 'before', renderError = false 
     },
     localStorage: {
       getItem: () => state.stored,
-      setItem: (k, v) => {
+      setItem: (k: string, v: string) => {
         state.writes++;
         state.stored = v;
       },
@@ -200,7 +208,7 @@ function deletionContext({ disk = false, stored = 'before', renderError = false 
     renderCustomLibrary() {},
     renderTrackPacks() {},
     catalogue() {},
-    say: m => state.messages.push(m),
+    say: (m: string) => state.messages.push(m),
   };
   vm.createContext(state);
   vm.runInContext(code, state);
@@ -245,7 +253,7 @@ test('Display errors after successful deletion report that it was saved, without
 });
 test('Repeated confirmation during a pending disk write cannot submit deletion twice', async () => {
   const s = deletionContext({ disk: true });
-  let resolve;
+  let resolve: (value?: unknown) => void;
   s.DS.putPacks = () => {
     s.writes++;
     return new Promise(r => (resolve = r));

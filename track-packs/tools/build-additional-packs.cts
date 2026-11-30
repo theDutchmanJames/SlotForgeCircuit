@@ -1,27 +1,36 @@
+import type {
+  Artwork,
+  PackPiece,
+  Product,
+  PublishedDimensions,
+  Source,
+  SourceIssue,
+  TrackPack,
+} from './pack-types.d.ts';
 // Original catalogue artwork. Millimetres describe the physical pieces, never car scale.
 const fs = require('node:fs'),
   path = require('node:path'),
-  G = require('./geometry.ts'),
+  G: typeof import('./geometry.ts') = require('./geometry.ts'),
   publish = require('./design-gallery.cts');
 const base = path.resolve(__dirname, '..'),
   E = G.attrs,
   P = G.path;
-const rect = (x, y, w, h, fill, stroke = 'none') =>
+const rect = (x: number, y: number, w: number, h: number, fill: string, stroke = 'none') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}"/>`;
-const arc = (r, a) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${G.pt(r, (a * Math.PI) / 180)}`;
+const arc = (r: number, a: number) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${G.pt(r, (a * Math.PI) / 180)}`;
 type RoadOptions = { start?: boolean; cross?: boolean; squeeze?: boolean; bank?: boolean };
 function road(
-  p,
-  brand,
+  p: SF.PieceParameters,
+  brand: string,
   { start = false, cross = false, squeeze = false, bank = false }: RoadOptions = {}
-): { body: string; bounds: number[]; planning: Record<string, any> } {
+): Artwork {
   const g = G.derive(p),
     w = p.widthMm,
     L = p.lengthMm,
     curve = p.type === 'curve',
     hybrid = brand === 'hybrid',
     afx = brand === 'afx';
-  const line = y => (curve ? arc(p.innerRadiusMm + y, p.angleDeg) : `M 0 ${y} H ${L}`);
+  const line = (y: number) => (curve ? arc(p.innerRadiusMm + y, p.angleDeg) : `M 0 ${y} H ${L}`);
   let body = P(
     g.outlineSvgPath,
     hybrid ? '#272b2e' : brand === 'fleischmann' ? '#262829' : afx ? '#1c1e20' : '#303236',
@@ -32,7 +41,7 @@ function road(
     for (const [y, color] of [
       [10.5, '#2477bb'],
       [w - 10.5, '#da4149'],
-    ]) {
+    ] as [number, string][]) {
       body += P(line(y), 'none', '#eeeae4', 21);
       const length = curve ? ((p.innerRadiusMm + y) * p.angleDeg * Math.PI) / 180 : L;
       for (let d = 22; d < length - 10; d += 45) {
@@ -85,7 +94,7 @@ function road(
     },
   };
 }
-function hardware(kind, brand) {
+function hardware(kind: string, brand: string): Artwork {
   const light = brand === 'fleischmann' ? '#d7d8d3' : '#c0c7cc';
   if (kind === 'guardrail')
     return {
@@ -108,6 +117,33 @@ function hardware(kind, brand) {
     bounds: [0, 0, 130, 65],
   };
 }
+/** One brand's pack: where it goes, its identity, nominal road and the evidence behind it. */
+interface PackSpec {
+  dir: string;
+  id: string;
+  title: string;
+  manufacturer: string;
+  scale: string;
+  kind?: string;
+  width: number;
+  spacing: number;
+  color: string;
+  sources: Source[];
+  issues: SourceIssue[];
+  intro: string[];
+  excluded?: string[];
+}
+/** Options of a pack's add(): `qty` null means no product of its own; `mirror` false forbids reflection. */
+interface AddOptions {
+  params?: SF.PieceParameters;
+  sku?: string;
+  qty?: number | null;
+  notes?: string[];
+  dimensions?: PublishedDimensions;
+  sources?: string[];
+  roadCount?: number;
+  mirror?: boolean;
+}
 function make({
   dir,
   id,
@@ -122,11 +158,11 @@ function make({
   issues,
   intro,
   excluded = [],
-}) {
+}: PackSpec) {
   const root = path.join(base, dir),
-    pieces = [],
-    products = [],
-    art = new Map();
+    pieces: PackPiece[] = [],
+    products: Product[] = [],
+    art = new Map<string, Artwork>();
   fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
   const pack = {
     format: 'slotforge.track-pack',
@@ -165,10 +201,10 @@ function make({
     outstanding: issues.map(i => i.detail),
   };
   function add(
-    code,
-    name,
-    category,
-    v,
+    code: string,
+    name: string,
+    category: string,
+    v: Artwork,
     {
       params = null,
       sku = code,
@@ -178,7 +214,7 @@ function make({
       sources: sourceIds = pack.sources.map(s => s.id),
       roadCount = 1,
       mirror = true,
-    } = {}
+    }: AddOptions = {}
   ) {
     const pid = id + ':' + code,
       geometry = params
@@ -328,7 +364,7 @@ const afx = make({
   ],
   excluded: ['Vintage Aurora A/FX and Aurora Model Motoring', 'Car/chassis spares', 'Unmeasured aftermarket borders'],
 });
-const ap = L => ({
+const ap = (L: number) => ({
   type: 'straight',
   lengthMm: Number(L.toFixed(6)),
   widthMm: 76.2,
@@ -480,13 +516,13 @@ const go = make({
   ],
   excluded: ['Carrera FIRST', 'Build ’n Race decorative structures', 'Unverified aftermarket borders'],
 });
-const gp = L => ({ type: 'straight', lengthMm: L, widthMm: 114, laneCount: 2, laneSpacingMm: 60 });
+const gp = (L: number) => ({ type: 'straight', lengthMm: L, widthMm: 114, laneCount: 2, laneSpacingMm: 60 });
 for (const [code, L, sku, qty] of [
   ['61602', 342, '20061602', 2],
   ['61656', 171, '20061656', 4],
   ['61658-114', 114, '20061658', null],
   ['61658-100', 100, '20061658', null],
-]) {
+] as [string, number, string, number | null][]) {
   const p = gp(L);
   go.add(code, `Straight · ${L} mm`, 'Straights', road(p, 'go'), {
     params: p,
@@ -630,12 +666,12 @@ const fl = make({
   ],
   excluded: ['Later Monte Carlo additions', '1:24 cars and electrical spares', 'Unmeasured aftermarket borders'],
 });
-const fp = L => ({ type: 'straight', lengthMm: L, widthMm: 180, laneCount: 2, laneSpacingMm: 90 });
+const fp = (L: number) => ({ type: 'straight', lengthMm: L, widthMm: 180, laneCount: 2, laneSpacingMm: 90 });
 for (const [code, L] of [
   ['3100', 370],
   ['3102', 185],
   ['3104', 92.5],
-]) {
+] as [string, number][]) {
   const p = fp(L);
   fl.add(code, `Straight · ${L} mm`, 'Straights', road(p, 'fleischmann'), {
     params: p,
@@ -885,15 +921,22 @@ hy.pack.products.push(
 );
 hy.finish();
 
+/** track-packs/catalogue.json: the built-in packs. */
+interface CatalogueIndex {
+  packs: { id: string; name: string; status: string; path: string; gallery: string }[];
+  date: string;
+  note: string;
+  [key: string]: unknown;
+}
 const file = path.join(base, 'catalogue.json'),
-  index = JSON.parse(fs.readFileSync(file));
+  index: CatalogueIndex = JSON.parse(fs.readFileSync(file));
 for (const [dir, name] of [
   ['afx-racing', 'AFX Racing / Tomy'],
   ['carrera-go', 'Carrera GO!!!'],
   ['carrera-hybrid', 'Carrera Hybrid'],
   ['fleischmann-auto-rallye', 'Fleischmann Auto-Rallye'],
 ]) {
-  const p = JSON.parse(fs.readFileSync(path.join(base, dir, 'pack.json'))),
+  const p: TrackPack = JSON.parse(fs.readFileSync(path.join(base, dir, 'pack.json'))),
     ref = { id: p.id, name, status: p.status, path: dir + '/pack.json', gallery: dir + '/index.html' };
   const existing = index.packs.findIndex(x => x.id === p.id);
   if (existing < 0) index.packs.push(ref);

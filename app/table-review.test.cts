@@ -1,8 +1,8 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  vm = require('node:vm'),
-  T = require('./table-shape.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  vm: typeof import('node:vm') = require('node:vm'),
+  T: typeof import('./table-shape.ts') = require('./table-shape.ts');
 function scaleHarness(mode = 'boards', locked = false) {
   const source = require('./test-source.cts').appSource('table-shape-editor.ts'),
     code = source.slice(source.indexOf(' function scale('), source.indexOf(' function open('));
@@ -20,7 +20,7 @@ function scaleHarness(mode = 'boards', locked = false) {
   const state: Record<string, any> = {
     T,
     boards,
-    $: id => fields[id],
+    $: (id: keyof typeof fields) => fields[id],
     size: () => ({ lengthMm: 200, widthMm: 200 }),
     render: () => {},
     fields,
@@ -74,7 +74,7 @@ test('Rejected Table Designer save leaves board state and undo history unchanged
     B: T.Boards,
     boards: [a, b],
     board: () => state.boards[0],
-    field: k => fields[k],
+    field: (k: keyof typeof fields) => fields[k],
     shape: () => ({ type: 'boards', version: 1, boards: state.boards }),
     error: {},
     commit: () => {
@@ -105,9 +105,9 @@ test('Closing or reopening the CAD dialog cancels pending panel exports without 
       source.indexOf(" dialog.addEventListener('close'")
     );
   for (const cancel of ['closed', 'reopened']) {
-    let resume;
-    const elements = new Map(),
-      el = id => {
+    let resume: () => void;
+    const elements = new Map<string, Record<string, any>>(),
+      el = (id: string) => {
         if (!elements.has(id)) elements.set(id, { checked: false, disabled: false, textContent: '' });
         return elements.get(id);
       };
@@ -118,7 +118,7 @@ test('Closing or reopening the CAD dialog cancels pending panel exports without 
       read: () => ({}),
       $: el,
       dialog: { open: true },
-      setTimeout: fn => {
+      setTimeout: (fn: () => void) => {
         resume = fn;
       },
       root: {

@@ -1,20 +1,96 @@
 import * as R from './routed.ts';
 import * as H from './elevation.ts';
+import type { Envelope, PolylineSegment, Vec } from './routed-spline.ts';
+import type { SpaceGuide } from './table-shape.ts';
+
+/** Lane spacing stretch on the span after an anchor (FreeformNode.squeeze). */
+export interface FreeformSqueeze {
+  version: number;
+  mode?: string;
+  spacingMm: number;
+  /** Where the stretch sits along the span, 0 to 1. */
+  domain: number[];
+  envelope?: Envelope;
+}
+/** One anchor of a FreeForm design, with its handles relative to p. */
+export interface FreeformNode {
+  id: string;
+  p: Vec;
+  in: Vec;
+  out: Vec;
+  mode: string;
+  locked: boolean;
+  heightMm?: number;
+  squeeze?: FreeformSqueeze;
+}
+/** A problem or warning found in a FreeForm design (geometry(), check()). */
+export interface FreeformIssue {
+  code: string;
+  message: string;
+  nodeId?: string;
+  point?: Vec;
+  paths?: number[];
+  gapMm?: number;
+  requiredMm?: number;
+}
+/** The drawn reference slot of a FreeForm design, with the anchor span and parameter of each sample. */
+export interface FreeformReference {
+  points: SF.Point[];
+  distancesMm: number[];
+  lengthMm: number;
+  mapping: { nodeId: string; t: number }[];
+  heightsMm: number[];
+}
+/** What geometry() derives for a FreeForm design. */
+export interface FreeformGeometry extends SF.PieceGeometry {
+  valid: boolean;
+  closed: boolean;
+  issues: FreeformIssue[];
+  warnings: FreeformIssue[];
+  referenceSvgPath: string;
+  reference: FreeformReference | null;
+  /** The lanes, also while the design is not valid (lanePaths is empty then). */
+  previewLanes: SF.LanePath[];
+  conductors: string[][];
+  minRadiiMm: number[];
+  conductorLengthMm: number;
+  surfaceAreaMm2: number;
+  samplingToleranceMm: number;
+}
+/** The piece parameters of a FreeForm design (parameters()). */
+export interface FreeformParameters extends SF.PieceParameters {
+  routed: SF.RoutedProfile;
+  freeform: FreeformModel;
+}
+export interface FreeformDefinition extends SF.PieceDefinition {
+  parameters: FreeformParameters;
+  geometry: FreeformGeometry;
+}
+/** One straight piece of a sampled path, as crossing() compares them. */
+interface CrossingSpan {
+  a: Vec;
+  b: Vec;
+  /** Index of the path, and of the end point in it. */
+  p: number;
+  i: number;
+  n: number;
+}
 
 const S = R.Spline,
   TYPE = 'freeform',
   MAX = 96,
-  clone = v => structuredClone(v),
-  dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-  add = (a, b) => a.map((v, i) => v + b[i]),
-  sub = (a, b) => a.map((v, i) => v - b[i]),
-  mul = (a, n) => a.map(v => v * n),
-  lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t),
+  clone = <T>(v: T): T => structuredClone(v),
+  dist = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+  add = (a: Vec, b: Vec) => a.map((v, i) => v + b[i]) as SF.Point,
+  sub = (a: Vec, b: Vec) => a.map((v, i) => v - b[i]) as SF.Point,
+  mul = (a: Vec, n: number) => a.map(v => v * n) as SF.Point,
+  lerp = (a: Vec, b: Vec, t: number) => a.map((v, i) => v + (b[i] - v) * t) as SF.Point,
   uid = () =>
     globalThis.crypto?.randomUUID?.() || 'ff-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-const point = p => Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) <= 50000),
-  id = v => typeof v === 'string' && /^[-\w]{1,100}$/.test(v);
-function squeeze(raw, lanes) {
+const point = (p: any) =>
+    Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) <= 50000),
+  id = (v: any) => typeof v === 'string' && /^[-\w]{1,100}$/.test(v);
+function squeeze(raw: any, lanes: number): FreeformSqueeze {
   if (
     !raw ||
     typeof raw !== 'object' ||
@@ -38,7 +114,7 @@ function squeeze(raw, lanes) {
     raw.spacingMm > 300 ||
     !Array.isArray(raw.domain) ||
     raw.domain.length !== 2 ||
-    raw.domain.some(v => !Number.isFinite(v) || v < 0 || v > 1) ||
+    raw.domain.some((v: any) => !Number.isFinite(v) || v < 0 || v > 1) ||
     raw.domain[1] - raw.domain[0] < 1e-8
   )
     throw Error('Invalid FreeForm lane spacing.');
@@ -50,7 +126,7 @@ function squeeze(raw, lanes) {
     ...(raw.version === 3 ? { envelope: S.envelope(raw.envelope) } : {}),
   };
 }
-function spacingProfile(z, anchorLane) {
+function spacingProfile(z: FreeformSqueeze, anchorLane: number) {
   return {
     ...(z.mode === 'spread' ? { version: 3, mode: 'spread' } : { version: 2 }),
     shape: 'apex',
@@ -58,7 +134,7 @@ function spacingProfile(z, anchorLane) {
     anchorLane,
   };
 }
-function validate(raw) {
+function validate(raw: any): FreeformModel {
   if (
     !raw ||
     Object.keys(raw).some(
@@ -79,7 +155,7 @@ function validate(raw) {
     ![1, -1].includes(raw.side) ||
     !Array.isArray(raw.laneIds) ||
     raw.laneIds.length !== raw.laneCount ||
-    raw.laneIds.some(v => !id(v)) ||
+    raw.laneIds.some((v: any) => !id(v)) ||
     new Set(raw.laneIds).size !== raw.laneIds.length
   )
     throw Error('Invalid FreeForm v1 circuit or lane settings.');
@@ -88,7 +164,7 @@ function validate(raw) {
     if (e.startMm !== 0 || e.endMm !== 0) throw Error('Set FreeForm heights on anchors, not on the whole circuit.');
   }
   const ids = new Set<any>(),
-    nodes = raw.nodes.map(n => {
+    nodes = raw.nodes.map((n: any) => {
       if (
         !n ||
         Object.keys(n).some(k => !['id', 'p', 'in', 'out', 'mode', 'locked', 'heightMm', 'squeeze'].includes(k)) ||
@@ -125,7 +201,7 @@ function validate(raw) {
     ...('elevation' in raw ? { elevation: H.settings(raw.elevation) } : {}),
   };
 }
-function laneSettings(count, reference = 1, side = 1) {
+function laneSettings(count: number, reference = 1, side = 1) {
   if (!Number.isInteger(count) || count < 1 || count > 8) throw Error('Choose between 1 and 8 lanes.');
   if (!Number.isInteger(reference) || reference < 1 || reference > count)
     throw Error('Choose a drawn lane within the total lane count.');
@@ -140,7 +216,7 @@ export interface FreeformModel {
   referenceLane: number;
   side: number;
   laneIds: string[];
-  nodes: any[];
+  nodes: FreeformNode[];
   elevation?: SF.Elevation;
 }
 function empty(lanes = 1): FreeformModel {
@@ -156,26 +232,26 @@ function empty(lanes = 1): FreeformModel {
     nodes: [],
   };
 }
-function configure(model, count, reference, side) {
+function configure(model: FreeformModel, count: number, reference: number, side: number): FreeformModel {
   laneSettings(count, reference, side);
   if (count === 1 && model.nodes.some(n => n.squeeze))
     throw Error('Reset all squeezes and spreads before reducing the circuit to one lane.');
   const m = clone(model),
-    old = new Map(m.laneIds.map((id, i) => [(i + 1 - m.referenceLane) * m.side, id]));
+    old = new Map(m.laneIds.map((id, i): [number, string] => [(i + 1 - m.referenceLane) * m.side, id]));
   m.laneCount = count;
   m.referenceLane = reference;
   m.side = side;
   m.laneIds = Array.from({ length: count }, (_, i) => old.get((i + 1 - reference) * side) || uid());
   return validate(m);
 }
-function reverseNumbers(model) {
+function reverseNumbers(model: FreeformModel): FreeformModel {
   const m = clone(model);
   m.referenceLane = m.laneCount + 1 - m.referenceLane;
   m.side = -m.side;
   m.laneIds.reverse();
   return m;
 }
-function automatic(model) {
+function automatic(model: FreeformModel): FreeformModel {
   const m = clone(model),
     n = m.nodes.length;
   for (let i = 0; i < n; i++) {
@@ -198,7 +274,7 @@ function automatic(model) {
   }
   return m;
 }
-function append(model, p) {
+function append(model: FreeformModel, p: Vec): FreeformModel {
   if (!point(p)) throw Error('Place anchors within 50,000 mm of the editing origin.');
   if (model.closed) throw Error('Reopen the loop before adding an endpoint.');
   if (model.nodes.length >= MAX) throw Error('FreeForm supports up to ' + MAX + ' anchors.');
@@ -215,12 +291,12 @@ function append(model, p) {
   });
   return automatic(m);
 }
-function controls(m, i) {
+function controls(m: FreeformModel, i: number): Vec[] {
   const a = m.nodes[i],
     b = m.nodes[(i + 1) % m.nodes.length];
   return [a.p, add(a.p, a.out), add(b.p, b.in), b.p].map(p => p.slice());
 }
-function split(model, index, t) {
+function split(model: FreeformModel, index: number, t: number) {
   const m = clone(model),
     n = m.nodes.length;
   if (n >= MAX || index < 0 || index >= n - (m.closed ? 0 : 1) || !Number.isFinite(t) || t <= 0.001 || t >= 0.999)
@@ -236,16 +312,7 @@ function split(model, index, t) {
   b.in = sub(q[2], b.p);
   a.mode = b.mode = 'manual';
 
-  const node: {
-    id: string;
-    p: any;
-    in: any;
-    out: any;
-    mode: string;
-    locked: boolean;
-    heightMm?: number;
-    squeeze?: any;
-  } = {
+  const node: FreeformNode = {
     id: uid(),
     p,
     in: sub(r[0], p),
@@ -267,20 +334,20 @@ function split(model, index, t) {
   m.nodes.splice(index + 1, 0, node);
   return { model: m, nodeId: node.id };
 }
-function remove(model, index) {
+function remove(model: FreeformModel, index: number): FreeformModel {
   const m = clone(model);
   if (!m.nodes[index] || m.nodes[index].locked) throw Error('Select an unlocked anchor.');
   m.nodes.splice(index, 1);
   if (m.nodes.length < 3) m.closed = false;
   return automatic(m);
 }
-function close(model) {
+function close(model: FreeformModel): FreeformModel {
   if (model.nodes.length < 3) throw Error('Draw at least three anchors before closing the loop.');
   const m = clone(model);
   m.closed = true;
   return automatic(m);
 }
-function oval(profile) {
+function oval(profile: SF.RoutedProfile): FreeformModel {
   let m = empty(profile.laneCount);
   const r = Math.max(550, (profile.laneCount - 1) * profile.laneSpacingMm + 180),
     k = 0.5522847498307936,
@@ -301,19 +368,19 @@ function oval(profile) {
 // Figure eight (lemniscate of Gerono) with a bridge: one crossing passes over the other.
 // Heights rise to 130 mm over the crossing so the default 50 mm clearance plus deck fits.
 // With a table it is sized and centred to fit inside it.
-function figureEight(profile, table = null) {
+function figureEight(profile: SF.RoutedProfile, table: SpaceGuide = null): FreeformModel {
   const spread = (profile.laneCount - 1) * profile.laneSpacingMm,
     margin = spread / 2 + 160,
     full = 1500 + spread * 4;
   // Lemniscate of Gerono: half-width a, height b, centred on c.
-  const make = (a, b, c) => {
+  const make = (a: number, b: number, c: Vec) => {
     const m = empty(profile.laneCount),
       n = 8,
       dt = (Math.PI * 2) / n,
       // Height along the loop: up over the first crossing, down at the second.
-      height = t => Math.round(65 + 65 * Math.sin(t)),
-      at = t => [a * Math.cos(t), b * Math.sin(t) * Math.cos(t)],
-      tangent = t => [-a * Math.sin(t), b * Math.cos(2 * t)];
+      height = (t: number) => Math.round(65 + 65 * Math.sin(t)),
+      at = (t: number) => [a * Math.cos(t), b * Math.sin(t) * Math.cos(t)],
+      tangent = (t: number) => [-a * Math.sin(t), b * Math.cos(2 * t)];
     m.nodes = Array.from({ length: n }, (_, i) => {
       const t = i * dt,
         v = mul(tangent(t), dt / 3);
@@ -341,7 +408,7 @@ function figureEight(profile, table = null) {
   const folds = check(definition(fitted, profile), null).some(issue => issue.code === 'geometry');
   return folds ? unconstrained() : fitted;
 }
-function polyline(points, headings, curvatures, fractions) {
+function polyline(points: SF.Point[], headings: number[], curvatures: number[], fractions: number[]): PolylineSegment {
   const distancesMm = [0];
   for (let i = 1; i < points.length; i++) distancesMm.push(distancesMm.at(-1) + dist(points[i - 1], points[i]));
   return {
@@ -355,7 +422,7 @@ function polyline(points, headings, curvatures, fractions) {
     referenceFractions: fractions,
   };
 }
-function bounds(points) {
+function bounds(points: Vec[]) {
   if (!points.length) return [0, 0, 100, 100];
   let x = Infinity,
     y = Infinity,
@@ -377,9 +444,13 @@ interface Crossing {
   gapMm?: number;
   requiredMm?: number;
 }
-function crossing(paths, closed, allow): Crossing | null {
+function crossing(
+  paths: Vec[][],
+  closed: boolean,
+  allow?: (a: CrossingSpan, b: CrossingSpan, hit: Crossing) => boolean
+): Crossing | null {
   const cell = 100,
-    grid = new Map<any, any>();
+    grid = new Map<string, CrossingSpan[]>();
   let checked = 0;
   for (let p = 0; p < paths.length; p++) {
     const pts = paths[p];
@@ -390,8 +461,8 @@ function crossing(paths, closed, allow): Crossing | null {
         x1 = Math.floor(Math.max(a[0], b[0]) / cell),
         y0 = Math.floor(Math.min(a[1], b[1]) / cell),
         y1 = Math.floor(Math.max(a[1], b[1]) / cell),
-        seen = new Set<any>(),
-        record = { a, b, p, i, n: pts.length - 1 };
+        seen = new Set<CrossingSpan>(),
+        record: CrossingSpan = { a, b, p, i, n: pts.length - 1 };
       for (let x = x0; x <= x1; x++)
         for (let y = y0; y <= y1; y++) {
           const key = x + ',' + y;
@@ -408,7 +479,7 @@ function crossing(paths, closed, allow): Crossing | null {
               Math.max(q.a[1], q.b[1]) < Math.min(a[1], b[1]) - 1e-7
             )
               continue;
-            const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+            const cross = (a: Vec, b: Vec, c: Vec) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
             if (cross(a, b, q.a) * cross(a, b, q.b) <= 0 && cross(q.a, q.b, a) * cross(q.a, q.b, b) <= 0) {
               const hit: Crossing = { point: mul(add(a, b), 0.5), paths: [p, q.p] };
               if (!allow?.(record, q, hit)) return hit;
@@ -421,29 +492,30 @@ function crossing(paths, closed, allow): Crossing | null {
   }
   return null;
 }
-const cache = new Map<any, any>();
+const cache = new Map<string, FreeformGeometry>();
 /** One span between two FreeForm anchors (geometry()). */
 interface FreeformSpan {
   id: string;
   index: number;
-  origin: number[];
-  c: number[][];
+  origin: Vec;
+  c: Vec[];
   geometry: SF.PieceGeometry | null;
   startMm: number;
   lengthMm?: number;
 }
-function geometry(parameters) {
-  const m = parameters.freeform,
+function geometry(parameters: SF.PieceParameters): FreeformGeometry {
+  const m: FreeformModel = parameters.freeform,
     s = parameters.routed,
     key = JSON.stringify([m, s]);
   if (cache.has(key)) return clone(cache.get(key));
   const count = m.nodes.length - (m.closed ? 0 : 1),
-    issues = [],
-    warnings = [],
-    spans = [],
-    referencePoints = [];
+    issues: FreeformIssue[] = [],
+    warnings: FreeformIssue[] = [],
+    spans: FreeformSpan[] = [],
+    referencePoints: SF.Point[] = [];
   let refTotal = 0;
-  const fail = (code, message, extra = {}) => issues.push({ code, message, ...extra });
+  const fail = (code: string, message: string, extra: Partial<FreeformIssue> = {}) =>
+    issues.push({ code, message, ...extra });
   if (m.nodes.length < 2) fail('draft', 'Place at least two anchors to draw a reference slot.');
   let sampleCount = 0;
   for (let i = 0; i < count; i++) {
@@ -476,7 +548,7 @@ function geometry(parameters) {
         throw Error('This draft exceeds the FreeForm sampling budget. Use fewer or gentler curves.');
       span.lengthMm = span.geometry.reference.lengthMm;
       refTotal += span.lengthMm;
-      referencePoints.push(...span.geometry.reference.points.slice(i ? 1 : 0).map(p => add(p, origin)));
+      referencePoints.push(...span.geometry.reference.points.slice(i ? 1 : 0).map((p: SF.Point) => add(p, origin)));
     } catch (e) {
       span.geometry = null;
       fail('geometry', 'Curve ' + (i + 1) + ': ' + e.message, { nodeId: span.id });
@@ -541,17 +613,17 @@ function geometry(parameters) {
         });
     }
   }
-  let lanes = [],
-    conductors = [],
-    radii = [],
+  let lanes: SF.LanePath[] = [],
+    conductors: string[][] = [],
+    radii: number[] = [],
     sampledOutline = referencePoints.slice(),
-    reference = null,
+    reference: FreeformReference = null,
     conductorLengthMm = 0;
   if (spans.length && spans.every(q => q.geometry) && !issues.length) {
-    const refPoints = [],
-      refD = [],
-      mapping = [],
-      heightsMm = [];
+    const refPoints: SF.Point[] = [],
+      refD: number[] = [],
+      mapping: FreeformReference['mapping'] = [],
+      heightsMm: number[] = [];
     let offset = 0;
     for (const span of spans) {
       const g = span.geometry;
@@ -568,10 +640,10 @@ function geometry(parameters) {
     }
     reference = { points: refPoints, distancesMm: refD, lengthMm: refTotal, mapping, heightsMm };
     for (let lane = 0; lane < m.laneCount; lane++) {
-      const points = [],
-        headings = [],
-        ks = [],
-        fractions = [];
+      const points: SF.Point[] = [],
+        headings: number[] = [],
+        ks: number[] = [],
+        fractions: number[] = [];
       for (const span of spans) {
         const index = m.side === 1 ? lane : m.laneCount - 1 - lane,
           seg = span.geometry.lanePaths[index].segments[0];
@@ -598,19 +670,21 @@ function geometry(parameters) {
     }
     const metal = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm,
       delta = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm / 2;
-    const offsetLane = (index, d) => {
+    const offsetLane = (index: number, d: number) => {
       const seg = lanes[index].segments[0];
-      return seg.points.map((p, j) => [
-        p[0] - Math.sin((seg.headingsDeg[j] * Math.PI) / 180) * d,
-        p[1] + Math.cos((seg.headingsDeg[j] * Math.PI) / 180) * d,
-      ]);
+      return seg.points.map(
+        (p, j): SF.Point => [
+          p[0] - Math.sin((seg.headingsDeg[j] * Math.PI) / 180) * d,
+          p[1] + Math.cos((seg.headingsDeg[j] * Math.PI) / 180) * d,
+        ]
+      );
     };
     // Resolve each projected crossing against the same interpolated heights
     // used by the editor. A bridge never disables local offset-fold checks.
     const elevation = H.settings(m.elevation, s.boardThicknessMm),
-      bridges = [],
-      passages = [];
-    const allow = (a, b, hit) => {
+      bridges: { point: SF.Point; gapMm: number }[] = [],
+      passages: { a: number; b: number; order: number }[] = [];
+    const allow = (a: CrossingSpan, b: CrossingSpan, hit: Crossing) => {
       const u = sub(a.b, a.a),
         v = sub(b.b, b.a),
         den = u[0] * v[1] - u[1] * v[0];
@@ -628,7 +702,7 @@ function geometry(parameters) {
       }
       const da = refD[a.i - 1] + (refD[a.i] - refD[a.i - 1]) * ta,
         db = refD[b.i - 1] + (refD[b.i] - refD[b.i - 1]) * tb,
-        near = (x, y) => {
+        near = (x: number, y: number) => {
           const delta = Math.abs(x - y);
           return (
             (m.closed ? Math.min(delta, refTotal - delta) : delta) <
@@ -698,13 +772,13 @@ function geometry(parameters) {
   const valid = issues.length === 0 && lanes.length > 0,
     points = sampledOutline.length ? sampledOutline : m.nodes.map(n => n.p),
     b = bounds(points),
-    box = [
+    box: SF.Point[] = [
       [b[0], b[1]],
       [b[0] + b[2], b[1]],
       [b[0] + b[2], b[1] + b[3]],
       [b[0], b[1] + b[3]],
     ];
-  const g = {
+  const g: FreeformGeometry = {
     valid,
     closed: valid && m.closed,
     issues,
@@ -728,7 +802,7 @@ function geometry(parameters) {
   cache.set(key, g);
   return clone(g);
 }
-function parameters(raw, profile) {
+function parameters(raw: any, profile: SF.RoutedProfile): FreeformParameters {
   const freeform = validate(raw);
   if (!profile || profile.laneCount !== freeform.laneCount)
     throw Error('FreeForm lane count disagrees with its construction profile.');
@@ -746,7 +820,12 @@ function parameters(raw, profile) {
     freeform,
   };
 }
-function definition(model, profile, id = 'freeform:' + model.id, name = 'FreeForm circuit') {
+function definition(
+  model: FreeformModel,
+  profile: SF.RoutedProfile,
+  id = 'freeform:' + model.id,
+  name = 'FreeForm circuit'
+): FreeformDefinition {
   const p = parameters(model, profile);
   return {
     id,
@@ -761,12 +840,12 @@ function definition(model, profile, id = 'freeform:' + model.id, name = 'FreeFor
     mirror: true,
   };
 }
-function check(d, table, pose?) {
-  const g = d.geometry,
-    m = d.parameters.freeform,
+function check(d: SF.PieceDefinition, table: SpaceGuide | null, pose?: SF.Pose): FreeformIssue[] {
+  const g = d.geometry as FreeformGeometry,
+    m: FreeformModel = d.parameters.freeform,
     s = d.parameters.routed,
     issues = clone(g.issues).concat(clone(g.warnings || [])),
-    world = p => {
+    world = (p: Vec): Vec => {
       if (!pose) return p;
       const a = (pose.angle * Math.PI) / 180,
         y = p[1] * (pose.flip ? -1 : 1);
@@ -798,8 +877,8 @@ function check(d, table, pose?) {
     issues.push({ code: 'table-missing', message: 'Add a table to check the routing footprint against the board.' });
   return issues;
 }
-function draw(d, print = false, mode = 'surface') {
-  const g = d.geometry;
+function draw(d: SF.PieceDefinition, print = false, mode = 'surface'): string {
+  const g = d.geometry as FreeformGeometry;
   if (!g.previewLanes.length)
     return (
       (g.referenceSvgPath
@@ -844,14 +923,16 @@ function draw(d, print = false, mode = 'surface') {
   }
   return body;
 }
-function edge(d, lane, delta = 0) {
+function edge(d: SF.PieceDefinition, lane: number, delta = 0) {
   const s = d.geometry.lanePaths[lane].segments[0];
-  return s.points.map((p, i) => [
-    p[0] - Math.sin((s.headingsDeg[i] * Math.PI) / 180) * delta,
-    p[1] + Math.cos((s.headingsDeg[i] * Math.PI) / 180) * delta,
-  ]);
+  return s.points.map(
+    (p, i): SF.Point => [
+      p[0] - Math.sin((s.headingsDeg[i] * Math.PI) / 180) * delta,
+      p[1] + Math.cos((s.headingsDeg[i] * Math.PI) / 180) * delta,
+    ]
+  );
 }
-function crossSection(d, fraction) {
+function crossSection(d: SF.PieceDefinition, fraction: number): SF.Point[] | null {
   const g = d.geometry;
   if (!g.valid) return null;
   const seg = g.lanePaths[0].segments[0],
@@ -866,8 +947,8 @@ function crossSection(d, fraction) {
     lerp(ps[i], ps[i + 1], f)
   );
 }
-function locate(d, fraction) {
-  const r = d.geometry.reference;
+function locate(d: SF.PieceDefinition, fraction: number) {
+  const r = (d.geometry as FreeformGeometry).reference;
   if (!r) return null;
   const value = fraction * r.lengthMm;
   let i = 1;
@@ -877,8 +958,8 @@ function locate(d, fraction) {
     f = (value - r.distancesMm[i - 1]) / (r.distancesMm[i] - r.distancesMm[i - 1] || 1);
   return { nodeId: b.nodeId, t: a.nodeId === b.nodeId ? a.t + (b.t - a.t) * f : b.t * f };
 }
-function fraction(d, mark) {
-  const r = d.geometry.reference;
+function fraction(d: SF.PieceDefinition, mark: { nodeId: string; t: number }): number | null {
+  const r = (d.geometry as FreeformGeometry).reference;
   if (!r || !mark) return null;
   const indexes = r.mapping.map((q, i) => (q.nodeId === mark.nodeId ? i : -1)).filter(i => i >= 0);
   if (!indexes.length) return null;
@@ -896,7 +977,7 @@ function fraction(d, mark) {
   }
   return r.distancesMm[last] / r.lengthMm;
 }
-function editingFrame(model, pose) {
+function editingFrame(model: FreeformModel, pose: SF.Pose) {
   const m = transformed(model, pose);
   let offset = [0, 0];
   if (m.nodes.some(n => !point(n.p))) {
@@ -910,12 +991,12 @@ function editingFrame(model, pose) {
     throw Error('This placed circuit is too large for the FreeForm editing area. Reduce its extent before editing.');
   }
 }
-function transformed(model, pose) {
+function transformed(model: FreeformModel, pose: SF.Pose): FreeformModel {
   const m = clone(model),
     a = (pose.angle * Math.PI) / 180,
     c = Math.cos(a),
     s = Math.sin(a),
-    v = p => {
+    v = (p: Vec): SF.Point => {
       const y = p[1] * (pose.flip ? -1 : 1);
       return [p[0] * c - y * s, p[0] * s + y * c];
     };

@@ -3,6 +3,7 @@
 // data folder, then prints the result of every test in desktop/ui-tests.cts.
 // Usage: npm run test:ui            (all tests)
 //        npm run test:ui -- resize  (only tests whose name contains "resize")
+import type { UiReport } from './ui-tests.cts';
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -24,7 +25,7 @@ const run = spawnSync(require('electron'), [root, `--portable-data-dir=${path.jo
   stdio: ['ignore', 'ignore', 'pipe'],
   encoding: 'utf8',
 });
-let report;
+let report: UiReport;
 try {
   report = JSON.parse(fs.readFileSync(result, 'utf8'));
 } catch {

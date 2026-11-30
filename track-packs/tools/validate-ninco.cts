@@ -1,13 +1,14 @@
+import type { CheckResult, TrackPack } from './pack-types.d.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
-  G = require('./geometry.ts');
+  G: typeof import('./geometry.ts') = require('./geometry.ts');
 const root = path.resolve(__dirname, '../ninco'),
-  pack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
-  checks = [];
-const find = id => pack.pieces.find(p => p.id === 'ninco:' + id),
-  near = (a, b) => assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`);
-function check(name, fn) {
+  pack: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
+  checks: CheckResult[] = [];
+const find = (id: string) => pack.pieces.find(p => p.id === 'ninco:' + id),
+  near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`);
+function check(name: string, fn: () => void) {
   fn();
   checks.push({ name, result: 'passed' });
 }
@@ -43,7 +44,7 @@ check('Straight dimensions and nominal cross-sections remain independent', () =>
     ['10104', 100],
     ['10116', 50],
     ['10114', 200],
-  ]) {
+  ] as [string, number][]) {
     near(find(id).geometry.parameters.lengthMm, L);
     assert.deepEqual(
       find(id).geometry.derived.lanePaths.map(l => l.start[1]),
@@ -99,7 +100,7 @@ check('Unverified illustrations and accessory elevations cannot provide fit or l
   assert.equal(find('40208').mirror.mode, 'operation-unresolved');
 });
 check('Retail quantities, unknown kit contents and disputed border counts remain separate', () => {
-  const get = id => pack.products.find(p => p.sku === id);
+  const get = (id: string) => pack.products.find(p => p.sku === id);
   assert.equal(get('10204').contents[0].quantity, null);
   assert.deepEqual(
     find('10204').conflicts[0].values.map(v => v.value),

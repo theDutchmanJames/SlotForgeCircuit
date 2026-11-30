@@ -1,12 +1,12 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,
   T = R.Table,
   FF = F.FreeForm,
-  I = require('./integration.ts'),
-  CAD = require('./cad-export.ts'),
-  C = require('./routed-checks.ts');
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CAD: typeof import('./cad-export.ts') = require('./cad-export.ts'),
+  C: typeof import('./routed-checks.ts') = require('./routed-checks.ts');
 const profile = (n = 4) => R.settings({ ...R.defaults, laneCount: n, constructionMode: 'table' }),
   table = (corner = 'top-right') =>
     F.validateSpaceGuide({
@@ -18,7 +18,7 @@ const profile = (n = 4) => R.settings({ ...R.defaults, laneCount: n, constructio
       locked: false,
       shape: { type: 'l', corner, cutoutLengthMm: 1000, cutoutWidthMm: 800 },
     }),
-  raw = (d, g = table()) => ({
+  raw = (d: SF.PieceDefinition, g = table()) => ({
     format: 'slotforge.layout',
     version: 1,
     title: 'Shaped table',
@@ -26,7 +26,7 @@ const profile = (n = 4) => R.settings({ ...R.defaults, laneCount: n, constructio
     pieces: [{ ...F.pose(d), id: 'track' }],
     workspace: { spaceGuide: g },
   });
-const close = (a, b, e = 0.05) => assert.ok(Math.abs(a - b) <= e, `${a} != ${b}`);
+const close = (a: number, b: number, e = 0.05) => assert.ok(Math.abs(a - b) <= e, `${a} != ${b}`);
 test('L-shaped bases support four corners with exact remaining leg dimensions', () => {
   for (const corner of ['top-right', 'top-left', 'bottom-right', 'bottom-left']) {
     const g = table(corner),
@@ -108,9 +108,9 @@ test('Routed and FreeForm fit checks use the missing corner rather than its oute
   const g = table(),
     d = R.definition(profile(2), { type: 'straight', lengthMm: 600 }),
     p = { ...F.pose(d, 2300, 200), id: 'road' };
-  assert.ok(C.checks([p], { [d.id]: d }, g).some(i => i.code === 'table'));
+  assert.ok(C.checks([p], { [d.id]: d }, g).some((i: { code: string }) => i.code === 'table'));
   let m = FF.append(FF.append(FF.empty(2), [2300, 200]), [2800, 200]);
-  assert.ok(FF.check(FF.definition(m, profile(2)), g).some(i => i.code === 'table'));
+  assert.ok(FF.check(FF.definition(m, profile(2)), g).some((i: { code: string }) => i.code === 'table'));
 });
 test('New FreeForm models start with one lane and existing lane counts remain unchanged', () => {
   assert.equal(FF.empty().laneCount, 1);
@@ -135,7 +135,7 @@ test('FreeForm straight squeeze keeps the drawn lane fixed and reaches minimum s
         b = g.lanePaths[i].segments[0];
       close(F.dist(a.points[0], b.points[0]), 100);
       close(F.dist(a.points.at(-1), b.points.at(-1)), 100);
-      const mid = ref.points.findIndex(p => Math.abs(p[0] - 1200) < 0.001);
+      const mid = ref.points.findIndex((p: SF.Point) => Math.abs(p[0] - 1200) < 0.001);
       assert.ok(mid >= 0);
       close(F.dist(a.points[mid], b.points[mid]), 80);
     }

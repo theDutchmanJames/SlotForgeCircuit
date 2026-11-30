@@ -2,8 +2,23 @@ import * as F from './core.ts';
 
 // A dialog request may outlive the dialog itself. Only its current token may
 // commit a result or update its controls after asynchronous image decoding.
-function requestGuard() {
-  let current = null;
+/** Pixels of an image, four bytes (RGBA) each, as in ImageData. */
+export interface ImagePixels {
+  width: number;
+  height: number;
+  data: ArrayLike<number>;
+}
+/** How prepare() loads, reads and writes pictures; the page does it with canvases. */
+export interface ArtworkAdapters<I> {
+  load(source: string): I | Promise<I>;
+  /** The picture as a PNG data URL. */
+  capture(image: I): string;
+  pixels(image: I): ImagePixels;
+  /** Pixels as a PNG data URL. */
+  encode(image: ImagePixels): string;
+}
+function requestGuard(): { begin(): object; cancel(): void; current: (token: object | null) => boolean } {
+  let current: object | null = null;
   return {
     begin() {
       return (current = {});
@@ -11,18 +26,19 @@ function requestGuard() {
     cancel() {
       current = null;
     },
-    current: token => token !== null && token === current,
+    current: (token: object | null) => token !== null && token === current,
   };
 }
-function mapping(raw) {
+/** Converts between the artwork picture (0–1 across and down) and the road (0–1 along and across). */
+function mapping(raw: any) {
   const plan = F.validatePlanning(raw),
     bounds = F.G.derive({ ...plan, laneCount: 1, laneSpacingMm: 0 }).boundsMm,
     pad = plan.artworkPaddingMm,
     width = bounds[2] + 2 * pad,
     height = bounds[3] + 2 * pad,
     angle = F.rad(plan.angleDeg || 0);
-  function imagePoint(u, v): SF.Point {
-    let x, y;
+  function imagePoint(u: number, v: number): SF.Point {
+    let x: number, y: number;
     if (plan.type === 'straight') {
       x = u * plan.lengthMm;
       y = v * plan.widthMm;
@@ -34,11 +50,11 @@ function mapping(raw) {
     if (plan.reflectX) x = 2 * bounds[0] + bounds[2] - x;
     return [(x - bounds[0] + pad) / width, (y - bounds[1] + pad) / height];
   }
-  function roadPoint(nx, ny): SF.Point | null {
+  function roadPoint(nx: number, ny: number): SF.Point | null {
     let x = nx * width + bounds[0] - pad;
     const y = ny * height + bounds[1] - pad;
     if (plan.reflectX) x = 2 * bounds[0] + bounds[2] - x;
-    let u, v;
+    let u: number, v: number;
     if (plan.type === 'straight') {
       u = x / plan.lengthMm;
       v = y / plan.widthMm;
@@ -53,7 +69,7 @@ function mapping(raw) {
   }
   return { plan, imagePoint, roadPoint };
 }
-function needsRemap(previous, next) {
+function needsRemap(previous: any, next: any): boolean {
   return (
     !!previous && !!next && JSON.stringify(F.validatePlanning(previous)) !== JSON.stringify(F.validatePlanning(next))
   );
@@ -61,7 +77,12 @@ function needsRemap(previous, next) {
 // Reproject the original road texture by distance along the road and across
 // its width. This preserves its markings while the bend angle/radius changes.
 // Normalized coordinates also support imported, stretched reference images.
-function remap(image, previous, next, maxDimension = 512) {
+function remap(
+  image: ImagePixels,
+  previous: any,
+  next: any,
+  maxDimension = 512
+): { width: number; height: number; data: Uint8ClampedArray } {
   if (
     !image ||
     !Number.isInteger(image.width) ||
@@ -83,7 +104,7 @@ function remap(image, previous, next, maxDimension = 512) {
     width = Math.max(1, Math.round(size.lengthMm * scale)),
     height = Math.max(1, Math.round(size.widthMm * scale)),
     data = new Uint8ClampedArray(width * height * 4);
-  function sample(nx, ny) {
+  function sample(nx: number, ny: number): number[] {
     const x = Math.max(0, Math.min(image.width - 1, nx * image.width - 0.5)),
       y = Math.max(0, Math.min(image.height - 1, ny * image.height - 0.5)),
       x0 = Math.floor(x),
@@ -138,7 +159,13 @@ function remap(image, previous, next, maxDimension = 512) {
   return { width, height, data };
 }
 // Adapter callbacks keep DOM/canvas concerns outside the geometry and tests.
-async function prepare(source, next, { load, capture, pixels, encode }, stillCurrent = () => true) {
+/** The reference picture for a piece, reshaped when its planning shape changed; undefined when there is none. */
+async function prepare<I>(
+  source: { parameters?: { planning?: unknown }; referencePlan?: unknown; referenceImage?: string; asset?: string },
+  next: Partial<SF.PlanningArtwork> | null,
+  { load, capture, pixels, encode }: ArtworkAdapters<I>,
+  stillCurrent = () => true
+): Promise<string | undefined> {
   const previous = source.parameters?.planning || source.referencePlan;
   if (!source.referenceImage && !source.asset) return undefined;
   const reshape = needsRemap(previous, next);

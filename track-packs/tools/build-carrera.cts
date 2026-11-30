@@ -1,14 +1,17 @@
+import type { PackPiece, PieceOptions, Product, ProductComponent, Source, SourceRef } from './pack-types.d.ts';
 // Produces a source-backed catalogue and SVG design pack, not a track-builder app.
 const fs = require('node:fs'),
   path = require('node:path');
-const G = require('./geometry.ts');
+const G: typeof import('./geometry.ts') = require('./geometry.ts');
 const root = path.resolve(__dirname, '../carrera-evolution-digital');
 fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
-const pieces = [],
-  products = [],
-  art = new Map();
+/** Carrera drawings keep the geometry module's `boundsMm` name. */
+type Visual = { body: string; boundsMm: number[] };
+const pieces: PackPiece<SourceRef>[] = [],
+  products: Product[] = [],
+  art = new Map<string, Visual>();
 const C = { bg: '#171b21', panel: '#222831', ink: '#e8e6e1', muted: '#98a0ab', line: '#343b47', accent: '#e5484d' };
-const sources = [
+const sources: Source[] = [
   {
     id: 'carrera-2024',
     title: 'Carrera 2024 international manufacturer catalogue',
@@ -55,22 +58,22 @@ const systems = ['evolution', 'digital-132', 'digital-124'],
 const W = 200,
   S = 100,
   B = 100;
-const rect = (x, y, w, h, fill = '#242425', stroke = '#686b70', rx = 0) =>
+const rect = (x: number, y: number, w: number, h: number, fill = '#242425', stroke = '#686b70', rx = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${rx}"/>`;
-const label = (x, y, s, size = 14, color = '#e8e6e1') =>
+const label = (x: number, y: number, s: string | number, size = 14, color = '#e8e6e1') =>
   `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-family="Segoe UI,sans-serif">${G.attrs(s)}</text>`;
-const line = (x1, y1, x2, y2, color = '#343b47', w = 1) =>
+const line = (x1: number, y1: number, x2: number, y2: number, color = '#343b47', w = 1) =>
   `<path d="M ${x1} ${y1} L ${x2} ${y2}" stroke="${color}" stroke-width="${w}"/>`;
-const bodyPath = d => G.path(d, 'url(#grain)', '#686b70');
-const trans = (s, x, y) => `<g transform="translate(${x} ${y})">${s}</g>`;
-const mirror = (s, h) => `<g transform="translate(0 ${h}) scale(1 -1)">${s}</g>`;
+const bodyPath = (d: string) => G.path(d, 'url(#grain)', '#686b70');
+const trans = (s: string, x: number, y: number) => `<g transform="translate(${x} ${y})">${s}</g>`;
+const mirror = (s: string, h: number) => `<g transform="translate(0 ${h}) scale(1 -1)">${s}</g>`;
 function straight(L = 345, w = W, count = 2) {
   return G.render({ type: 'straight', lengthMm: L, widthMm: w, laneCount: count, laneSpacingMm: S });
 }
 function curve(r = 200, a = 60) {
   return G.render({ type: 'curve', innerRadiusMm: r, widthMm: W, angleDeg: a, laneCount: 2, laneSpacingMm: S });
 }
-function sensor(x, y) {
+function sensor(x: number, y: number) {
   return `<circle cx="${x}" cy="${y}" r="7" fill="#101318" stroke="#688696"/><circle cx="${x}" cy="${y}" r="2.5" fill="#5294bd"/>`;
 }
 function finish(L = 345) {
@@ -86,7 +89,7 @@ function gridMark(L = 345) {
     for (const y of [50, 150]) s += G.path(`M ${x} ${y - 24} h 34 v 48 h -34`, 'none', '#e8e6e1', 2);
   return s;
 }
-function add(id, name, group, visual, opts: Record<string, any> = {}) {
+function add(id: string, name: string, group: string, visual: Visual, opts: PieceOptions<SourceRef> = {}) {
   const sku = opts.sku ?? id.split('-')[0],
     entry = {
       id: 'carrera:' + id,
@@ -140,7 +143,13 @@ function add(id, name, group, visual, opts: Record<string, any> = {}) {
   );
   return entry;
 }
-function regular(id, name, group, params, opts: Record<string, any> = {}) {
+function regular(
+  id: string,
+  name: string,
+  group: string,
+  params: SF.PieceParameters,
+  opts: PieceOptions<SourceRef> = {}
+) {
   const v = G.render(params),
     { body, ...derived } = v;
   return add(id, name, group, v, {
@@ -156,15 +165,15 @@ function regular(id, name, group, params, opts: Record<string, any> = {}) {
     },
   });
 }
-function product(sku, name, contents, sourcePage = 88, notes = []) {
+function product(sku: string, name: string, contents: ProductComponent[], sourcePage = 88, notes: string[] = []) {
   products.push({ sku: '200' + sku, name, contents, source: { id: 'carrera-2024', page: sourcePage }, notes });
 }
-const component = (id, quantity) => ({ pieceId: 'carrera:' + id, quantity });
+const component = (id: string, quantity: number): ProductComponent => ({ pieceId: 'carrera:' + id, quantity });
 for (const [id, n, L, bid, qty] of [
   ['20509', 'Standard straight', 345, '20560', 4],
   ['20611', 'One-third straight', 115, '20588', 2],
   ['20612', 'Quarter straight', 86, '20589', 2],
-]) {
+] as [string, string, number, string, number][]) {
   regular(
     id,
     n,
@@ -207,7 +216,7 @@ for (const [id, r, a, inside, outside, qty] of flat) {
   for (const [bid, side, ri] of [
     [inside, 'inner', r * W - B],
     [outside, 'outer', (r + 1) * W],
-  ]) {
+  ] as [string, 'inner' | 'outer', number][]) {
     regular(
       bid,
       `R${r} / ${a}° ${side} border`,
@@ -260,8 +269,8 @@ for (const [id, r, a, inside, outside, qty] of [
   for (const [bid, side] of [
     [inside, 'inner'],
     [outside, 'outer'],
-  ]) {
-    const params = {
+  ] as [string, 'inner' | 'outer'][]) {
+    const params: SF.PieceParameters = {
       type: 'curve-border',
       innerRadiusMm: side === 'inner' ? r * W - 50 : (r + 1) * W,
       widthMm: side === 'inner' ? 50 : B,
@@ -359,7 +368,7 @@ add('20517', 'Fixed lane crossover', 'Flat track', crossing(), {
   },
 });
 product('20517', 'Fixed lane crossovers', [component('20517', 2)]);
-function laneChange(mode) {
+function laneChange(mode: string) {
   let v = straight(690);
   for (const [y1, y2] of mode === 'double'
     ? [
@@ -408,7 +417,7 @@ for (const [id, name, mode, other] of [
   });
   product(id, name, [component(id, 1)], 90);
 }
-function turnSwitch(left, insideOut) {
+function turnSwitch(left: boolean, insideOut: boolean) {
   const v = straight(),
     c = curve();
   let body = v.body + trans(c.body, 345, 400);
@@ -424,7 +433,7 @@ for (const [id, left, out, other] of [
   ['30363', true, false, '30365'],
   ['30364', false, true, '30362'],
   ['30365', false, false, '30363'],
-]) {
+] as [string, boolean, boolean, string][]) {
   add(
     id,
     `Curve switch · ${left ? 'left' : 'right'} · ${out ? 'in → out' : 'out → in'}`,
@@ -544,7 +553,7 @@ for (const [id, name, decor] of [
     id === '30341' ? ['Package quantity not established from the cited catalogue.'] : []
   );
 }
-function hardware(kind) {
+function hardware(kind: string) {
   let v = straight();
   if (['cu', 'power', 'electronic', 'black', 'multi'].includes(kind)) v.body += finish();
   if (kind === 'check') v.body += sensor(165, 50) + sensor(165, 150);
@@ -605,7 +614,7 @@ for (const [id, name, kind, sys, page] of [
 for (const [id, name, ports] of [
   ['30358', 'Shoulder connecting section', true],
   ['30359', 'Shoulder complement', false],
-]) {
+] as [string, string, boolean][]) {
   const v = G.render({ type: 'straight-border', lengthMm: 172.5, widthMm: 100, side: 'outer' });
   if (ports) v.body += rect(70, 45, 35, 22, '#11161c', '#69717e');
   add(id, name, 'Special borders', v, {
@@ -618,7 +627,7 @@ for (const [id, name, ports] of [
   });
   product(id, name, [component(id, 1), ...(ports ? [component('30359', 1)] : [])], 95);
 }
-function shapedBorder(mode, flip = false) {
+function shapedBorder(mode: string, flip = false) {
   const L = 345;
   let d =
     mode === 'middle'
@@ -651,7 +660,7 @@ for (const [sku, family, variants] of [
     sku,
     `${family} border kit`,
     variants
-      .map<Record<string, any>>(v => component(sku + '-' + v, sku === '20603' ? 2 : 1))
+      .map<ProductComponent>(v => component(sku + '-' + v, sku === '20603' ? 2 : 1))
       .concat([{ description: 'End pieces; variant pending', quantity: 2 }]),
     90,
     sku === '20604'
@@ -721,7 +730,7 @@ add('20613', 'Hairpin kit', 'Special track', hairpin(), {
   },
 });
 product('20613', 'Hairpin kit', pieces.at(-1).contents, 89);
-function device(type) {
+function device(type: string) {
   let body = '';
   if (type === 'tower') {
     body = rect(70, 0, 60, 260, '#15191f', '#737982', 4) + rect(15, 250, 170, 50, '#15191f', '#737982', 6);
@@ -745,7 +754,7 @@ for (const [id, name, type] of [
   ['30354', 'Startlight', 'start'],
   ['30355', 'Lap Counter', 'lap'],
   ['30357', 'Position Tower', 'tower'],
-]) {
+] as [string, string, string][]) {
   add(id, name, 'Trackside', device(type), {
     systems: digital,
     trackCount: 0,
@@ -882,7 +891,7 @@ const pack = {
   products,
   precisionPolicy: {
     exactFitAllowed: false,
-    unknownLaneLengths: null,
+    unknownLaneLengths: null as null,
     illustrativeAssetsMustNotBeUsedAsGeometry: true,
     nominalLengthsMustBeLabelled: true,
     requireCompleteFootprintBeforeFitClaim: true,
@@ -931,13 +940,13 @@ fs.copyFileSync(
   path.resolve(__dirname, '../../designs/slotforge-reference.css'),
   path.join(root, 'slotforge-reference.css')
 );
-function fit(v, x, y, w, h) {
+function fit(v: Visual, x: number, y: number, w: number, h: number) {
   const [bx, by, bw, bh] = v.boundsMm,
     k = Math.min(w / bw, h / bh);
   return `<g transform="translate(${x + (w - bw * k) / 2} ${y + (h - bh * k) / 2}) scale(${k}) translate(${-bx} ${-by})">${v.body}</g>`;
 }
 const groups = [...new Set(pieces.map(p => p.category))];
-const cards = group =>
+const cards = (group: string) =>
   pieces
     .filter(p => p.category === group)
     .map(

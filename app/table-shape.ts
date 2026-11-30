@@ -1,4 +1,9 @@
 import * as B from './table-boards.ts';
+import type { SpaceGuide } from './core.ts';
+
+/** The available-space guide or table these functions measure (core.ts validateSpaceGuide()). */
+export type { SpaceGuide };
+type Pt = number[];
 
 /**
  * Checks a table shape; undefined means a plain rectangle.
@@ -29,7 +34,7 @@ function shape(raw: any, l: number, w: number): SF.TableShape | undefined {
     throw Error('The cut-out and both remaining table legs must be at least 10 mm wide.');
   return { type: 'l', corner: raw.corner, cutoutLengthMm: raw.cutoutLengthMm, cutoutWidthMm: raw.cutoutWidthMm };
 }
-function polygon(g) {
+function polygon(g: SpaceGuide): Pt[] {
   const l = g.lengthMm,
     w = g.widthMm,
     s = shape(g.shape, l, w);
@@ -54,17 +59,17 @@ function polygon(g) {
   }
   return points.map(([x, y]) => [x + g.x, y + g.y]);
 }
-function contours(g) {
+function contours(g: SpaceGuide): Pt[][] {
   return g.shape?.type === 'boards'
-    ? B.contours(g.shape).map(poly => poly.map(([x, y]) => [x + g.x, y + g.y]))
+    ? B.contours(g.shape as B.BoardShape).map(poly => poly.map(([x, y]) => [x + g.x, y + g.y]))
     : [polygon(g)];
 }
-const path = g =>
+const path = (g: SpaceGuide) =>
   contours(g)
     .map(poly => 'M ' + poly.map(p => p.join(' ')).join(' L ') + ' Z')
     .join(' ');
-function contains(g, p, tol = 1e-7) {
-  if (g.shape?.type === 'boards') return B.contains(g.shape, [p[0] - g.x, p[1] - g.y], tol);
+function contains(g: SpaceGuide, p: Pt, tol = 1e-7) {
+  if (g.shape?.type === 'boards') return B.contains(g.shape as B.BoardShape, [p[0] - g.x, p[1] - g.y], tol);
   const x = p[0] - g.x,
     y = p[1] - g.y;
   if (x < -tol || y < -tol || x > g.lengthMm + tol || y > g.widthMm + tol) return false;
@@ -74,19 +79,19 @@ function contains(g, p, tol = 1e-7) {
     yy = s.corner.startsWith('bottom') ? g.widthMm - y : y;
   return !(xx < s.cutoutLengthMm - tol && yy < s.cutoutWidthMm - tol);
 }
-function distanceSegment(p, a, b) {
+function distanceSegment(p: Pt, a: Pt, b: Pt) {
   const dx = b[0] - a[0],
     dy = b[1] - a[1],
     t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
-function clearance(g, p) {
+function clearance(g: SpaceGuide, p: Pt) {
   const d = Math.min(
     ...contours(g).flatMap(poly => poly.map((a, i) => distanceSegment(p, a, poly[(i + 1) % poly.length])))
   );
   return contains(g, p) ? d : -d;
 }
-function fits(g, points, closed = false, margin = 0) {
+function fits(g: SpaceGuide, points: Pt[], closed = false, margin = 0) {
   if (points.some(p => clearance(g, p) < margin - 0.1)) return false;
   const poly = contours(g).flat();
   for (let i = 1; i < points.length + (closed ? 1 : 0); i++) {
@@ -108,7 +113,7 @@ function fits(g, points, closed = false, margin = 0) {
   }
   return true;
 }
-function resized(g, l, w) {
+function resized(g: SpaceGuide, l: number, w: number): SpaceGuide {
   if (g.shape?.type === 'boards') {
     if (g.shape.boards.some(b => b.locked) && (l !== g.lengthMm || w !== g.widthMm))
       throw Error('Unlock the individual boards before scaling the whole table.');
@@ -144,7 +149,7 @@ function resized(g, l, w) {
       : {}),
   };
 }
-const description = g =>
+const description = (g: SpaceGuide) =>
   g.shape?.type === 'boards'
     ? g.shape.boards.length + ' boards · ' + g.lengthMm + ' × ' + g.widthMm + ' mm'
     : g.shape
@@ -160,11 +165,11 @@ const description = g =>
         g.shape.cutoutWidthMm +
         ' mm'
       : g.lengthMm + ' × ' + g.widthMm + ' mm';
-const boardPath = g =>
+const boardPath = (g: SpaceGuide) =>
   g.shape?.type === 'boards'
     ? g.shape.boards
         .map(
-          b =>
+          (b: B.Board) =>
             'M ' +
             B.rectangle({ ...b, x: b.x + g.x, y: b.y + g.y })
               .map(p => p.join(' '))

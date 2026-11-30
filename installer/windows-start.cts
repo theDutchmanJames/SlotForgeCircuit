@@ -1,5 +1,5 @@
 // Windows Script Host starts the private runtime without a console window.
-function vbs(runtime) {
+function vbs(runtime: string) {
   return `Option Explicit
 Dim sh, fso, root, node, launcher, q, result
 Set sh = CreateObject("WScript.Shell")

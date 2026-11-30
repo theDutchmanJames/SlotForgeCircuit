@@ -1,21 +1,75 @@
 import * as F from './core.ts';
 import * as RC from './routed-checks.ts';
+// worldSegments() falls back to each lane's own length when a section has none.
+import type { Port, RouteSection } from './core.ts';
+import type { FreeformNode } from './freeform.ts';
+import type { Vec } from './routed-spline.ts';
+import type { SpaceGuide } from './table-shape.ts';
 
-const clone = v => structuredClone(v),
+/** A design review finding (issues(), clearance()), with the pieces it concerns and where. */
+export interface DesignIssue {
+  code: string;
+  message: string;
+  pieceIds?: string[];
+  point?: Vec;
+  nodeId?: string;
+  paths?: number[];
+  gapMm?: number;
+  requiredMm?: number;
+}
+/** A row of the piece inventory (inventory()). */
+export interface InventoryRow {
+  key: string;
+  name: string;
+  pack: string;
+  sku: string;
+  used: number;
+  owned: number;
+  pieceIds: string[];
+  missing: number;
+}
+/** A way to fill a gap between two open ends (gapSuggestions()). */
+export interface GapSuggestion {
+  items: SF.PlacedPiece[];
+  gapMm: number;
+  angleDeg: number;
+  definitions: SF.Definitions;
+}
+/** A piece of a connected stretch in driving order, entered at connector `entry` (chain()). */
+export interface ChainEntry {
+  p: SF.PlacedPiece;
+  entry: number;
+  d: SF.PieceDefinition;
+}
+/** A sampled position along a lane (sample()): world position, heading in degrees, curvature per mm. */
+export interface LanePoint {
+  x: number;
+  y: number;
+  heading: number;
+  curvature: number;
+  heightMm: number;
+}
+export interface LaneSample {
+  pieceId: string;
+  lane: number;
+  points: LanePoint[];
+}
+
+const clone = <T>(v: T): T => structuredClone(v),
   distance = F.dist,
-  add = (a, b) => a.map((v, i) => v + b[i]),
-  sub = (a, b) => a.map((v, i) => v - b[i]),
-  mul = (p, t) => p.map(v => v * t),
-  unit = p => mul(p, 1 / (Math.hypot(...p) || 1));
-function expanded(items, ids) {
+  add = (a: Vec, b: Vec) => a.map((v, i) => v + b[i]),
+  sub = (a: Vec, b: Vec) => a.map((v, i) => v - b[i]),
+  mul = (p: Vec, t: number) => p.map(v => v * t),
+  unit = (p: Vec) => mul(p, 1 / (Math.hypot(...p) || 1));
+function expanded(items: SF.PlacedPiece[], ids: string[]): string[] {
   const chosen = new Set(ids),
     groups = new Set(items.filter(p => chosen.has(p.id) && p.groupId).map(p => p.groupId));
   return items.filter(p => chosen.has(p.id) || groups.has(p.groupId)).map(p => p.id);
 }
-function editable(items, ids) {
+function editable(items: SF.PlacedPiece[], ids: string[]) {
   if (items.some(p => ids.includes(p.id) && p.locked)) throw Error('Unlock the selected pieces before editing them.');
 }
-function group(items, ids, remove = false) {
+function group(items: SF.PlacedPiece[], ids: string[], remove = false): SF.PlacedPiece[] {
   editable(items, ids);
   if (!remove && ids.length < 2) throw Error('Select at least two pieces to group.');
   const groupId = F.uid();
@@ -27,9 +81,10 @@ function group(items, ids, remove = false) {
     return q;
   });
 }
-const inventoryKey = d => (d.sku ? d.family + '|sku:' + d.sku : d.id);
-function inventory(items, defs, owned = {}) {
-  const map = new Map<any, any>();
+const inventoryKey = (d: Pick<SF.PieceDefinition, 'id' | 'family' | 'sku'>) =>
+  d.sku ? d.family + '|sku:' + d.sku : d.id;
+function inventory(items: SF.PlacedPiece[], defs: SF.Definitions, owned: Record<string, number> = {}): InventoryRow[] {
+  const map = new Map<string, Omit<InventoryRow, 'missing'>>();
   for (const p of items) {
     const d = defs[p.definitionId],
       key = inventoryKey(d);
@@ -49,8 +104,8 @@ function inventory(items, defs, owned = {}) {
   }
   return [...map.values()].map(r => ({ ...r, missing: Math.max(0, r.used - r.owned) }));
 }
-function shoppingCSV(rows) {
-  const q = s =>
+function shoppingCSV(rows: InventoryRow[]) {
+  const q = (s: unknown) =>
     '"' +
     String(s)
       .replace(/^(\s*[=+@-])/, "'$1")
@@ -66,12 +121,12 @@ function shoppingCSV(rows) {
       .join('\r\n')
   );
 }
-function catalogueDefinition(d, defs) {
+function catalogueDefinition(d: SF.PieceDefinition, defs: SF.Definitions): SF.PieceDefinition {
   const merged = F.mergeDefinitions({ [d.id]: d }, [F.pose(d)], defs);
   Object.assign(defs, merged.definitions);
   return defs[merged.pieces[0].definitionId];
 }
-function replace(items, defs, id, replacement, end = 0) {
+function replace(items: SF.PlacedPiece[], defs: SF.Definitions, id: string, replacement: any, end = 0) {
   const old = items.find(p => p.id === id);
   if (!old) throw Error('Select a piece to replace.');
   editable(items, [id]);
@@ -94,7 +149,14 @@ function replace(items, defs, id, replacement, end = 0) {
     angleDeg: Math.abs(F.wrap(other.angle - newOther.angle)),
   };
 }
-function gapSuggestions(items, defs, start, end, candidates, { depth = 4, budget = 4000 } = {}) {
+function gapSuggestions(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  start: Port,
+  end: Port,
+  candidates: SF.PieceDefinition[],
+  { depth = 4, budget = 4000 } = {}
+) {
   if (!start || !end || (start.pieceId === end.pieceId && start.index === end.index))
     throw Error('Choose two different open ends.');
   if (Math.abs(start.heightMm - end.heightMm) > 0.15)
@@ -111,8 +173,8 @@ function gapSuggestions(items, defs, start, end, candidates, { depth = 4, budget
       )
       .slice(0, 120)
       .map(d => catalogueDefinition(d, nd)),
-    found = [],
-    queue = [{ placed: [], port: start }];
+    found: GapSuggestion[] = [],
+    queue: { placed: SF.PlacedPiece[]; port: Port }[] = [{ placed: [], port: start }];
   let visited = 0;
   while (queue.length && visited < budget) {
     const current = queue.shift();
@@ -150,14 +212,14 @@ function gapSuggestions(items, defs, start, end, candidates, { depth = 4, budget
   }
   return { found, visited, limited: visited >= budget };
 }
-function chain(items, defs, ids) {
+function chain(items: SF.PlacedPiece[], defs: SF.Definitions, ids: string[]) {
   const subset = items.filter(p => ids.includes(p.id));
   if (!subset.length) throw Error('Select a connected stretch.');
   const net = F.connections(subset, defs);
   if (net.ambiguous.size || ![0, 2].includes(net.open.length)) throw Error('Select one unbranched connected stretch.');
   const first = net.open[0] || F.ports(subset[0], defs)[0],
-    order = [],
-    seen = new Set<any>();
+    order: ChainEntry[] = [],
+    seen = new Set<string>();
   let id = first.pieceId,
     entry = first.index;
   while (!seen.has(id)) {
@@ -172,7 +234,7 @@ function chain(items, defs, ids) {
   if (order.length !== subset.length) throw Error('The selection contains separate stretches.');
   return { order, closed: net.open.length === 0 };
 }
-function ramp(items, defs, ids, start, end) {
+function ramp(items: SF.PlacedPiece[], defs: SF.Definitions, ids: string[], start: number, end: number) {
   editable(items, ids);
   if (![start, end].every(v => Number.isFinite(v) && v >= -5000 && v <= 5000))
     throw Error('Heights must be within ±5,000 mm.');
@@ -182,8 +244,8 @@ function ramp(items, defs, ids, start, end) {
     total = lengths.reduce((a, b) => a + b, 0);
   if (!total) throw Error('This selection has no calculated road length.');
   let pos = 0;
-  const next = new Map<any, any>(),
-    smooth = t => t * t * (3 - 2 * t);
+  const next = new Map<string, SF.PlacedPiece>(),
+    smooth = (t: number) => t * t * (3 - 2 * t);
   for (const [i, { p, entry, d }] of order.entries()) {
     const a = start + (end - start) * smooth(pos / total);
     pos += lengths[i];
@@ -208,8 +270,8 @@ function ramp(items, defs, ids, start, end) {
     lengthMm: total,
   };
 }
-function issues(items, defs, table) {
-  const out = [];
+function issues(items: SF.PlacedPiece[], defs: SF.Definitions, table: SpaceGuide | null): DesignIssue[] {
+  const out: DesignIssue[] = [];
   for (const p of F.connections(items, defs).open)
     out.push({
       code: 'open-end',
@@ -229,40 +291,44 @@ function issues(items, defs, table) {
     if (d.parameters.type === 'freeform')
       out.push(
         ...F.FreeForm.check(d, table, p).map(i => {
-          const node = d.parameters.freeform.nodes.find(n => n.id === i.nodeId);
+          const node = d.parameters.freeform.nodes.find((n: FreeformNode) => n.id === i.nodeId);
           return { ...i, ...(!i.point && node ? { point: F.point(node.p, p) } : {}), pieceIds: [p.id] };
         })
       );
   }
   return out;
 }
-function sample(items, defs, step = 25) {
+function sample(items: SF.PlacedPiece[], defs: SF.Definitions, step = 25): LaneSample[] {
   const total = items.reduce(
     (sum, p) =>
       sum +
       (defs[p.definitionId].geometry.lanePaths.length
         ? defs[p.definitionId].geometry.lanePaths
         : defs[p.definitionId].geometry.previewLanes || []
-      ).reduce((n, l) => n + l.lengthMm, 0),
+      ).reduce((n: number, l: SF.LanePath) => n + l.lengthMm, 0),
     0
   );
   step = Math.max(step, total / 12000);
-  const out = [];
+  const out: LaneSample[] = [];
   for (const p of items) {
     const d = defs[p.definitionId],
-      paths = d.geometry.lanePaths.length ? d.geometry.lanePaths : d.geometry.previewLanes || [];
+      paths: SF.LanePath[] = d.geometry.lanePaths.length ? d.geometry.lanePaths : d.geometry.previewLanes || [];
     for (let i = 0; i < paths.length; i++) {
       const lane = paths[i],
-        segments = F.worldSegments({ sections: [{ pieceId: p.id, laneIndex: i, reverse: false }] }, [p], {
-          [d.id]: { ...d, geometry: { ...d.geometry, lanePaths: paths } },
-        });
+        segments = F.worldSegments(
+          { sections: [{ pieceId: p.id, laneIndex: i, reverse: false } as RouteSection] },
+          [p],
+          {
+            [d.id]: { ...d, geometry: { ...d.geometry, lanePaths: paths } },
+          }
+        );
       for (const s of segments) {
         const len = s.lengthMm ?? lane.lengthMm,
           n = Math.min(800, Math.max(2, Math.ceil(len / step))),
-          pts = [];
+          pts: LanePoint[] = [];
         for (let j = 0; j <= n; j++) {
           const t = j / n;
-          let q;
+          let q: Omit<LanePoint, 'heightMm'>;
           if (s.type === 'polyline') q = F.Routed.Spline.at(s, len * t);
           else if (s.type === 'line')
             q = {
@@ -312,7 +378,11 @@ function sample(items, defs, step = 25) {
   }
   return out;
 }
-function overlay(items, defs, { curvature = false, envelope = false, widthMm = 56, lengthMm = 141, driftMm = 0 } = {}) {
+function overlay(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  { curvature = false, envelope = false, widthMm = 56, lengthMm = 141, driftMm = 0 } = {}
+) {
   if (!curvature && !envelope) return '';
   let out = '';
   for (const lane of sample(items, defs)) {
@@ -341,7 +411,13 @@ interface CarSample {
   e: SF.Elevation;
   heading?: number;
 }
-function clearance(items, defs, table, size, drift = 0) {
+function clearance(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  table: SpaceGuide | null,
+  size: { widthMm: number; lengthMm: number },
+  drift = 0
+): DesignIssue[] {
   if (
     ![size.widthMm, size.lengthMm].every(v => Number.isFinite(v) && v > 0 && v <= 5000) ||
     !Number.isFinite(drift) ||
@@ -350,11 +426,11 @@ function clearance(items, defs, table, size, drift = 0) {
   )
     throw Error('Use valid car dimensions and a drift allowance from 0 to 300 mm.');
   const lanes = sample(items, defs, Math.max(10, size.lengthMm / 6)),
-    issues = [],
-    reported = new Set<any>(),
-    grid = new Map<any, any>(),
+    issues: DesignIssue[] = [],
+    reported = new Set<string>(),
+    grid = new Map<string, CarSample[]>(),
     cell = Math.hypot(size.lengthMm, size.widthMm + 2 * drift),
-    routes = new Map<any, any>(),
+    routes = new Map<string, string>(),
     net = F.routes(items, defs);
   let comparisons = 0,
     count = 0;
@@ -455,7 +531,7 @@ function clearance(items, defs, table, size, drift = 0) {
   }
   return issues;
 }
-function polyOverlap(a, b) {
+function polyOverlap(a: Vec[], b: Vec[]) {
   for (const polygon of [a, b])
     for (let i = 0; i < polygon.length; i++) {
       const q = sub(polygon[(i + 1) % polygon.length], polygon[i]),

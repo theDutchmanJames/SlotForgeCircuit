@@ -1,9 +1,24 @@
 import { jsPDF as jsPDF, fonts as fonts } from './pdf-library.ts';
 import * as X from './track-exports.ts';
 import * as F from './core.ts';
+import type { FreeformNode } from './freeform.ts';
+import type { Measurement } from './planning-data.ts';
 
-const metres = n => (n / 1000).toFixed(2) + ' m';
-function create(raw, diagram, { orientation = 'portrait', date = new Date().toLocaleDateString() } = {}) {
+/** Text as jsPDF takes it: a string or lines. */
+type PdfText = string | PdfText[];
+/** The track picture for the report: a JPEG data URL and its size in pixels. */
+export interface ReportDiagram {
+  data: string;
+  width: number;
+  height: number;
+}
+
+const metres = (n: number) => (n / 1000).toFixed(2) + ' m';
+function create(
+  raw: any,
+  diagram: ReportDiagram,
+  { orientation = 'portrait', date = new Date().toLocaleDateString() } = {}
+) {
   if (!['portrait', 'landscape'].includes(orientation)) throw Error('Choose portrait or landscape.');
   const model = X.build(raw),
     { summary: s, inventory, network } = model;
@@ -20,13 +35,14 @@ function create(raw, diagram, { orientation = 'portrait', date = new Date().toLo
     throw Error('The track picture could not be prepared.');
   const doc = new jsPDF({ orientation, unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true });
   // Imperial display: convert measurements in every text the report writes.
-  const units = typeof globalThis !== 'undefined' ? globalThis.Units : null;
+  const units =
+    typeof globalThis !== 'undefined' ? (globalThis as { Units?: typeof import('./units.ts') }).Units : null;
   if (units?.system() === 'imperial') {
     const write = doc.text.bind(doc),
-      convert = t => (Array.isArray(t) ? t.map(convert) : units.convertText(t));
-    doc.text = (t, ...rest) => write(convert(t), ...rest);
+      convert = (t: PdfText): PdfText => (Array.isArray(t) ? t.map(convert) : units.convertText(t));
+    doc.text = (t: PdfText, ...rest: unknown[]) => write(convert(t), ...rest);
   }
-  for (const style of ['regular', 'bold']) {
+  for (const style of ['regular', 'bold'] as const) {
     const file = 'NotoSans-' + style + '.ttf';
     doc.addFileToVFS(file, fonts[style]);
     doc.addFont(file, 'NotoSans', style === 'regular' ? 'normal' : 'bold');
@@ -44,11 +60,11 @@ function create(raw, diagram, { orientation = 'portrait', date = new Date().toLo
     doc.setFontSize(size);
     doc.setTextColor(...color);
   };
-  const text = (value, x, baseline, size = 10, bold = false, color = body) => {
+  const text = (value: unknown, x: number, baseline: number, size = 10, bold = false, color = body) => {
     font(size, bold, color);
     doc.text(String(value), x, baseline);
   };
-  const wrapped = (value, size, available) => {
+  const wrapped = (value: unknown, size: number, available: number): string[] => {
     font(size);
     return doc.splitTextToSize(String(value), available);
   };
@@ -59,10 +75,10 @@ function create(raw, diagram, { orientation = 'portrait', date = new Date().toLo
     doc.line(margin, 20, W - margin, 20);
     y = 28;
   }
-  function ensure(height) {
+  function ensure(height: number) {
     if (y + height > bottom) newPage();
   }
-  function paragraph(value, size = 9, color = muted) {
+  function paragraph(value: unknown, size = 9, color = muted) {
     const lines = wrapped(value, size, width),
       step = size * 0.352778 * 1.45;
     for (const line of lines) {
@@ -246,7 +262,9 @@ function create(raw, diagram, { orientation = 'portrait', date = new Date().toLo
       if (d.parameters.type === 'freeform')
         paragraph(
           'Anchor heights (mm): ' +
-            d.parameters.freeform.nodes.map((n, i) => i + 1 + ': ' + (n.heightMm || 0)).join(', '),
+            d.parameters.freeform.nodes
+              .map((n: FreeformNode, i: number) => i + 1 + ': ' + (n.heightMm || 0))
+              .join(', '),
           8
         );
     }
@@ -269,7 +287,7 @@ function create(raw, diagram, { orientation = 'portrait', date = new Date().toLo
     8
   );
 
-  const dimensions = (model.layout.workspace?.planning?.measurements || []).filter(m => m.print);
+  const dimensions = (model.layout.workspace?.planning?.measurements || []).filter((m: Measurement) => m.print);
   if (dimensions.length) {
     ensure(15);
     text('Saved dimensions', margin, y + 5, 13, true);
@@ -322,7 +340,7 @@ function create(raw, diagram, { orientation = 'portrait', date = new Date().toLo
     const results = P.results(a, saved),
       cols = [0.14, 0.42, 0.18, 0.13, 0.13].map(v => v * width),
       cx = cols.reduce((list, w, i) => [...list, list[i] + w], [margin]),
-      row = (cells, bold = false) => {
+      row = (cells: string[], bold = false) => {
         ensure(8);
         cells.forEach((c, i) => text(c, cx[i] + 2, y + 5, 9, bold, bold ? muted : body));
         doc.setDrawColor(223, 227, 231);
@@ -369,7 +387,7 @@ function create(raw, diagram, { orientation = 'portrait', date = new Date().toLo
     });
     y += 14;
   }
-  const rowLines = ({ d, count }) => {
+  const rowLines = ({ d, count }: { d: SF.PieceDefinition; count: number }) => {
     const length =
       X.pieceLength(d) === null
         ? 'Not calculated'
@@ -379,7 +397,7 @@ function create(raw, diagram, { orientation = 'portrait', date = new Date().toLo
     return [d.sku || 'Custom', d.name, d.pack, String(count), length].map((v, i) => wrapped(v, 8.5, columns[i] - 4));
   };
   const rows = inventory.map(rowLines);
-  const rowHeight = lines => Math.max(...lines.map(l => l.length)) * 4.2 + 5;
+  const rowHeight = (lines: string[][]) => Math.max(...lines.map(l => l.length)) * 4.2 + 5;
   ensure(24 + rowHeight(rows[0]));
   tableHeading();
   const notice =

@@ -1,11 +1,13 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  path = require('node:path'),
-  vm = require('node:vm');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  vm: typeof import('node:vm') = require('node:vm');
 const source = require('./test-source.cts').appSource('app.ts');
 const { functionSource, statementSource } = require('./test-source.cts');
-const oneLine = name => functionSource(source, name);
+const oneLine = (name: string) => functionSource(source, name);
+// Arguments of the calls a fake recorded.
+type Calls = any[][];
 function node() {
   return {
     value: '',
@@ -13,30 +15,31 @@ function node() {
     disabled: false,
     reset() {},
     close() {},
-    querySelectorAll() {
+    querySelectorAll(): unknown[] {
       return [];
     },
   };
 }
 function nodes() {
-  const all = new Map();
-  return id => {
+  // Loose: the code under test also sets handlers such as onsubmit on these stand-ins.
+  const all = new Map<string, Record<string, any>>();
+  return (id: string) => {
     if (!all.has(id)) all.set(id, node());
     return all.get(id);
   };
 }
 function deferred() {
-  let resolve, reject;
+  let resolve: (value?: unknown) => void, reject: (reason?: unknown) => void;
   const promise = new Promise((a, b) => {
     resolve = a;
     reject = b;
   });
   return { promise, resolve, reject };
 }
-function exportContext(request) {
+function exportContext(request: unknown) {
   const buttons: Record<string, any>[] = [{ hasAttribute: () => false }, { hasAttribute: () => true }],
-    messages = [],
-    downloads = [],
+    messages: Calls = [],
+    downloads: unknown[] = [],
     get = nodes();
   const context: Record<string, any> = {
     exportChoice: 'saved:a',
@@ -48,10 +51,10 @@ function exportContext(request) {
     XM: { resolveSource: () => request },
     DL: { get() {} },
     layout() {},
-    say: (...args) => messages.push(args),
-    downloadTrack: raw => downloads.push(raw),
+    say: (...args: unknown[]) => messages.push(args),
+    downloadTrack: (raw: unknown) => downloads.push(raw),
   };
-  context.showExportTrack = model => {
+  context.showExportTrack = (model: { pieces: unknown[] }) => {
     context.exportTrackAvailable = !!model.pieces.length;
   };
   const a = source.indexOf('async function exportSelectedTrack('),
@@ -100,16 +103,16 @@ test('Stale export failures do not overwrite the newer selection status', async 
   assert.equal(t.messages.length, 0);
 });
 test('Pack download refuses a file larger than the import byte limit', () => {
-  const downloads = [],
-    messages = [],
+  const downloads: Calls = [],
+    messages: Calls = [],
     pack = { id: 'custom', name: 'Artwork pack' },
     out = { pieces: [{ referenceImage: '€'.repeat(1800000) }] };
   const context: Record<string, any> = {
     allPacks: () => [pack],
     CP: { exportPack: () => out },
     TextEncoder,
-    download: (...args) => downloads.push(args),
-    say: (...args) => messages.push(args),
+    download: (...args: unknown[]) => downloads.push(args),
+    say: (...args: unknown[]) => messages.push(args),
   };
   vm.runInNewContext(oneLine('downloadPack'), context);
   context.downloadPack('custom');
@@ -123,7 +126,7 @@ test('Pack download refuses a file larger than the import byte limit', () => {
 test('Failed pack persistence retains imported pieces for recovery without reporting success', async () => {
   const pending = deferred(),
     get = nodes(),
-    messages = [],
+    messages: Calls = [],
     pack = { id: 'custom-pack-imported', name: 'Shared pack', pieces: [{ id: 'custom:imported' }] },
     context: Record<string, any> = {
       CP: { importPack: () => pack },
@@ -136,7 +139,7 @@ test('Failed pack persistence retains imported pieces for recovery without repor
       exportChoice: 'current',
       wbView: { pack: '', piece: '' },
       populateExportTracks() {},
-      say: (...args) => messages.push(args),
+      say: (...args: unknown[]) => messages.push(args),
     };
   vm.runInNewContext(oneLine('importPack'), context);
   const done = context.importPack({ format: 'slotforge.custom-pack' });
@@ -164,11 +167,11 @@ test('A layout passed to pack import is rejected before changing the pack librar
 });
 test('Creating a pack does not overwrite a persistence error with a success message', async () => {
   const get = nodes(),
-    messages = [],
+    messages: Calls = [],
     context: Record<string, any> = {
       $: get,
       customLibrary: { packs: [] },
-      CP: { name: v => v },
+      CP: { name: (v: string) => v },
       F: { uid: () => 'new' },
       location: {},
       wbView: { pack: '', piece: '' },
@@ -177,7 +180,7 @@ test('Creating a pack does not overwrite a persistence error with a success mess
         messages.push(['Disk save failed', true]);
         return false;
       },
-      say: (...args) => messages.push(args),
+      say: (...args: unknown[]) => messages.push(args),
     };
   get('new-pack-name').value = 'New collection';
   vm.runInNewContext(statementSource(source, "$('new-pack-form').onsubmit"), context);

@@ -1,16 +1,29 @@
 require('./pdf-node.cts');
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
-  I = require('./integration.ts'),
-  C = require('./cad-export.ts'),
-  P = require('./table-panel-export.ts'),
-  PDF = require('./table-panel-pdf.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  C: typeof import('./cad-export.ts') = require('./cad-export.ts'),
+  P: typeof import('./table-panel-export.ts') = require('./table-panel-export.ts'),
+  PDF: typeof import('./table-panel-pdf.ts') = require('./table-panel-pdf.ts'),
   T = F.Routed.Table,
   B = T.Boards;
-const close = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`),
-  board = (id, x = 0, y = 0, l = 500, w = 400) => ({ id, name: id, x, y, lengthMm: l, widthMm: w, locked: false }),
-  table = boards => ({
+type Board = import('./table-boards.ts').Board;
+type BoardShape = import('./table-boards.ts').BoardShape;
+type SpaceGuide = import('./core.ts').SpaceGuide;
+type CadPath = import('./cad-export.ts').CadPath;
+type Vec = Parameters<typeof C.arc>[0];
+const close = (a: number, b: number, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`),
+  board = (id: string, x = 0, y = 0, l = 500, w = 400): Board => ({
+    id,
+    name: id,
+    x,
+    y,
+    lengthMm: l,
+    widthMm: w,
+    locked: false,
+  }),
+  table = (boards: Board[]): SpaceGuide => ({
     x: 100,
     y: -50,
     ...B.extent(boards),
@@ -29,7 +42,7 @@ function fixture() {
     workspace: { spaceGuide: table([board('a'), board('b', 500)]) },
   };
 }
-const length = p => {
+const length = (p: CadPath) => {
   let n = 0;
   for (let i = 0; i < p.points.length - (p.closed ? 0 : 1); i++) {
     const a = p.points[i],
@@ -135,7 +148,7 @@ test('Board dimensions, IDs, locks, unknown metadata and count validate strictly
     b => (b.name = '<'.repeat(81)),
     b => (b.locked = 1),
     b => (b.angle = 10),
-  ]) {
+  ] satisfies ((b: Record<string, any>) => unknown)[]) {
     const bad = structuredClone(g);
     change(bad.shape.boards[0]);
     assert.throws(() => F.validateSpaceGuide(bad));
@@ -155,8 +168,9 @@ test('Snapping joins edges and aligns corners, while splitting retains shared di
   assert.equal(parts[0].lengthMm + parts[1].lengthMm, 500);
   assert.throws(() => B.split({ ...a, locked: true }, 'x', 100, ['a1', 'a2']), /Unlock/);
   assert.throws(() => B.split(a, 'x', 499, ['a1', 'a2']));
-  assert.equal(B.issues({ boards: [a, board('b', 450)] }).length, 1);
-  assert.equal(B.issues({ boards: [a] }, { lengthMm: 400, widthMm: 500 }).length, 0);
+  // issues() reads only the boards of a shape.
+  assert.equal(B.issues({ boards: [a, board('b', 450)] } as BoardShape).length, 1);
+  assert.equal(B.issues({ boards: [a] } as BoardShape, { lengthMm: 400, widthMm: 500 }).length, 0);
 });
 test('Board tables survive save/import, negotiate draft.11 and retain route identity', () => {
   const raw = fixture(),
@@ -234,7 +248,7 @@ test('Clipped arcs preserve their circle, length, major sweeps and mirrored dire
       length(path),
       1e-5
     );
-    const original = C.arc(...path.points, bulge);
+    const original = C.arc(...(path.points as [Vec, Vec]), bulge);
     for (const p of [...left, ...right])
       for (let i = 0; i < p.points.length - 1; i++) {
         const clipped = C.arc(p.points[i], p.points[i + 1], p.bulges[i]);

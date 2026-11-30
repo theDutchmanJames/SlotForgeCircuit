@@ -1,15 +1,15 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs/promises'),
-  os = require('node:os'),
-  path = require('node:path'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path'),
   { DiskStore } = require('./disk-store.cts'),
-  F = require('./core.ts'),
-  I = require('./integration.ts'),
-  A = require('./freeform-tools.ts');
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  A: typeof import('./freeform-tools.ts') = require('./freeform-tools.ts');
 test('planning tools and continuous FreeForm spacing survive SQLite library reopen and workspace backups', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-design-tools-'));
-  let store;
+  let store: any; // disk-store.cts is untyped
   t.after(async () => {
     await store?.close();
     assert.ok(path.basename(dir).startsWith('circuit-design-tools-'));

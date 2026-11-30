@@ -1,8 +1,10 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  P = require('./elevation-profile.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  P: typeof import('./elevation-profile.ts') = require('./elevation-profile.ts');
+import type { LaneRoute } from './core.ts';
 
-const flat = { parameters: { type: 'straight' }, geometry: {} };
+// Partial stand-ins (definitions, routes): only the fields build() reads.
+const flat = { parameters: { type: 'straight' }, geometry: {} } as SF.PieceDefinition;
 const defs = { s: flat };
 
 test('Piece heights become a profile in driving order, including reversed pieces', () => {
@@ -19,7 +21,7 @@ test('Piece heights become a profile in driving order, including reversed pieces
       { pieceId: 'c', reverse: false, startMm: 2000, lengthMm: 1000 },
     ],
   };
-  const p = P.build(route, items, defs);
+  const p = P.build(route as LaneRoute, items as SF.PlacedPiece[], defs);
   assert.deepEqual(p.points, [
     [0, 0],
     [1000, 50],
@@ -35,8 +37,8 @@ test('Piece heights become a profile in driving order, including reversed pieces
 
 test('A flat layout reports no heights', () => {
   const p = P.build(
-    { lengthMm: 1000, sections: [{ pieceId: 'c', reverse: false, startMm: 0, lengthMm: 1000 }] },
-    [{ id: 'c', definitionId: 's' }],
+    { lengthMm: 1000, sections: [{ pieceId: 'c', reverse: false, startMm: 0, lengthMm: 1000 }] } as LaneRoute,
+    [{ id: 'c', definitionId: 's' }] as SF.PlacedPiece[],
     defs
   );
   assert.equal(p.hasHeights, false);
@@ -47,10 +49,10 @@ test('FreeForm heights are scaled from the drawn slot onto the lane', () => {
   const ff = {
     parameters: { type: 'freeform' },
     geometry: { reference: { lengthMm: 200, distancesMm: [0, 100, 200], heightsMm: [0, 120, 0] } },
-  };
+  } as unknown as SF.PieceDefinition;
   const p = P.build(
-    { lengthMm: 400, sections: [{ pieceId: 'f', reverse: false, startMm: 0, lengthMm: 400 }] },
-    [{ id: 'f', definitionId: 'f' }],
+    { lengthMm: 400, sections: [{ pieceId: 'f', reverse: false, startMm: 0, lengthMm: 400 }] } as LaneRoute,
+    [{ id: 'f', definitionId: 'f' }] as SF.PlacedPiece[],
     { f: ff }
   );
   assert.deepEqual(p.points, [

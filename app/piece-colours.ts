@@ -1,9 +1,12 @@
 const curves = ['#bf646a', '#c78650', '#b7a24f', '#73a878', '#50a39d', '#5797c0', '#8b83bc', '#b67ca6'];
 const straights = ['#657888', '#527e9c', '#5994b4', '#69abc5', '#86bacb', '#a0cbd5'];
-const shade = (palette, i) =>
+const shade = (palette: string[], i: number) =>
   palette[i] ||
   `hsl(${Math.round((i * 137.508 + (palette === curves ? 20 : 195)) % 360)} 38% ${45 + (Math.floor(i / 12) % 3) * 8}%)`;
-function eligible(d) {
+/** Whether a piece gets a size colour: a plain plastic straight or curve. */
+function eligible(
+  d: { geometry?: unknown; parameters?: { type?: string; routed?: unknown; laneChange?: unknown } } | null | undefined
+): boolean {
   return (
     !!d?.geometry &&
     !d.parameters.routed &&
@@ -11,13 +14,25 @@ function eligible(d) {
     ['straight', 'curve'].includes(d.parameters.type)
   );
 }
-const packKey = d => (d.pack || 'Custom') + '|' + (d.family || 'custom');
-const sizeKey = d =>
+const packKey = (d: SF.PieceDefinition) => (d.pack || 'Custom') + '|' + (d.family || 'custom');
+const sizeKey = (d: SF.PieceDefinition) =>
   d.parameters.type + ':' + (d.parameters.type === 'curve' ? d.parameters.innerRadiusMm : d.parameters.lengthMm);
-function build(definitions) {
-  const groups = new Map<any, any>(),
-    colours = new Map<any, any>(),
-    legends = new Map<any, any>();
+/** One colour of the size legend: a straight length or a curve radius. */
+export interface ColourLegendEntry {
+  color: string;
+  label: string;
+  type: string;
+  /** Length or inner radius, mm. */
+  size: number;
+}
+/** Colours by piece size, within each pack, and the legend for the pieces on a track. */
+function build(definitions: Iterable<SF.PieceDefinition>): {
+  colour: (d: SF.PieceDefinition) => string | undefined;
+  legend: (pieces: SF.PieceDefinition[]) => ColourLegendEntry[];
+} {
+  const groups = new Map<string, SF.PieceDefinition[]>(),
+    colours = new Map<string, string>(),
+    legends = new Map<string, ColourLegendEntry[]>();
   for (const d of definitions)
     if (eligible(d)) {
       const key = packKey(d);
@@ -25,9 +40,9 @@ function build(definitions) {
       groups.get(key).push(d);
     }
   for (const [key, defs] of groups) {
-    const entries = [];
+    const entries: ColourLegendEntry[] = [];
     for (const type of ['straight', 'curve']) {
-      const bySize = new Map<any, any>();
+      const bySize = new Map<number, SF.PieceDefinition[]>();
       for (const d of defs.filter(d => d.parameters.type === type)) {
         const n = type === 'curve' ? d.parameters.innerRadiusMm : d.parameters.lengthMm;
         if (!bySize.has(n)) bySize.set(n, []);

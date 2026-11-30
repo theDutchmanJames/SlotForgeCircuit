@@ -1,12 +1,12 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  vm = require('node:vm'),
-  path = require('node:path'),
-  F = require('./core.ts'),
-  I = require('./integration.ts'),
-  D = require('./design-library.ts'),
-  Drawing = require('./track-drawing.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  vm: typeof import('node:vm') = require('node:vm'),
+  path: typeof import('node:path') = require('node:path'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  D: typeof import('./design-library.ts') = require('./design-library.ts'),
+  Drawing: typeof import('./track-drawing.ts') = require('./track-drawing.ts');
 const raw = () =>
   JSON.parse(
     fs.readFileSync(
@@ -16,7 +16,8 @@ const raw = () =>
   );
 test('Saved design baselines validate identity and cover legacy IndexedDB records', () => {
   const layout = I.prepare(raw()),
-    record = { id: layout.design.id, layout },
+    // a legacy IndexedDB record: no revision or updatedAt
+    record = { id: layout.design.id, layout } as Parameters<typeof D.source>[0],
     legacy = D.source(record);
   assert.equal(legacy.revision, layout.design.revision);
   assert.doesNotThrow(() => D.checkRevision(record, legacy.revision));
@@ -30,7 +31,7 @@ test('Saved design baselines validate identity and cover legacy IndexedDB record
     [],
     { id: layout.design.id, revision: {} },
     { id: layout.design.id, revision: '' },
-  ])
+  ] as any[]) // deliberately malformed sources
     assert.throws(() => D.validateSource(source, layout.design.id));
   assert.equal(D.validateSource(null, layout.design.id), null);
 });
@@ -52,7 +53,9 @@ test('PNG artwork shares the editor body, including brand markings, grids and bo
       count++;
     }
   assert.ok(count > 100);
-  const carrera = F.validateDefinition(raw().definitions.find(d => d.parameters.type === 'straight'));
+  const carrera = F.validateDefinition(
+    raw().definitions.find((d: SF.PieceDefinition) => d.parameters.type === 'straight')
+  );
   assert.match(F.drawBody(carrera), /stroke-dasharray/);
 });
 test('Invalid connector and mirror metadata cannot silently become compatible geometry', () => {

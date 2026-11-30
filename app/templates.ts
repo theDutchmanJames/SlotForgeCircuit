@@ -1,11 +1,30 @@
 // Starting layouts for plastic track packs. Each template is built from the
 // pack's own standard straight and curves, so it closes exactly in that system.
 
+import type * as Forge from './core.ts';
+
 const SPECIAL = /grid|pit|adapter|single|start|personal|counter|chicane|cross|lap|sensor|bridge|banked|jump/i;
-const divides = (whole, part) => part > 0 && Math.abs(whole / part - Math.round(whole / part)) < 1e-6;
+const divides = (whole: number, part: number) => part > 0 && Math.abs(whole / part - Math.round(whole / part)) < 1e-6;
 
 // The pack's everyday pieces: its standard straight and curve families by radius.
-function standardPieces(pack, defs) {
+/** A pack's standard straight and its two usual curve radii (null when the pack has none). */
+export interface TemplateParts {
+  straight: SF.PieceDefinition;
+  curve: SF.PieceDefinition | null;
+  wideCurve: SF.PieceDefinition | null;
+}
+/** A starting layout: the sequence of pieces it is made of. */
+export interface TemplateKind {
+  id: string;
+  name: string;
+  text: string;
+  /** Needs the pack's wider curve. */
+  needsWide?: boolean;
+  sequence: (parts: TemplateParts) => SF.PieceDefinition[];
+}
+/** A catalogue pack: its pieces by definition id. */
+type TemplatePack = { pieces: { id: string }[] };
+function standardPieces(pack: TemplatePack, defs: SF.Definitions): TemplateParts {
   const usable = pack.pieces
     .map(d => defs[d.id])
     .filter(
@@ -20,7 +39,7 @@ function standardPieces(pack, defs) {
   const straights = usable.filter(d => d.parameters.type === 'straight');
   const laneCounts = straights.map(d => d.parameters.laneCount);
   const lanes = laneCounts.includes(2) ? 2 : laneCounts.sort((a, b) => b - a)[0];
-  const sameLanes = d => d.parameters.laneCount === lanes;
+  const sameLanes = (d: SF.PieceDefinition) => d.parameters.laneCount === lanes;
   const straight =
     straights.filter(sameLanes).find(d => /standard/i.test(d.name)) ||
     straights.filter(sameLanes).sort((a, b) => b.parameters.lengthMm - a.parameters.lengthMm)[0];
@@ -29,20 +48,20 @@ function standardPieces(pack, defs) {
   );
   const radii = [...new Set<number>(curves.map(d => d.parameters.innerRadiusMm))].sort((a, b) => a - b);
   // Largest angle per radius means fewest pieces per corner.
-  const family = radius =>
+  const family = (radius: number) =>
     curves
       .filter(d => d.parameters.innerRadiusMm === radius)
       .sort((a, b) => b.parameters.angleDeg - a.parameters.angleDeg)[0] || null;
-  const named = n => curves.find(d => new RegExp(`\\bR${n}\\b`).test(d.name))?.parameters.innerRadiusMm;
+  const named = (n: number) => curves.find(d => new RegExp(`\\bR${n}\\b`).test(d.name))?.parameters.innerRadiusMm;
   const r2 = named(2) ?? radii[1] ?? radii[0],
     r3 = named(3) ?? radii[radii.indexOf(r2) + 1];
   return { straight, curve: r2 !== undefined ? family(r2) : null, wideCurve: r3 !== undefined ? family(r3) : null };
 }
 
-const repeat = (d, n) => Array(Math.max(0, Math.round(n))).fill(d);
-const turn = (curve, degrees) => repeat(curve, degrees / curve.parameters.angleDeg);
+const repeat = (d: SF.PieceDefinition, n: number): SF.PieceDefinition[] => Array(Math.max(0, Math.round(n))).fill(d);
+const turn = (curve: SF.PieceDefinition, degrees: number) => repeat(curve, degrees / curve.parameters.angleDeg);
 
-const KINDS = [
+const KINDS: TemplateKind[] = [
   {
     id: 'compact-oval',
     name: 'Compact oval',
@@ -80,7 +99,10 @@ const KINDS = [
 ];
 
 // Templates available for a pack: [{ id, name, text, definitionIds }].
-function forPack(pack, defs) {
+function forPack(
+  pack: TemplatePack,
+  defs: SF.Definitions
+): { id: string; name: string; text: string; definitionIds: string[] }[] {
   const parts = standardPieces(pack, defs);
   if (!parts.straight || !parts.curve) return [];
   return KINDS.filter(k => !k.needsWide || parts.wideCurve).map(k => ({
@@ -92,9 +114,9 @@ function forPack(pack, defs) {
 }
 
 // Places the pieces end to end, each joined to the previous piece's far end.
-function place(definitionIds, defs, F) {
-  const items = [];
-  let last = null;
+function place(definitionIds: string[], defs: SF.Definitions, F: typeof Forge): SF.PlacedPiece[] {
+  const items: SF.PlacedPiece[] = [];
+  let last: SF.PlacedPiece = null;
   for (const id of definitionIds) {
     const d = defs[id];
     let p = F.pose(d, 0, 0);

@@ -1,16 +1,16 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  path = require('node:path'),
-  F = require('./core.ts'),
-  I = require('./integration.ts'),
-  X = require('./track-exports.ts'),
-  C = require('./custom-packs.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  X: typeof import('./track-exports.ts') = require('./track-exports.ts'),
+  C: typeof import('./custom-packs.ts') = require('./custom-packs.ts');
 const hybrid = JSON.parse(fs.readFileSync(path.join(__dirname, '../track-packs/carrera-hybrid/pack.json'), 'utf8'));
 const image =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
-function definition(code) {
-  const source = hybrid.pieces.find(p => p.id === 'carrera-hybrid:' + code),
+function definition(code: string) {
+  const source = hybrid.pieces.find((p: Record<string, any>) => p.id === 'carrera-hybrid:' + code),
     planning = F.validatePlanning(source.referencePlan);
   return F.validateDefinition({
     id: source.id,
@@ -161,7 +161,7 @@ test('Planning references cannot repair a missing real road or alter known lane 
     }),
     allDefs = F.validateLayout(before).definitions,
     target = F.connections(before.pieces, allDefs).links.get(removed.id + ':0');
-  fixture.pieces = fixture.pieces.filter(p => p.id !== removed.id && p.definitionId !== d.id);
+  fixture.pieces = fixture.pieces.filter((p: SF.PlacedPiece) => p.id !== removed.id && p.definitionId !== d.id);
   fixture.definitions.push(replacement);
   fixture.pieces.push(F.join({ ...F.pose(replacement), flip: removed.flip }, replacement, 0, target));
   const check = I.prepare(fixture),
@@ -179,7 +179,7 @@ test('Invalid planning inputs reject before import or autosave and old picture-o
     { ...d.parameters.planning, lengthMm: Infinity },
     { ...d.parameters.planning, reflectX: 'true' },
     { ...d.parameters.planning, artworkPaddingMm: 1000 },
-  ])
+  ] as any[]) // deliberately malformed planning artwork
     assert.throws(() => F.validateDefinition({ ...d, parameters: { ...d.parameters, planning } }));
   assert.throws(() =>
     F.validateDefinition({
@@ -214,7 +214,7 @@ test('Planning geometry uses road outlines for selection and scales port widths 
 test('Undo snapshots keep the reference picture once and give it back unchanged', () => {
   const big = 'data:image/png;base64,' + 'A'.repeat(400000),
     state = {
-      planning: { version: 1, measurements: [], owned: {}, reference: { image: big, x: 0, y: 0 } },
+      planning: { version: 1, measurements: [] as unknown[], owned: {}, reference: { image: big, x: 0, y: 0 } },
       title: 'T',
     },
     a = F.Planning.snapshotText(state),

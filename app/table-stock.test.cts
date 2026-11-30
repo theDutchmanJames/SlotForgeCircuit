@@ -1,23 +1,35 @@
 require('./pdf-node.cts');
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  S = require('./table-stock.ts'),
-  B = require('./table-boards.ts'),
-  F = require('./core.ts'),
-  I = require('./integration.ts'),
-  P = require('./table-panel-export.ts'),
-  C = require('./cad-export.ts'),
-  PDF = require('./table-panel-pdf.ts');
-const b = (id, w, h, x = 0, y = 0) => ({ id, name: id, x, y, lengthMm: w, widthMm: h, locked: false }),
-  settings = o => ({ ...S.defaults, ...o }),
-  near = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
-function validPlan(plan, boards) {
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  S: typeof import('./table-stock.ts') = require('./table-stock.ts'),
+  B: typeof import('./table-boards.ts') = require('./table-boards.ts'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  P: typeof import('./table-panel-export.ts') = require('./table-panel-export.ts'),
+  C: typeof import('./cad-export.ts') = require('./cad-export.ts'),
+  PDF: typeof import('./table-panel-pdf.ts') = require('./table-panel-pdf.ts');
+type Board = import('./table-boards.ts').Board;
+type BoardShape = import('./table-boards.ts').BoardShape;
+type StockPlan = import('./table-stock.ts').StockPlan;
+const b = (id: string, w: number, h: number, x = 0, y = 0): Board => ({
+    id,
+    name: id,
+    x,
+    y,
+    lengthMm: w,
+    widthMm: h,
+    locked: false,
+  }),
+  // Raw settings: the tests also pass malformed fields.
+  settings = (o: Record<string, any>) => ({ ...S.defaults, ...o }),
+  near = (a: number, b: number, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
+function validPlan(plan: StockPlan, boards: Board[]) {
   const placed = plan.sheets.flatMap(s => s.placements);
   assert.equal(new Set(placed.map(p => p.id)).size, placed.length);
   assert.equal(placed.length + plan.unplaced.length, boards.length);
   const s = plan.settings;
   for (const sheet of plan.sheets)
-    for (const [p, i] of sheet.placements.map((p, i) => [p, i])) {
+    for (const [p, i] of sheet.placements.map((p, i) => [p, i] as const)) {
       const source = boards.find(b => b.id === p.id);
       assert.deepEqual(
         [p.lengthMm, p.widthMm],
@@ -60,7 +72,8 @@ test('Automatic split covers a 10 x 5 metre table exactly without moving the tab
     s.boards.reduce((n, b) => n + b.lengthMm * b.widthMm, 0),
     50000000
   );
-  assert.equal(B.issues({ boards: s.boards }).length, 0);
+  // issues() reads only the boards of a shape.
+  assert.equal(B.issues({ boards: s.boards } as BoardShape).length, 0);
   assert.equal(Math.min(...s.boards.map(b => b.x)), 200);
   assert.equal(Math.max(...s.boards.map(b => b.x + b.lengthMm)), 10200);
   assert.equal(Math.max(...s.boards.map(b => b.y + b.widthMm)), 5300);

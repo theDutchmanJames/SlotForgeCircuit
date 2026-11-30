@@ -15,6 +15,7 @@
     "checkJs": false,
     "noEmit": true,
     "strict": false,
+    "noImplicitAny": true,
     "noImplicitThis": true,
     "strictBindCallApply": true,
     "skipLibCheck": true,

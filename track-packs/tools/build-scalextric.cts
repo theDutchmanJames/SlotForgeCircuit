@@ -1,13 +1,14 @@
 // Catalogue/artwork authoring only; not a track-editor application.
+import type { Artwork, PackPiece, PieceOptions, Product, ProductComponent, Source } from './pack-types.d.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
-  G = require('./geometry.ts');
+  G: typeof import('./geometry.ts') = require('./geometry.ts');
 const root = path.resolve(__dirname, '../scalextric-sport-digital');
 fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
-const pieces = [],
-  products = [],
-  art = new Map(),
-  sources = [
+const pieces: PackPiece[] = [],
+  products: Product[] = [],
+  art = new Map<string, Artwork>(),
+  sources: Source[] = [
     {
       id: 'catalogue-2016',
       title: 'Scalextric manufacturer catalogue 2016, pages 60–61',
@@ -27,7 +28,7 @@ const pieces = [],
       url: 'https://github.com/theDutchmanJames/SlotForgeTiming/blob/main/renderer/styles.css',
     },
   ];
-const links = {
+const links: Record<string, string> = {
   C8205: 'standard-straight-350mm-x-2-c8205',
   C8207: 'half-straight-175mm-x-2-c8207',
   C8200: 'quarter-straight-87-mm-x-2-c8200',
@@ -69,18 +70,18 @@ const C = { road: '#252b2e', edge: '#5c666c', tan: '#b99b5b', red: '#df362e', wh
   S = 78,
   B = 60;
 const P = G.path,
-  pt = (r, d) => G.pt(r, (d * Math.PI) / 180),
-  arc = (r, a) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${pt(r, a)}`;
-const rect = (x, y, w, h, fill, stroke = 'none', rx = 0) =>
+  pt = (r: number, d: number) => G.pt(r, (d * Math.PI) / 180),
+  arc = (r: number, a: number) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${pt(r, a)}`;
+const rect = (x: number, y: number, w: number, h: number, fill: string, stroke = 'none', rx = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${rx}"/>`;
-const text = (x, y, s, size = 14, color = '#e8e6e1') =>
+const text = (x: number, y: number, s: string, size = 14, color = '#e8e6e1') =>
   `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-family="Segoe UI,sans-serif">${G.attrs(s)}</text>`;
-const trans = (s, x, y) => `<g transform="translate(${x} ${y})">${s}</g>`;
-const rail = d => P(d, 'none', '#8b9296', 9) + P(d, 'none', '#d2d6d6', 6.6) + P(d, 'none', '#090c0e', 2.6);
-const surface = d => P(d, C.road, C.edge, 0.7);
+const trans = (s: string, x: number, y: number) => `<g transform="translate(${x} ${y})">${s}</g>`;
+const rail = (d: string) => P(d, 'none', '#8b9296', 9) + P(d, 'none', '#d2d6d6', 6.6) + P(d, 'none', '#090c0e', 2.6);
+const surface = (d: string) => P(d, C.road, C.edge, 0.7);
 const grain =
   '<defs><pattern id="sc-grain" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#252b2e"/><circle cx="2" cy="4" r=".32" fill="#3d4447"/></pattern></defs>';
-function tabs(g) {
+function tabs(g: SF.PieceGeometry) {
   let s = '';
   for (const [i, c] of g.connectors.entries()) {
     const a = c.outwardAngleDeg;
@@ -88,7 +89,8 @@ function tabs(g) {
   }
   return s;
 }
-function road(p, { grid = false, connector = true } = {}) {
+type RoadStyle = { grid?: boolean; connector?: boolean };
+function road(p: SF.PieceParameters, { grid = false, connector = true }: RoadStyle = {}): Artwork {
   const g = G.derive(p);
   let body = P(g.outlineSvgPath, 'url(#sc-grain)', C.edge, 0.7);
   for (const lane of g.lanePaths) body += rail(lane.d);
@@ -102,7 +104,7 @@ function road(p, { grid = false, connector = true } = {}) {
   if (connector && p.widthMm === W) body += tabs(g);
   return { body, bounds: g.boundsMm, geometry: g };
 }
-function straight(L = 350, width = W, count = 2, opts: Record<string, any> = {}) {
+function straight(L = 350, width = W, count = 2, opts: RoadStyle = {}) {
   return road({ type: 'straight', lengthMm: L, widthMm: width, laneCount: count, laneSpacingMm: S }, opts);
 }
 function curve(r = 58, angle = 45, width = W) {
@@ -118,7 +120,7 @@ function curve(r = 58, angle = 45, width = W) {
     { connector: width === W }
   );
 }
-function border(p) {
+function border(p: SF.PieceParameters): Artwork {
   const g = G.derive(p);
   let body = P(g.outlineSvgPath, C.tan, '#7e714c', 0.7);
   const k = 10;
@@ -137,11 +139,11 @@ function border(p) {
     P(barrier, 'none', C.barrier, 5);
   return { body, bounds: g.boundsMm };
 }
-function svg(v, title, desc) {
+function svg(v: Artwork, title: string, desc: string) {
   const [x, y, w, h] = v.bounds;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x - 14} ${y - 14} ${w + 28} ${h + 28}" role="img"><title>${G.attrs(title)}</title><desc>${G.attrs(desc)}</desc>${grain}${v.body}</svg>`;
 }
-function add(id, name, category, v, opts: Record<string, any> = {}) {
+function add(id: string, name: string, category: string, v: Artwork, opts: PieceOptions = {}) {
   const sku = opts.sku || id.split('-')[0],
     params = opts.params,
     geometry = params
@@ -195,11 +197,11 @@ function add(id, name, category, v, opts: Record<string, any> = {}) {
   );
   return p;
 }
-const component = (id, n) => ({ pieceId: 'scalextric:' + id, quantity: n });
-function product(sku, name, contents, notes = []) {
+const component = (id: string, n: number): ProductComponent => ({ pieceId: 'scalextric:' + id, quantity: n });
+function product(sku: string, name: string, contents: ProductComponent[], notes: string[] = []) {
   products.push({ sku, name, contents, sourceIds: ['catalogue-2016', ...(links[sku] ? [sku] : [])], notes });
 }
-function basic(id, name, p, qty, opts: Record<string, any> = {}) {
+function basic(id: string, name: string, p: SF.PieceParameters, qty: number, opts: RoadStyle = {}) {
   add(id, name, p.type === 'straight' ? 'Straights' : 'Curves', road(p, opts), {
     params: p,
     notes: [
@@ -216,7 +218,7 @@ for (const [id, name, L, count, qty, grid] of [
   ['C8236', 'Short straight', 78, 2, 2],
   ['C7018', 'Starter grid', 175, 2, 2, true],
   ['C7016', 'Single-lane half straight', 175, 1, 4],
-])
+] as [string, string, number, number, number, boolean?][])
   basic(
     id,
     name,
@@ -286,7 +288,7 @@ for (const [id, r, a, side, track] of [
   ['C8224', 3, 22.5, 'outer', 'C8204'],
   ['C8282', 4, 22.5, 'inner', 'C8235'],
   ['C8238', 4, 22.5, 'outer', 'C8235'],
-] as [string, number, number, string, string][]) {
+] as [string, number, number, 'inner' | 'outer', string][]) {
   const inner = 58 + (r - 1) * 156,
     ri = side === 'inner' ? inner - B : inner + W;
   add(
@@ -536,7 +538,7 @@ const pack = {
   precisionPolicy: {
     illustrationsAreNotGeometry: true,
     exactFitAllowed: false,
-    unknownLength: null,
+    unknownLength: null as null,
     nominalLengthsMustBeLabelled: true,
   },
   outstanding: [
@@ -567,7 +569,7 @@ fs.copyFileSync(
   path.resolve(__dirname, '../../designs/slotforge-reference.css'),
   path.join(root, 'slotforge-reference.css')
 );
-function fit(v, x, y, w, h) {
+function fit(v: Artwork, x: number, y: number, w: number, h: number) {
   const [bx, by, bw, bh] = v.bounds,
     k = Math.min(w / (bw + 28), h / (bh + 28));
   return `<g transform="translate(${x + (w - bw * k) / 2} ${y + (h - bh * k) / 2}) scale(${k}) translate(${-bx} ${-by})">${v.body}</g>`;
@@ -625,7 +627,7 @@ fs.writeFileSync(
   `<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1080" viewBox="0 0 1500 1080">${grain}${board}</svg>`
 );
 const groups = [...new Set(pieces.map(p => p.category))];
-const cards = g =>
+const cards = (g: string) =>
   pieces
     .filter(p => p.category === g)
     .map(

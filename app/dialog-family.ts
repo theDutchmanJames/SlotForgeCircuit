@@ -4,7 +4,7 @@
 //   Foot: the keys on the left ("Enter saves · Esc closes"), the buttons on the right, main one last.
 // The windows keep their ids and handlers; this only arranges and labels them.
 
-const ICONS = {
+const ICONS: Record<string, string> = {
   save: '<path d="M6 3h12v18l-6-4-6 4z"/>',
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
   trash: '<path d="M4 7h16"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
@@ -23,8 +23,9 @@ const ICONS = {
   route: '<path d="M4 18c3-9 7 0 10-6s4-7 6-8"/><circle cx="4" cy="18" r="1.5"/><circle cx="20" cy="4" r="1.5"/>',
   piece: '<rect x="3" y="8" width="18" height="8" rx="1"/><path d="M3 12h18" stroke-dasharray="3 3"/>',
 };
-// id: [icon, eyebrow, keys, tone]
-const FAMILY = {
+// id: [icon, eyebrow, keys, tone, closing]
+type DialogSpec = [icon: string, eyebrow: string | null, keys: string | null, tone?: string, closing?: string];
+const FAMILY: Record<string, DialogSpec> = {
   'save-design-dialog': ['save', 'Track Library', 'Enter saves · Esc closes'],
   'rename-design-dialog': ['pencil', 'Track Library', 'Enter renames · Esc closes'],
   'delete-design-dialog': ['trash', 'Track Library', 'Esc keeps it', 'danger'],
@@ -44,10 +45,10 @@ const FAMILY = {
   'piece-dialog': ['piece', null, 'Esc closes'],
   'cad-dialog': ['route', null, 'Esc closes'],
 };
-const svg = name =>
+const svg = (name: string) =>
   `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
-function arrange(dialog) {
+function arrange(dialog: HTMLDialogElement) {
   const spec = FAMILY[dialog.id];
   if (!spec || dialog.classList.contains('dlg')) return;
   const [icon, eyebrow, keys, tone, closing] = spec;
@@ -84,7 +85,7 @@ function arrange(dialog) {
   tile.className = 'dlg-tile';
   tile.innerHTML = svg(icon);
   head.prepend(tile);
-  let close = head.querySelector('[data-close], .btn.square, [aria-label^="Close"]');
+  let close = head.querySelector('[data-close], .btn.square, [aria-label^="Close"]') as HTMLButtonElement;
   if (!close && closing !== 'no-close') {
     close = document.createElement('button');
     close.type = 'button';
@@ -113,7 +114,7 @@ function arrange(dialog) {
 function apply(scope = document) {
   for (const id of Object.keys(FAMILY)) {
     const d = scope.getElementById ? scope.getElementById(id) : null;
-    if (d) arrange(d);
+    if (d) arrange(d as HTMLDialogElement);
   }
 }
 function watch() {
@@ -122,7 +123,7 @@ function watch() {
   new MutationObserver(records => {
     for (const r of records)
       for (const n of r.addedNodes as NodeListOf<HTMLElement>)
-        if (n.nodeType === 1 && n.tagName === 'DIALOG' && FAMILY[n.id]) arrange(n);
+        if (n.nodeType === 1 && n.tagName === 'DIALOG' && FAMILY[n.id]) arrange(n as HTMLDialogElement);
   }).observe(document.body, { childList: true });
 }
 export { apply, watch, arrange, FAMILY };

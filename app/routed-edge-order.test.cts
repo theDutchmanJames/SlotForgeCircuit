@@ -1,9 +1,9 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,
-  C = require('./routed-checks.ts'),
-  CP = require('./custom-packs.ts');
+  C: typeof import('./routed-checks.ts') = require('./routed-checks.ts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts');
 const profile = R.settings({
     laneCount: 4,
     laneSpacingMm: 90,
@@ -11,7 +11,7 @@ const profile = R.settings({
     outerClearanceMm: 200,
     minRadiusMm: 50,
   }),
-  near = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `${a} != ${b}`);
+  near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.001, `${a} != ${b}`);
 test('New flowing presets match circular lane/clearance order without changing legacy geometry', () => {
   const oldPoints = R.Spline.preset('bend', profile),
     old = R.definition(profile, { type: 'routed-spline', controlPointsMm: oldPoints });
@@ -48,7 +48,7 @@ test('New straight and straight-transition joins align asymmetric verges at eith
           before = structuredClone(a),
           joined = C.joinStraight(p, d, 0, target, defs);
         assert.ok(F.slotsMatch(F.ports(joined, defs)[0], target));
-        assert.ok(!C.checks([a, joined], defs).some(i => i.code === 'verge-step'));
+        assert.ok(!C.checks([a, joined], defs).some((i: { code: string }) => i.code === 'verge-step'));
         assert.deepEqual(a, before);
         assert.equal(p.flip, false);
       }

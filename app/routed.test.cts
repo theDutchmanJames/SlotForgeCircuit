@@ -1,11 +1,11 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
-  R = require('./routed.ts'),
-  C = require('./routed-checks.ts'),
-  I = require('./integration.ts'),
-  X = require('./track-exports.ts');
-const close = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `${a} != ${b}`);
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  R: typeof import('./routed.ts') = require('./routed.ts'),
+  C: typeof import('./routed-checks.ts') = require('./routed-checks.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  X: typeof import('./track-exports.ts') = require('./track-exports.ts');
+const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.001, `${a} != ${b}`);
 function oval(profile = {}) {
   const s = R.settings({ ...R.defaults, ...profile }),
     a = F.validateDefinition(R.definition(s, { type: 'straight', lengthMm: 1000 }, 'routed:straight')),
@@ -21,7 +21,7 @@ function oval(profile = {}) {
   }
   return { s, defs, items };
 }
-const raw = m => ({
+const raw = (m: ReturnType<typeof oval>) => ({
   format: 'slotforge.layout',
   version: 1,
   title: 'Routed test',
@@ -107,7 +107,13 @@ test('Rotated circular routing footprint checks include the exact conductor extr
     outer = d.parameters.innerRadiusMm + d.parameters.widthMm;
   for (const flip of [false, true]) {
     const p = { ...F.pose(d), x: 1234, y: -567, angle: flip ? -76.63 : 76.63, flip },
-      table = { x: p.x - 10000, y: p.y - 10000, lengthMm: 10000 + outer - 0.15, widthMm: 20000, kind: 'table' };
+      table = {
+        x: p.x - 10000,
+        y: p.y - 10000,
+        lengthMm: 10000 + outer - 0.15,
+        widthMm: 20000,
+        kind: 'table' as const,
+      };
     assert.ok(C.checks([p], { [d.id]: d }, table).some(i => i.code === 'table'));
   }
 });
@@ -181,7 +187,11 @@ test('Routed metadata and table settings survive autosave/library/JSON normaliza
   assert.equal(out.workspace.routed.display, 'slots');
   assert.deepEqual(out.definitions[0].parameters.routed, m.s);
   assert.equal(out.track.laneCount, 2);
-  assert.ok(out.preparedGeometry.routes.every(r => r.segments.every(s => ['line', 'arc'].includes(s.type))));
+  assert.ok(
+    out.preparedGeometry.routes.every((r: { segments: SF.LaneSegment[] }) =>
+      r.segments.every(s => ['line', 'arc'].includes(s.type))
+    )
+  );
   assert.equal(
     I.prepare({ format: 'slotforge.layout', version: 1, definitions: [], pieces: [] }).integration.contractVersion,
     '1.0.0-draft.2'

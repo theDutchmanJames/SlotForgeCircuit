@@ -1,6 +1,36 @@
-const finite = (v, min, max) => Number.isFinite(v) && v >= min && v <= max,
-  point = p => Array.isArray(p) && p.length === 2 && p.every(v => finite(v, -1000000, 1000000));
-function validate(raw?) {
+/** A measuring line drawn on the plan. */
+export interface Measurement {
+  id: string;
+  a: SF.Point;
+  b: SF.Point;
+  label: string;
+  /** Shown in the printed report too. */
+  print: boolean;
+}
+/** A picture traced under the track, placed and scaled in millimetres. */
+export interface ReferencePicture {
+  /** A PNG or JPEG data URL. */
+  image: string;
+  x: number;
+  y: number;
+  widthMm: number;
+  heightMm: number;
+  opacity: number;
+  /** Degrees. */
+  angle: number;
+  visible: boolean;
+}
+/** The planning tools data saved at workspace.planning (validate()). */
+export interface PlanningData {
+  version: 1;
+  measurements: Measurement[];
+  /** How many of each catalogue piece the user owns, by piece key. */
+  owned: Record<string, number>;
+  reference?: ReferencePicture;
+}
+const finite = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max,
+  point = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(v => finite(v, -1000000, 1000000));
+function validate(raw?: any): PlanningData {
   if (raw == null) return { version: 1, measurements: [], owned: {} };
   if (
     typeof raw !== 'object' ||
@@ -12,7 +42,7 @@ function validate(raw?) {
   if (!Array.isArray(raw.measurements) || raw.measurements.length > 100)
     throw Error('At most 100 measurements are supported.');
   const ids = new Set<any>(),
-    measurements = raw.measurements.map(m => {
+    measurements: Measurement[] = raw.measurements.map((m: any): Measurement => {
       if (
         !m ||
         typeof m.id !== 'string' ||
@@ -30,13 +60,13 @@ function validate(raw?) {
     });
   if (!raw.owned || typeof raw.owned !== 'object' || Array.isArray(raw.owned) || Object.keys(raw.owned).length > 2000)
     throw Error('Invalid owned-pieces inventory.');
-  const owned = Object.create(null);
+  const owned: Record<string, number> = Object.create(null);
   for (const [k, v] of Object.entries<number>(raw.owned)) {
     if (k.length > 250 || !Number.isInteger(v) || v < 0 || v > 100000)
       throw Error('Owned quantities must be whole numbers from 0 to 100,000.');
     owned[k] = v;
   }
-  let reference;
+  let reference: ReferencePicture;
   if (raw.reference != null) {
     const r = raw.reference;
     if (
@@ -65,24 +95,24 @@ function validate(raw?) {
   }
   return { version: 1, measurements, owned, ...(reference ? { reference } : {}) };
 }
-function measurement(m) {
+function measurement(m: Pick<Measurement, 'a' | 'b'>) {
   const dx = m.b[0] - m.a[0],
     dy = m.b[1] - m.a[1];
   return { lengthMm: Math.hypot(dx, dy), angleDeg: (Math.atan2(dy, dx) * 180) / Math.PI, dx, dy };
 }
-function draw(data, print = false) {
+function draw(data: PlanningData | null | undefined, print = false): string {
   return (data?.measurements || [])
     .filter(m => !print || m.print)
     .map(m => {
       const q = measurement(m),
-        esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
+        esc = (s: string) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
         text = (m.label ? m.label + ' · ' : '') + q.lengthMm.toFixed(1) + ' mm · ' + q.angleDeg.toFixed(1) + '°',
         color = print ? '#222' : '#38b9e8';
       return `<g pointer-events="none"><path d="M ${m.a} L ${m.b}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${m.a[0]}" cy="${m.a[1]}" r="5" fill="${color}"/><circle cx="${m.b[0]}" cy="${m.b[1]}" r="5" fill="${color}"/><text x="${(m.a[0] + m.b[0]) / 2}" y="${(m.a[1] + m.b[1]) / 2 - 15}" text-anchor="middle" font-size="24" fill="${color}">${esc(text)}</text></g>`;
     })
     .join('');
 }
-function image(data) {
+function image(data: PlanningData | null | undefined): string {
   const r = data?.reference;
   if (!r?.visible) return '';
   return `<image href="${r.image}" x="0" y="0" width="${r.widthMm}" height="${r.heightMm}" opacity="${r.opacity}" transform="translate(${r.x} ${r.y}) rotate(${r.angle})" pointer-events="none"/>`;
@@ -90,9 +120,9 @@ function image(data) {
 // Undo snapshots: a reference picture can be 2 MB, so each one is kept once here and the
 // snapshot text holds a short token in its place. Equal pictures give equal tokens, so
 // comparing two snapshots still tells whether anything changed.
-const pictures = new Map<any, any>(),
-  tokens = new Map<any, any>();
-function snapshotText(value) {
+const pictures = new Map<string, string>(),
+  tokens = new Map<string, string>();
+function snapshotText(value: unknown): string {
   return JSON.stringify(value, (key, v) => {
     if (key !== 'image' || typeof v !== 'string' || !v.startsWith('data:image/')) return v;
     let token = tokens.get(v);
@@ -104,7 +134,7 @@ function snapshotText(value) {
     return token;
   });
 }
-function snapshotValue(text) {
+function snapshotValue(text: string): any {
   return JSON.parse(text, (key, v) =>
     key === 'image' && typeof v === 'string' && pictures.has(v) ? pictures.get(v) : v
   );

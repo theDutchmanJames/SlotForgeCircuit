@@ -1,22 +1,86 @@
 // User data is separate from app versions. A complete, validated workspace is
 // replaced atomically; older versions and deleted designs remain recoverable.
-const fs = require('node:fs/promises'),
-  path = require('node:path'),
-  os = require('node:os'),
-  crypto = require('node:crypto'),
-  I = require('./integration.ts'),
-  CP = require('./custom-packs.ts'),
-  DL = require('./design-library.ts');
+import type { CustomPack } from './custom-packs.ts';
+const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
+  crypto: typeof import('node:crypto') = require('node:crypto'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
+  DL: typeof import('./design-library.ts') = require('./design-library.ts');
+
+/** A layout as stored: validated by integration.prepare, without the prepared geometry. */
+export type SavedLayout = ReturnType<typeof I.prepare>;
+/** The custom track packs as stored (custom-packs serialize). */
+export type PackLibraryData = ReturnType<typeof CP.serialize>;
+/** The saved Track Library design the autosave was opened from. */
+export type LibrarySource = { id: string; revision: string };
+export interface CurrentRecord {
+  revision: string;
+  updatedAt: string;
+  data: SavedLayout;
+  librarySource?: LibrarySource;
+}
+export interface PacksRecord {
+  revision: string;
+  updatedAt: string;
+  data: PackLibraryData;
+}
+export interface DesignRecord {
+  id: string;
+  revision: string;
+  updatedAt: string;
+  layout: SavedLayout;
+  favourite?: boolean;
+  importSignature?: string;
+}
+export type TrashRecord = DesignRecord & { deletedAt: string };
+export interface WorkspaceState {
+  format: 'slotforge.disk-workspace';
+  version: 1;
+  revision: string;
+  current: CurrentRecord | null;
+  packs: PacksRecord | null;
+  designs: DesignRecord[];
+  trash: TrashRecord[];
+}
+/** A portable workspace backup (Storage > Download workspace backup). */
+export interface WorkspaceTransfer {
+  format: 'slotforge.workspace-transfer';
+  version: 1;
+  createdAt: string;
+  current: SavedLayout | null;
+  customLibrary: PackLibraryData;
+  designs: SavedLayout[];
+}
+export type ImportResult = { tracksAdded: number; tracksSkipped: number; packsAdded: number };
+/** An error with the HTTP status the server answers with. */
+export type StorageError = Error & { status?: number; code?: string };
+/** Releases the write lock. */
+export type Release = () => Promise<void>;
+/** What `require('./legacy-disk-store.cts')` returns. */
+export type LegacyStoreModule = {
+  DiskStore: typeof DiskStore;
+  home: typeof home;
+  MAX: number;
+  cleanLayout: typeof cleanLayout;
+  validate: typeof validate;
+  layoutSignature: typeof layoutSignature;
+  packSignature: typeof packSignature;
+};
+/** What a `mutate` step returns when nothing needs writing. */
+type Unchanged<T> = { [NO_WRITE]: true; value: T };
+
 const NO_WRITE = Symbol('no-write'),
   MAX = 50 * 1024 * 1024,
-  clone = x => structuredClone(x),
+  clone = <T,>(x: T): T => structuredClone(x),
   revision = () => crypto.randomUUID();
 // The write lock names the program that holds it (SlotForgeCircuit.exe, electron, node…).
 const PROGRAM = path.basename(process.execPath),
   NO_LINKS = new Set(['EPERM', 'ENOTSUP', 'ENOSYS', 'EINVAL', 'EXDEV']);
 // The program now running as `pid`, or null when that cannot be found out (then the lock is
 // treated as held, the safe choice). Only asked when a lock is found in the way.
-function programOf(pid) {
+function programOf(pid: number): string | null {
   try {
     const { spawnSync } = require('node:child_process');
     if (process.platform === 'win32') {
@@ -45,8 +109,8 @@ function programOf(pid) {
   }
 }
 // Linux shortens program names to 15 characters; Windows ignores case.
-function sameProgram(a, b) {
-  const clean = s =>
+function sameProgram(a: string, b: string) {
+  const clean = (s: string) =>
     s
       .toLowerCase()
       .replace(/\.exe$/, '')
@@ -62,17 +126,17 @@ function home(platform = process.platform, env = process.env, user = os.homedir(
       ? path.join(user, 'Library', 'Application Support', 'SlotForgeTrackBuilder')
       : path.join(env.XDG_DATA_HOME || path.join(user, '.local', 'share'), 'SlotForgeTrackBuilder');
 }
-function error(message, status = 400) {
+function error(message: string, status = 400) {
   const e: Error & { status?: number } = Error(message);
   e.status = status;
   return e;
 }
-function cleanLayout(raw) {
+function cleanLayout(raw: any): SavedLayout {
   if (Buffer.byteLength(JSON.stringify(raw)) > 5 * 1024 * 1024) throw error('A layout exceeds the 5 MiB limit.');
   return I.prepare(raw, undefined, false);
 }
-function layoutSignature(value) {
-  const t = value.timing || {};
+function layoutSignature(value: SavedLayout) {
+  const t: Partial<SavedLayout['timing']> = value.timing || {};
   return I.hash(
     I.canonical({
       title: value.title,
@@ -84,10 +148,10 @@ function layoutSignature(value) {
     })
   );
 }
-function packSignature(value) {
-  return I.hash(I.canonical({ ...value, pieces: value.pieces.map(({ id, ...rest }) => rest) }));
+function packSignature(value: ReturnType<typeof CP.exportPack>) {
+  return I.hash(I.canonical({ ...value, pieces: value.pieces.map(({ id, ...rest }: SF.PieceDefinition) => rest) }));
 }
-function validate(state) {
+function validate(state: any): WorkspaceState {
   if (
     state?.format !== 'slotforge.disk-workspace' ||
     state.version !== 1 ||
@@ -114,10 +178,10 @@ function validate(state) {
   return state;
 }
 class DiskStore {
-  declare queue: Promise<void>;
-  declare file: any;
-  declare directory: any;
-  constructor(directory) {
+  declare queue: Promise<unknown>;
+  declare file: string;
+  declare directory: string;
+  constructor(directory: string) {
     this.directory = path.resolve(directory);
     this.file = path.join(this.directory, 'workspace.json');
     this.queue = Promise.resolve();
@@ -134,7 +198,7 @@ class DiskStore {
     );
     return this;
   }
-  async read() {
+  async read(): Promise<WorkspaceState> {
     try {
       const stat = await fs.lstat(this.file);
       if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX)
@@ -155,10 +219,10 @@ class DiskStore {
       throw error('Cannot read workspace.json. Original retained; restore a copy from backups.', 500);
     }
   }
-  async lock() {
+  async lock(): Promise<Release> {
     const file = path.join(this.directory, '.write-lock'),
       token = revision(),
-      checked = new Map();
+      checked = new Map<number, string | null>();
     let linkable = true;
     // The lock is written whole into a temporary file and then linked into place, which fails
     // if a lock is already there: a crash can no longer leave an empty or half-written lock.
@@ -243,12 +307,12 @@ class DiskStore {
     }
     throw error('Another SlotForge window is writing files. Please retry.', 409);
   }
-  mutate(fn) {
+  mutate<T>(fn: (state: WorkspaceState) => T | Unchanged<T>): Promise<T> {
     const run = async () => {
       const release = await this.lock();
       try {
         const state = await this.read(),
-          result = await fn(state);
+          result = (await fn(state)) as T & Partial<Unchanged<T>>;
         if (result?.[NO_WRITE]) return clone(result.value);
         state.revision = revision();
         state.trash = state.trash.slice(-20);
@@ -302,7 +366,7 @@ class DiskStore {
     this.queue = next.catch(() => {});
     return next;
   }
-  check(record, expected) {
+  check(record: { revision: string } | null | undefined, expected: string | null | undefined) {
     if ((record?.revision || null) !== (expected ?? null))
       throw error(
         'This file changed in another window. Reload before saving, or export your current work as JSON.',
@@ -318,12 +382,12 @@ class DiskStore {
   async list() {
     return clone((await this.read()).designs).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
-  async get(id) {
+  async get(id: string) {
     const r = (await this.read()).designs.find(r => r.id === id);
     if (!r) throw error('This track is no longer in the library.', 404);
     return clone(r);
   }
-  async putCurrent(raw, expected, librarySource = null) {
+  async putCurrent(raw: any, expected: string | null, librarySource: any = null) {
     const data = cleanLayout(raw),
       source = DL.validateSource(librarySource, data.design.id);
     return this.mutate(s => {
@@ -342,7 +406,7 @@ class DiskStore {
       });
     });
   }
-  async putPacks(raw, expected) {
+  async putPacks(raw: any, expected: string | null) {
     const data = CP.serialize(CP.read(raw));
     return this.mutate(s => {
       if (s.packs && I.canonical(s.packs.data) === I.canonical(data)) return { [NO_WRITE]: true, value: s.packs };
@@ -350,7 +414,7 @@ class DiskStore {
       return (s.packs = { revision: revision(), updatedAt: new Date().toISOString(), data });
     });
   }
-  async putDesign(raw, expected) {
+  async putDesign(raw: any, expected: string | null) {
     const layout = cleanLayout(raw),
       id = layout.design.id;
     return this.mutate(s => {
@@ -363,7 +427,7 @@ class DiskStore {
       return r;
     });
   }
-  remove(id, expected) {
+  remove(id: string, expected: string | null) {
     return this.mutate(s => {
       const i = s.designs.findIndex(r => r.id === id);
       if (i < 0) throw error('This track is no longer in the library.', 404);
@@ -373,7 +437,7 @@ class DiskStore {
       return { removed: true };
     });
   }
-  async exportBundle() {
+  async exportBundle(): Promise<WorkspaceTransfer> {
     const s = await this.read();
     return {
       format: 'slotforge.workspace-transfer',
@@ -384,7 +448,7 @@ class DiskStore {
       designs: s.designs.map(r => r.layout),
     };
   }
-  async importBundle(raw) {
+  async importBundle(raw: any): Promise<ImportResult> {
     if (
       raw?.format !== 'slotforge.workspace-transfer' ||
       raw.version !== 1 ||
@@ -421,7 +485,7 @@ class DiskStore {
       const target = CP.read(s.packs?.data);
       for (const p of packs.packs) {
         const pack = CP.exportPack(p);
-        if (target.packs.some(t => packSignature(CP.exportPack(t)) === packSignature(pack))) continue;
+        if (target.packs.some((t: CustomPack) => packSignature(CP.exportPack(t)) === packSignature(pack))) continue;
         target.packs.push({ ...CP.importPack(pack, target), inLibrary: p.inLibrary });
         packCount++;
       }

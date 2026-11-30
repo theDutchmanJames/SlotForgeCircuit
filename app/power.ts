@@ -5,6 +5,8 @@
 // The test sheet is the real check: at any point a lane should stay within 1 V of the power base
 // while a car is drawing power (BSCRA track standard). Pure data and calculations: no DOM.
 
+import type { LaneRoute, RouteNetwork } from './core.ts';
+
 const RULES = Object.freeze({
   plastic: Object.freeze({ maxMetres: 10, maxJoints: 15 }),
   braid: Object.freeze({ maxMetres: 30, maxJoints: null }),
@@ -13,7 +15,7 @@ const RULES = Object.freeze({
 const MAX_DROP = 1; // volts below the power base reading
 const ID = /^[\w-]{1,100}$/,
   LANE = /^[\w-]{1,40}$/;
-const volts = v => Number.isFinite(v) && v >= 0 && v <= 60;
+const volts = (v: number) => Number.isFinite(v) && v >= 0 && v <= 60;
 
 function empty(): SF.PowerData {
   return { version: 1, base: null, taps: [] };
@@ -110,9 +112,9 @@ function used(s: SF.PowerData) {
  * @param defs piece definitions by id
 
  */
-function kind(items: SF.PlacedPiece[], defs: Record<string, any>): SF.PowerKind | null {
+function kind(items: SF.PlacedPiece[], defs: SF.Definitions): SF.PowerKind | null {
   if (!items.length) return null;
-  const params = items.map(p => defs[p.definitionId]?.parameters || {});
+  const params = items.map(p => defs[p.definitionId]?.parameters || ({} as Partial<SF.PieceParameters>));
   if (params.some(q => q.type === 'freeform')) return 'freeform';
   const routed = params.find(q => q.routed);
   if (routed) return routed.routed.conductor === 'tape' ? 'tape' : 'braid';
@@ -120,7 +122,7 @@ function kind(items: SF.PlacedPiece[], defs: Record<string, any>): SF.PowerKind 
 }
 
 function rules(s: SF.PowerData, k: SF.PowerKind | null): SF.PowerRules {
-  return s.rules || RULES[k] || RULES.plastic;
+  return s.rules || (RULES as Record<string, SF.PowerRules>)[k] || RULES.plastic;
 }
 
 // Marks or unmarks a piece.
@@ -142,11 +144,16 @@ function role(s: SF.PowerData, pieceId: string): SF.PowerRole {
 
 // net: the result of Forge.routes / Integration.network. Returns every stretch between two feeds.
 
-function analyse(net, items, defs, raw): SF.PowerAnalysis {
+function analyse(
+  net: Pick<RouteNetwork, 'closed' | 'routes'> | null,
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  raw: any
+): SF.PowerAnalysis {
   const s = settings(raw),
     k = kind(items, defs),
     limit = rules(s, k),
-    base = { kind: k, rules: limit, usual: RULES[k] || RULES.plastic, settings: s };
+    base = { kind: k, rules: limit, usual: (RULES as Record<string, SF.PowerRules>)[k] || RULES.plastic, settings: s };
   if (!items.length) return { ...base, state: 'empty', message: 'Place track pieces first.' };
   if (k === 'freeform')
     return {
@@ -161,8 +168,8 @@ function analyse(net, items, defs, raw): SF.PowerAnalysis {
     order = lanes[0].sections.map(x => x.pieceId),
     at = new Map<string, number>(order.map((id, i) => [id, i])),
     n = order.length,
-    name = id => defs[items.find(p => p.id === id)?.definitionId]?.name || 'piece';
-  const feeds = [];
+    name = (id: string) => defs[items.find(p => p.id === id)?.definitionId]?.name || 'piece';
+  const feeds: SF.PowerFeed[] = [];
   if (s.base && at.has(s.base)) feeds.push({ pieceId: s.base, role: 'base', index: at.get(s.base) });
   s.taps
     .filter(t => at.has(t))
@@ -170,7 +177,7 @@ function analyse(net, items, defs, raw): SF.PowerAnalysis {
     .forEach(t => feeds.push({ pieceId: t, role: 'tap', index: at.get(t) }));
   // Labels: B for the power base, then T1, T2 … in driving order starting after the base.
   const start = feeds.find(f => f.role === 'base')?.index ?? feeds[0]?.index ?? 0,
-    ahead = i => (i - start + n) % n;
+    ahead = (i: number) => (i - start + n) % n;
   feeds.sort((a, b) => ahead(a.index) - ahead(b.index));
   let t = 0;
   for (const f of feeds) {
@@ -187,15 +194,15 @@ function analyse(net, items, defs, raw): SF.PowerAnalysis {
       lanes: lanes.map(r => ({ id: r.id, lengthMm: r.lengthMm })),
       message: 'Mark where the power base joins the track: right-click a piece and choose Power base here.',
     };
-  const centre = (lane, i) => lane.sections[i].startMm + lane.sections[i].lengthMm / 2,
-    pieceAt = (lane, d) => {
+  const centre = (lane: LaneRoute, i: number) => lane.sections[i].startMm + lane.sections[i].lengthMm / 2,
+    pieceAt = (lane: LaneRoute, d: number) => {
       d = ((d % lane.lengthMm) + lane.lengthMm) % lane.lengthMm;
       let i = lane.sections.findIndex(x => d < x.startMm + x.lengthMm);
       return i < 0 ? n - 1 : i;
     };
   const taken = new Set(feeds.map(f => f.pieceId)),
-    stretches = [],
-    suggestions = [];
+    stretches: SF.PowerStretch[] = [],
+    suggestions: string[] = [];
   let p = 0;
   for (let f = 0; f < feeds.length; f++) {
     const a = feeds[f],
@@ -206,7 +213,7 @@ function analyse(net, items, defs, raw): SF.PowerAnalysis {
         return { id: lane.id, mm };
       }),
       worst = perLane.reduce((x, y) => (y.mm > x.mm ? y : x)),
-      reasons = [];
+      reasons: string[] = [];
     if (worst.mm > limit.maxMetres * 1000 + 0.5) reasons.push('metres');
     if (limit.maxJoints && joints > limit.maxJoints) reasons.push('joints');
     // The farthest point from both feeds is half way: that is where the test reading goes.
@@ -215,7 +222,7 @@ function analyse(net, items, defs, raw): SF.PowerAnalysis {
       from = centre(lane0, a.index),
       testIndex = pieceAt(lane0, from + span / 2),
       test = order[testIndex];
-    const stretch = {
+    const stretch: SF.PowerStretch = {
       from: a,
       to: b,
       joints,
@@ -275,11 +282,17 @@ function analyse(net, items, defs, raw): SF.PowerAnalysis {
 }
 
 // Compares test readings with the power base reading of the same lane.
-function results(analysis, raw) {
+/** One lane of the test sheet: the base reading and each test point's drop from it. */
+export interface PowerLaneResult {
+  lane: string;
+  base: number | null;
+  rows: { stretch: SF.PowerStretch; volts: number | null; drop: number | null; ok: boolean | null }[];
+}
+function results(analysis: SF.PowerAnalysis, raw: any): PowerLaneResult[] {
   const s = settings(raw),
-    out = [];
+    out: PowerLaneResult[] = [];
   for (const lane of analysis.lanes || []) {
-    const r = s.readings?.[lane.id] || {},
+    const r: SF.PowerLaneReadings = s.readings?.[lane.id] || {},
       rows = (analysis.stretches || []).map(x => {
         const v = r.points?.[x.test.pieceId],
           drop = r.base !== undefined && v !== undefined ? r.base - v : null;
@@ -289,7 +302,8 @@ function results(analysis, raw) {
   }
   return out;
 }
-function reading(raw, laneId, pointId, value) {
+/** The power data with one reading set, or cleared when value is null; pointId is 'base' or a piece id. */
+function reading(raw: any, laneId: string, pointId: string, value: number | null): SF.PowerData {
   const s = settings(raw),
     readings = structuredClone(s.readings || {}),
     lane = (readings[laneId] ||= {});
@@ -310,15 +324,26 @@ function reading(raw, laneId, pointId, value) {
 
 // Where to draw the marks. at(route, d) gives {x, y} (Forge.at); net is the same network the
 // analysis was made from. Feeds and test points sit between the lanes, in the middle of the piece.
-function marks(analysis, net, at) {
-  const out = { feeds: [], points: [], weak: [] };
+/** Where the feeds, test points and too-long stretches are drawn, in millimetres. */
+export interface PowerMarks {
+  feeds: { label: string; role: 'base' | 'tap'; x: number; y: number }[];
+  points: { label: string; x: number; y: number }[];
+  /** Too-long stretches: a band along these points. */
+  weak: { points: number[][]; width: number }[];
+}
+function marks(
+  analysis: SF.PowerAnalysis,
+  net: Pick<RouteNetwork, 'closed' | 'routes'> | null,
+  at: (route: LaneRoute, d: number) => { x: number; y: number }
+): PowerMarks {
+  const out: PowerMarks = { feeds: [], points: [], weak: [] };
   if (!analysis?.stretches?.length || !net?.closed) return out;
   const routes = net.routes,
-    centre = (lane, id) => {
+    centre = (lane: LaneRoute, id: string) => {
       const s = lane.sections.find(x => x.pieceId === id);
       return s ? s.startMm + s.lengthMm / 2 : null;
     },
-    place = id => {
+    place = (id: string) => {
       const pts = routes.map(r => (centre(r, id) === null ? null : at(r, centre(r, id)))).filter(Boolean);
       return pts.length
         ? [pts.reduce((s, q) => s + q.x, 0) / pts.length, pts.reduce((s, q) => s + q.y, 0) / pts.length]
@@ -355,8 +380,8 @@ function marks(analysis, net, at) {
 }
 // The marks as SVG, with their colours written in, so the same drawing works on screen and on paper.
 // size scales the labels (1 = 24 mm circles), so they stay readable when zoomed out.
-function svg(m, size = 1) {
-  const n = v => v.toFixed(1),
+function svg(m: PowerMarks, size = 1): string {
+  const n = (v: number) => v.toFixed(1),
     s = Number.isFinite(size) && size > 0 ? size.toFixed(3) : 1,
     font = 'font-family="system-ui, sans-serif" font-weight="700" font-size="22" text-anchor="middle" fill="#20242b"';
   return (

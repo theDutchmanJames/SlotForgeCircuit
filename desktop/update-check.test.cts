@@ -1,28 +1,32 @@
 'use strict';
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs');
+const os: typeof import('node:os') = require('node:os');
+const path: typeof import('node:path') = require('node:path');
 const U = require('./update-check.cts');
+type TestContext = import('node:test').TestContext;
+
+// A request the fake fetch saw (init: the options update-check passed to fetch).
+type FetchCall = { url: string; init: any };
 
 const HOME = 'https://github.com/theDutchmanJames/SlotForgeCircuit';
 const REPO = 'theDutchmanJames/SlotForgeCircuit';
 
-function answer(body, status = 200) {
+function answer(body: unknown, status = 200) {
   return {
     ok: status >= 200 && status < 300,
     status,
     text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
   };
 }
-const files = tag => {
+const files = (tag: string) => {
   const v = tag.replace(/^v/, '');
   return ['Setup-x64.exe', 'Portable-x64.exe', 'mac-universal.dmg', 'linux-x86_64.AppImage', 'linux-amd64.deb'].map(
     (end, i) => ({ name: `SlotForgeCircuit-${v}-${end}`, size: 1000 + i, digest: `sha256:${'a'.repeat(64)}` })
   );
 };
-const latest = (tag, extra = {}) => ({
+const latest = (tag: string, extra = {}) => ({
   assets: files(tag),
   tag_name: tag,
   html_url: `${HOME}/releases/tag/${tag}`,
@@ -34,7 +38,7 @@ const latest = (tag, extra = {}) => ({
 });
 
 function fixture(
-  t,
+  t: TestContext,
   {
     current = '1.6.0',
     reply = () => answer(latest('v1.7.0')),
@@ -50,7 +54,7 @@ function fixture(
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const clock = { now: Date.UTC(2026, 10, 17, 12) };
-  const calls = [];
+  const calls: FetchCall[] = [];
   const make = () =>
     new U.UpdateCheck({
       profile,
@@ -60,7 +64,7 @@ function fixture(
       edition,
       downloads: path.join(profile, 'Downloads'),
       now: () => clock.now,
-      fetch: async (url, init) => {
+      fetch: async (url: string, init: unknown) => {
         calls.push({ url, init });
         return reply(url, init);
       },
@@ -300,7 +304,7 @@ test("What's new: only that section of the release notes, as a few plain lines",
 
 test('the download is the file for this copy of Circuit', () => {
   const r = U.release(latest('v1.7.0'));
-  const pick = edition => U.fileFor(r, edition)?.name.replace('SlotForgeCircuit-1.7.0-', '');
+  const pick = (edition: Record<string, unknown>) => U.fileFor(r, edition)?.name.replace('SlotForgeCircuit-1.7.0-', '');
   assert.equal(pick({ platform: 'win32', arch: 'x64' }), 'Setup-x64.exe');
   assert.equal(pick({ platform: 'win32', arch: 'x64', portable: true }), 'Portable-x64.exe');
   assert.equal(pick({ platform: 'darwin', arch: 'arm64' }), 'mac-universal.dmg');
@@ -325,7 +329,7 @@ test('the download is the file for this copy of Circuit', () => {
 });
 
 // A download answer that sends `bytes` in two pieces.
-const stream = bytes => ({
+const stream = (bytes: Buffer) => ({
   ok: true,
   status: 200,
   body: {
@@ -335,7 +339,7 @@ const stream = bytes => ({
     },
   },
 });
-const sha = bytes => require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+const sha = (bytes: Buffer) => require('node:crypto').createHash('sha256').update(bytes).digest('hex');
 
 test('Download saves the checked file in Downloads and nowhere else', async t => {
   const bytes = Buffer.from('circuit installer');
@@ -466,7 +470,7 @@ test("What's new and the files are remembered, and checked again when read back"
 test('another SlotForge app uses the same code with its own names', async t => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
-  const calls = [];
+  const calls: FetchCall[] = [];
   const u = new U.UpdateCheck({
     profile,
     current: '2.3.0',
@@ -475,7 +479,7 @@ test('another SlotForge app uses the same code with its own names', async t => {
     artifactPrefix: 'SlotForgeTiming',
     userAgent: 'SlotForge-Timing',
     edition: { platform: 'win32', arch: 'x64', portable: true },
-    fetch: async (url, init) => {
+    fetch: async (url: string, init: unknown) => {
       calls.push({ url, init });
       return answer({
         tag_name: 'v2.4.0',

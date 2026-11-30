@@ -1,11 +1,55 @@
 import * as RoutedTracks from './routed.ts';
 
-function init({ change }) {
+/** What routed-editor.ts gives the flowing-curve editor. */
+export interface RoutedCurveEditorHost {
+  /** Called after every edit, so the section preview can redraw. */
+  change: () => void;
+}
+
+/** A routed section's shape, as the section editor hands it over (routed.ts shapeOf()). */
+export interface RoutedShape {
+  type: string;
+  controlPointsMm?: number[][];
+  [key: string]: any;
+}
+
+type FlowingKey =
+  | 'endX'
+  | 'endY'
+  | 'handle1X'
+  | 'handle1Y'
+  | 'handle2X'
+  | 'handle2Y'
+  | 'startDirection'
+  | 'endDirection';
+
+/** The controls this editor adds to the routed section form. */
+type FlowingFields = Record<FlowingKey, HTMLInputElement> & {
+  flowPreset: HTMLSelectElement;
+  lockTangents: HTMLInputElement;
+};
+
+/** A direction as typed, and the exact value it stands for (so a rounded entry doesn't drift). */
+interface Direction {
+  exact: number;
+  shown: number;
+}
+
+interface HandleDrag {
+  index: number;
+  id: number;
+  before: Record<string, string>;
+  directions: Record<string, Direction>;
+}
+
+export type RoutedCurveEditor = ReturnType<typeof init>;
+
+function init({ change }: RoutedCurveEditorHost) {
   const R = RoutedTracks,
     S = R.Spline,
-    $ = id => document.getElementById(id),
+    $ = <K extends string>(id: K) => document.getElementById(id) as SF.ById<K>,
     form = $('routed-section-form'),
-    f = form.elements;
+    f = form.elements as typeof form.elements & FlowingFields;
   const option = document.createElement('option');
   option.value = S.TYPE;
   option.textContent = 'Flowing curve / S-bend';
@@ -37,24 +81,25 @@ function init({ change }) {
   convert.textContent = 'Convert to flowing curve';
   $('routed-curve-fields').append(convert);
   let profile = R.settings(),
-    svg = null,
-    drag = null,
-    view = null,
+    svg: SVGSVGElement = null,
+    drag: HandleDrag = null,
+    view: number[] = null,
     fixed = false,
-    directions = {},
+    directions: Record<string, Direction> = {},
     cancelDrag = () => {},
-    lastShape = null,
-    conversionError = null;
+    lastShape: string = null,
+    conversionError: unknown = null;
   globalThis.addEventListener('blur', () => cancelDrag());
   const mirrorSign = () => (f.turn.value === 'left' ? -1 : 1);
-  const direction = key => {
+  const direction = (key: FlowingKey) => {
     const value = number(key),
       old = directions[key];
     return old && old.shown === value ? old.exact : value;
   };
-  const number = key => (f[key].value.trim() === '' ? NaN : Number(f[key].value)),
-    round = v => Math.round(v * 10) / 10;
-  function write(points, angles = true) {
+  const number = (key: FlowingKey | 'slotRadiusMm' | 'angleDeg') =>
+      f[key].value.trim() === '' ? NaN : Number(f[key].value),
+    round = (v: number) => Math.round(v * 10) / 10;
+  function write(points: number[][], angles = true) {
     for (const [key, value] of Object.entries({
       handle1X: points[1][0],
       handle1Y: points[1][1],
@@ -63,16 +108,16 @@ function init({ change }) {
       endX: points[3][0],
       endY: points[3][1],
     }))
-      f[key].value = Number(value.toFixed(6));
+      f[key as FlowingKey].value = Number(value.toFixed(6)) as unknown as string;
     if (angles) {
       for (const [key, value] of [
         ['startDirection', (Math.atan2(points[1][1], points[1][0]) * 180) / Math.PI],
         ['endDirection', (Math.atan2(points[3][1] - points[2][1], points[3][0] - points[2][0]) * 180) / Math.PI],
-      ] as [string, number][]) {
+      ] as [FlowingKey, number][]) {
         const exact = Math.abs(value) < 1e-9 ? 0 : value * mirrorSign(),
           shown = Number(exact.toFixed(4));
         directions[key] = { exact, shown };
-        f[key].value = shown;
+        f[key].value = shown as unknown as string;
       }
     }
   }
@@ -88,7 +133,7 @@ function init({ change }) {
       const a = (direction('startDirection') * mirrorSign() * Math.PI) / 180,
         b = (direction('endDirection') * mirrorSign() * Math.PI) / 180;
       if (!Number.isFinite(a) || !Number.isFinite(b)) throw Error('Enter both tangent directions.');
-      const changed = key => directions[key] && number(key) !== directions[key].shown,
+      const changed = (key: FlowingKey) => directions[key] && number(key) !== directions[key].shown,
         h1 = Math.max(
           1,
           changed('startDirection') ? Math.hypot(...p[1]) : p[1][0] * Math.cos(a) + p[1][1] * Math.sin(a)
@@ -139,11 +184,11 @@ function init({ change }) {
     fields.hidden = !active;
     for (const input of fields.querySelectorAll('input,select') as NodeListOf<HTMLInputElement | HTMLSelectElement>)
       input.disabled = !active || (fixed && ['lockTangents', 'flowPreset'].includes(input.name));
-    $('routed-use-preset').disabled = fixed || f.flowPreset.value === 'custom';
+    ($('routed-use-preset') as HTMLButtonElement).disabled = fixed || f.flowPreset.value === 'custom';
     (fields.querySelector('.routed-preset-row') as HTMLElement).hidden = fixed;
     return active;
   }
-  function open(shape, s, fixEnds = false) {
+  function open(shape: RoutedShape | null, s: SF.RoutedProfile, fixEnds = false) {
     profile = s;
     drag = null;
     view = null;
@@ -153,7 +198,7 @@ function init({ change }) {
       : 'Drag the coloured handles in the preview. The square moves the end. Start stays anchored when you apply an edit.';
     lastShape = f.shape.value;
     conversionError = null;
-    for (const key of ['startDirection', 'endDirection', 'endX', 'endY']) f[key].readOnly = fixed;
+    for (const key of ['startDirection', 'endDirection', 'endX', 'endY'] as const) f[key].readOnly = fixed;
     f.lockTangents.checked = true;
     f.flowPreset.value = shape?.type === S.TYPE ? 'custom' : 'bend';
     const starter = R.startingShape('bend', s);
@@ -161,10 +206,10 @@ function init({ change }) {
     write(shape?.type === S.TYPE ? shape.controlPointsMm : starter.shape.controlPointsMm);
     activate();
   }
-  function move(index, q) {
+  function move(index: number, q: number[]) {
     conversionError = null;
     if (fixed && index === 3) return;
-    let p;
+    let p: number[][];
     try {
       p = read().controlPointsMm;
     } catch {
@@ -193,7 +238,7 @@ function init({ change }) {
   }
   function attach() {
     svg.addEventListener('pointerdown', e => {
-      const index = Number(e.target.dataset.handle);
+      const index = Number((e.target as SVGElement).dataset.handle);
       if (![1, 2, 3].includes(index) || e.button !== 0) return;
       e.preventDefault();
       drag = {
@@ -201,7 +246,7 @@ function init({ change }) {
         id: e.pointerId,
         before: Object.fromEntries(
           ['handle1X', 'handle1Y', 'handle2X', 'handle2Y', 'endX', 'endY', 'startDirection', 'endDirection'].map(
-            key => [key, f[key].value]
+            (key: FlowingKey) => [key, f[key].value]
           )
         ),
         directions: structuredClone(directions),
@@ -218,7 +263,7 @@ function init({ change }) {
       const previous = drag;
       drag = null;
       if (cancel) {
-        for (const [key, value] of Object.entries(previous.before)) f[key].value = value;
+        for (const [key, value] of Object.entries(previous.before)) f[key as FlowingKey].value = value;
         directions = previous.directions;
       }
       if (svg.hasPointerCapture(previous.id)) svg.releasePointerCapture(previous.id);
@@ -230,11 +275,13 @@ function init({ change }) {
     svg.addEventListener('lostpointercapture', () => finish(true));
     cancelDrag = () => finish(true);
     svg.addEventListener('keydown', e => {
-      const index = Number(e.target.dataset.handle),
-        delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      const index = Number((e.target as SVGElement).dataset.handle),
+        delta = (
+          { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>
+        )[e.key];
       if (!delta || ![1, 2, 3].includes(index)) return;
       e.preventDefault();
-      let p;
+      let p: number[];
       try {
         p = read().controlPointsMm[index];
       } catch {
@@ -242,10 +289,10 @@ function init({ change }) {
       }
       const step = e.shiftKey ? 10 : 1;
       move(index, [p[0] + delta[0] * step, p[1] + delta[1] * step * (f.turn.value === 'left' ? -1 : 1)]);
-      svg.querySelector('[data-handle="' + index + '"]')?.focus();
+      (svg.querySelector('[data-handle="' + index + '"]') as SVGElement)?.focus();
     });
   }
-  function render(draft) {
+  function render(draft: SF.PieceDefinition | null) {
     activate();
     if (f.shape.value !== S.TYPE) return;
     const host = $('routed-section-preview');
@@ -258,7 +305,7 @@ function init({ change }) {
       host.append(svg);
       attach();
     }
-    let c;
+    let c: number[][];
     try {
       c = read().controlPointsMm;
     } catch {
@@ -326,7 +373,16 @@ function init({ change }) {
     view = null;
     change();
   };
-  for (const key of ['handle1X', 'handle1Y', 'handle2X', 'handle2Y', 'endX', 'endY', 'startDirection', 'endDirection'])
+  for (const key of [
+    'handle1X',
+    'handle1Y',
+    'handle2X',
+    'handle2Y',
+    'endX',
+    'endY',
+    'startDirection',
+    'endDirection',
+  ] as const)
     f[key].addEventListener('change', () => {
       conversionError = null;
       try {

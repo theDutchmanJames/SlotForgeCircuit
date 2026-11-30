@@ -1,27 +1,28 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,
   S = R.Spline,
-  I = require('./integration.ts'),
-  C = require('./routed-checks.ts'),
-  X = require('./track-exports.ts'),
-  D = require('./track-drawing.ts');
-const close = (a, b, tolerance = 0.05) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  C: typeof import('./routed-checks.ts') = require('./routed-checks.ts'),
+  X: typeof import('./track-exports.ts') = require('./track-exports.ts'),
+  D: typeof import('./track-drawing.ts') = require('./track-drawing.ts');
+const close = (a: number, b: number, tolerance = 0.05) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
 function flowing(profile = {}, preset = 's-bend') {
   const s = R.settings({ ...R.defaults, ...profile }),
     a = F.validateDefinition(R.definition(s, { type: S.TYPE, controlPointsMm: S.preset(preset, s) }, 'routed:flow')),
     b = F.validateDefinition(R.definition(s, { type: 'curve', slotRadiusMm: 300, angleDeg: 90 }, 'routed:corner')),
     defs = { [a.id]: a, [b.id]: b },
-    items = [];
+    items: SF.PlacedPiece[] = [];
   for (const d of [a, b, b, a, b, b]) {
-    let p = { ...F.pose(d), id: 'flowing-' + (items.length + 1) };
+    let p: SF.PlacedPiece = { ...F.pose(d), id: 'flowing-' + (items.length + 1) };
     if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1), defs)[1]);
     items.push(p);
   }
   return { s, defs, items };
 }
-const raw = m => ({
+type Flowing = ReturnType<typeof flowing>;
+const raw = (m: Flowing) => ({
   format: 'slotforge.layout',
   version: 1,
   title: 'Flowing routed track',
@@ -95,11 +96,11 @@ test('Tabletop routing accepts a folded imaginary verge while retaining valid sl
     };
   assert.throws(
     () => R.definition(s, shape),
-    e => e.fold?.kind === 'surface' && e.fold.lane === 4
+    (e: any) => e.fold?.kind === 'surface' && e.fold.lane === 4
   );
   const d = F.validateDefinition(R.definition({ ...s, constructionMode: 'table' }, shape));
   assert.equal(d.geometry.lanePaths.length, 4);
-  assert.ok(d.geometry.minRadiiMm.every(r => r > 100));
+  assert.ok(d.geometry.minRadiiMm.every((r: number) => r > 100));
   const prepared = I.prepare({ format: 'slotforge.layout', version: 1, definitions: [d], pieces: [F.pose(d)] });
   assert.equal(prepared.integration.contractVersion, '1.0.0-draft.5');
   assert.deepEqual(I.prepare(prepared), prepared);
@@ -119,7 +120,7 @@ test('Tabletop routing keeps real conductor and slot folding restrictions', () =
           type: S.TYPE,
           controlPointsMm: [[0, 0], [r * k, 0], [end[0] - r * k * Math.cos(a), end[1] - r * k * Math.sin(a)], end],
         }),
-      e => e.fold?.kind === kind
+      (e: any) => e.fold?.kind === kind
     );
   }
 });
@@ -315,7 +316,7 @@ test('Gap bridge matches both fixed ends and restores a closed circuit without m
   assert.equal(missing.definitionId, 'routed:flow');
 });
 
-function closeDraft(m, replaceId = null) {
+function closeDraft(m: Flowing, replaceId: string = null) {
   const connection = C.closeLoopDraft(m.items, m.defs, replaceId),
     d = R.definition(
       connection.settings,
@@ -411,12 +412,16 @@ test('Close loop rejects closed, disconnected, ambiguous, manufactured and inter
   assert.throws(() => C.closeLoopDraft(m.items.slice(0, 1), m.defs), /at least two/);
   const plastic = {
     ...m.defs[m.items[0].definitionId],
-    parameters: { ...m.defs[m.items[0].definitionId].parameters, routed: undefined },
+    parameters: { ...m.defs[m.items[0].definitionId].parameters, routed: undefined as SF.RoutedProfile },
   };
   assert.throws(() => C.closeLoopDraft(m.items, { ...m.defs, [plastic.id]: plastic }), /only available/);
   const planning = {
     ...plastic,
-    geometry: { ...plastic.geometry, planningConnectors: plastic.geometry.connectors, connectors: [] },
+    geometry: {
+      ...plastic.geometry,
+      planningConnectors: plastic.geometry.connectors,
+      connectors: [] as SF.Connector[],
+    },
   };
   assert.throws(() => C.closeLoopDraft(m.items, { ...m.defs, [planning.id]: planning }), /only available/);
   const moved = m.items.map((p, i) => (i === 2 ? { ...p, x: p.x + 123 } : p));
@@ -463,7 +468,9 @@ test('Flowing JSON round-trips use draft.4 while preserving draft.3 and ordinary
   assert.equal(out.version, 1);
   assert.equal(out.integration.contractVersion, '1.0.0-draft.4');
   assert.deepEqual(again, out);
-  assert.ok(out.preparedGeometry.routes.some(r => r.segments.some(s => s.type === 'polyline')));
+  assert.ok(
+    out.preparedGeometry.routes.some((r: { segments: SF.LaneSegment[] }) => r.segments.some(s => s.type === 'polyline'))
+  );
   assert.ok(I.picture(out).svg.includes('Table') === false);
   assert.match(D.pdfDiagram(out).svg, /stroke-width="3.2"/);
   assert.deepEqual(X.build(out).routed, R.materials(m.items, m.defs));
@@ -495,8 +502,8 @@ test('Prepared sampled routes do not share mutable distance or timing arrays', (
     ),
     before = I.prepare(raw),
     out = I.prepare(raw),
-    first = out.preparedGeometry.routes[0].segments.find(s => s.type === 'polyline'),
-    other = out.preparedGeometry.routes[1].segments.find(s => s.type === 'polyline'),
+    first = out.preparedGeometry.routes[0].segments.find((s: SF.LaneSegment) => s.type === 'polyline'),
+    other = out.preparedGeometry.routes[1].segments.find((s: SF.LaneSegment) => s.type === 'polyline'),
     original = other.referenceFractions[1];
   first.distancesMm[1] = 777777;
   first.referenceFractions[1] = 0.999;

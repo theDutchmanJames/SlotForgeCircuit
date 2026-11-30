@@ -4,14 +4,35 @@ import * as TablePanelPDF from './table-panel-pdf.ts';
 import * as TrackCAD from './cad-export.ts';
 import * as TrackExports from './track-exports.ts';
 
-function init(host) {
+/** What the CAD export window needs from the app (app.ts). */
+export interface CadExportHost {
+  message(text: string, error?: boolean): void;
+  download(name: string, content: BlobPart, type: string): void;
+}
+/** The elements of the CAD window that are not plain HTMLElements (it makes its own markup). */
+interface CadIds {
+  'cad-options': SF.FormWith<Record<string, HTMLInputElement>>;
+  'cad-panel': HTMLSelectElement;
+  'cad-svg-scale': HTMLSelectElement;
+  'cad-svg-appearance': HTMLSelectElement;
+  'cad-stock-include': HTMLInputElement;
+  'cad-svg': HTMLButtonElement;
+  'cad-dxf': HTMLButtonElement;
+  'cad-panels-zip': HTMLButtonElement;
+  'cad-panels-pdf': HTMLButtonElement;
+  'cad-notes': HTMLDetailsElement;
+}
+type CadDrawing = ReturnType<typeof TrackCAD.build> | ReturnType<typeof TablePanelExport.panel>;
+
+function init(host: CadExportHost) {
   const CAD = TrackCAD,
-    $ = id => document.getElementById(id);
-  let snapshot = null,
-    drawing = null,
-    prepared = null,
+    $ = <K extends string>(id: K) => document.getElementById(id) as K extends keyof CadIds ? CadIds[K] : HTMLElement;
+  /** The design as handed to open(): raw, checked by the exporters. */
+  let snapshot: any = null,
+    drawing: CadDrawing | null = null,
+    prepared: ReturnType<typeof TablePanelExport.prepare> | null = null,
     exportGeneration = 0;
-  const fields = [
+  const fields: [key: string, label: string][] = [
     ['slots', 'Slot centrelines'],
     ['slotEdges', 'Slot edges (actual slot width)'],
     ['conductors', 'Braid / tape edges'],
@@ -22,7 +43,7 @@ function init(host) {
   ];
   const dialog = document.createElement('dialog');
   dialog.id = 'cad-dialog';
-  dialog.innerHTML = `<div class="dialog-heading"><div><span class="eyebrow">ROUTED TRACKS · MILLIMETRES</span><h2>Export SVG / DXF</h2></div><button class="btn square" type="button" aria-label="Close CAD export" id="cad-close">×</button></div><p id="cad-title"></p><section class="panel-export-options" id="cad-panel-options" hidden><label class="field">Export scope<select id="cad-panel"><option value="">Whole layout</option></select></label><p class="fine">Panels include the board outline and only the selected track layers inside it. Individual files use a local top-left origin and full-size millimetres. Flat layouts only; no kerf compensation.</p><label class="table-board-lock"><input id="cad-stock-include" type="checkbox"> Include stock-sheet layouts</label><p class="fine" id="cad-stock-note"></p><button class="btn" type="button" id="cad-panels-zip">Download all panels · ZIP</button><button class="btn" type="button" id="cad-panels-pdf">Assembly PDF</button><p class="error" id="cad-panel-error" role="alert"></p></section><div class="cad-grid"><div><h3>Choose drawing layers</h3><form id="cad-options" class="vsgroup">${fields.map(([key, label]) => `<label class="vschip cad-layer-option"><input type="checkbox" name="${key}"${CAD.defaults[key] ? ' checked' : ''}> ${label}</label>`).join('')}</form><p id="cad-availability" class="fine"></p><label class="field">SVG appearance<select id="cad-svg-appearance"><option value="black">Black lines · easier to see</option><option value="layers">Layer colours · fine CAD lines</option></select></label><p class="fine">Black lines use a stronger display weight for viewing large layouts. Paths, dimensions and scale stay unchanged. Applies to individual SVGs and panel/stock-sheet ZIPs; DXF keeps its layer colours.</p><label class="cad-scale-label" for="cad-svg-scale">SVG page scale</label><select id="cad-svg-scale"><option value="1">Full size · 1:1</option><option value="compact">Compact page · automatic scale</option><option value="5">1:5</option><option value="10">1:10</option><option value="20">1:20</option><option value="50">1:50</option><option value="100">1:100</option></select><p id="cad-svg-size" class="fine"></p><p class="fine">Compact SVG keeps all paths at a known scale; it does not simplify the geometry. DXF always exports at 1:1 in millimetres with Y pointing up. Whole layouts keep the builder origin; panels use their own top-left origin. Panel outlines are always included; the scale-check bar applies to whole layouts.</p><p class="fine">Geometry only: set tool sizes, cut depths and compensation in CAD/CAM. Surface contours describe the track footprint, not board cutting lines.</p></div><div><div id="cad-preview" class="cad-preview" aria-label="Selected CAD layers preview"></div><p id="cad-counts" class="fine"></p><ul id="cad-layers-summary" class="cad-layer-summary"></ul></div></div><details id="cad-notes"><summary>Geometry notes</summary><ul id="cad-messages"></ul></details><p id="cad-error" class="error" role="alert"></p><p id="cad-export-status" class="fine" role="status"></p><div class="dialog-actions"><button class="btn" type="button" id="cad-cancel">Cancel</button><button class="btn" type="button" id="cad-svg">Download SVG</button><button class="btn primary" type="button" id="cad-dxf">Download DXF</button></div>`;
+  dialog.innerHTML = `<div class="dialog-heading"><div><span class="eyebrow">ROUTED TRACKS · MILLIMETRES</span><h2>Export SVG / DXF</h2></div><button class="btn square" type="button" aria-label="Close CAD export" id="cad-close">×</button></div><p id="cad-title"></p><section class="panel-export-options" id="cad-panel-options" hidden><label class="field">Export scope<select id="cad-panel"><option value="">Whole layout</option></select></label><p class="fine">Panels include the board outline and only the selected track layers inside it. Individual files use a local top-left origin and full-size millimetres. Flat layouts only; no kerf compensation.</p><label class="table-board-lock"><input id="cad-stock-include" type="checkbox"> Include stock-sheet layouts</label><p class="fine" id="cad-stock-note"></p><button class="btn" type="button" id="cad-panels-zip">Download all panels · ZIP</button><button class="btn" type="button" id="cad-panels-pdf">Assembly PDF</button><p class="error" id="cad-panel-error" role="alert"></p></section><div class="cad-grid"><div><h3>Choose drawing layers</h3><form id="cad-options" class="vsgroup">${fields.map(([key, label]) => `<label class="vschip cad-layer-option"><input type="checkbox" name="${key}"${CAD.defaults[key as keyof typeof CAD.defaults] ? ' checked' : ''}> ${label}</label>`).join('')}</form><p id="cad-availability" class="fine"></p><label class="field">SVG appearance<select id="cad-svg-appearance"><option value="black">Black lines · easier to see</option><option value="layers">Layer colours · fine CAD lines</option></select></label><p class="fine">Black lines use a stronger display weight for viewing large layouts. Paths, dimensions and scale stay unchanged. Applies to individual SVGs and panel/stock-sheet ZIPs; DXF keeps its layer colours.</p><label class="cad-scale-label" for="cad-svg-scale">SVG page scale</label><select id="cad-svg-scale"><option value="1">Full size · 1:1</option><option value="compact">Compact page · automatic scale</option><option value="5">1:5</option><option value="10">1:10</option><option value="20">1:20</option><option value="50">1:50</option><option value="100">1:100</option></select><p id="cad-svg-size" class="fine"></p><p class="fine">Compact SVG keeps all paths at a known scale; it does not simplify the geometry. DXF always exports at 1:1 in millimetres with Y pointing up. Whole layouts keep the builder origin; panels use their own top-left origin. Panel outlines are always included; the scale-check bar applies to whole layouts.</p><p class="fine">Geometry only: set tool sizes, cut depths and compensation in CAD/CAM. Surface contours describe the track footprint, not board cutting lines.</p></div><div><div id="cad-preview" class="cad-preview" aria-label="Selected CAD layers preview"></div><p id="cad-counts" class="fine"></p><ul id="cad-layers-summary" class="cad-layer-summary"></ul></div></div><details id="cad-notes"><summary>Geometry notes</summary><ul id="cad-messages"></ul></details><p id="cad-error" class="error" role="alert"></p><p id="cad-export-status" class="fine" role="status"></p><div class="dialog-actions"><button class="btn" type="button" id="cad-cancel">Cancel</button><button class="btn" type="button" id="cad-svg">Download SVG</button><button class="btn primary" type="button" id="cad-dxf">Download DXF</button></div>`;
   document.body.append(dialog);
   const form = $('cad-options'),
     read = () =>
@@ -77,7 +98,7 @@ function init(host) {
         ' routed sections · ' +
         drawing.paths.length +
         ' CAD paths · ' +
-        drawing.paths.reduce((sum, p) => sum + p.points.length, 0) +
+        drawing.paths.reduce((sum: number, p: { points: unknown[] }) => sum + p.points.length, 0) +
         ' vertices · ' +
         drawing.bounds[2].toFixed(1) +
         ' × ' +
@@ -117,7 +138,8 @@ function init(host) {
       showSize();
     }
   }
-  function open(raw) {
+  /** `raw`: the design snapshot to export, checked by TrackCAD.info. */
+  function open(raw: any) {
     try {
       exportGeneration++;
       $('cad-panels-zip').disabled = $('cad-panels-pdf').disabled = false;
@@ -152,7 +174,7 @@ function init(host) {
       host.message(e.message, true);
     }
   }
-  function save(format) {
+  function save(format: 'svg' | 'dxf') {
     if (!drawing || !snapshot) return;
     try {
       const size = format === 'svg' ? CAD.svgSize(drawing, pageScale()) : null,

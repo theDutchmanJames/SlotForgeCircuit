@@ -2,15 +2,99 @@ import * as Forge from './core.ts';
 import * as RoutedChecks from './routed-checks.ts';
 import * as RoutedCurveEditor from './routed-curve-editor.ts';
 import * as RoutedTracks from './routed.ts';
+import type { RouteNetwork, SpaceGuide } from './core.ts';
+import type { CustomPack } from './custom-packs.ts';
+import type { RoutedConnection, RoutedIssue } from './routed-checks.ts';
 
-function init(h) {
+/** Routed settings saved at workspace.routed (routed.ts workspace()). */
+export interface RoutedWorkspace {
+  settings: SF.RoutedProfile;
+  display: string;
+}
+
+/** What the routed editor reads from the builder on every use. */
+export interface RoutedModel {
+  items: SF.PlacedPiece[];
+  defs: SF.Definitions;
+  routed: RoutedWorkspace;
+  spaceGuide: SpaceGuide | null;
+  selected: string | null;
+  selectedIds: Set<string>;
+  network: RouteNetwork;
+  /** A drag is in progress: checks wait until it ends. */
+  interacting: boolean;
+  packId: string;
+}
+
+/** Lane squeeze or spread of a flowing section (parameters.squeeze). */
+export interface RoutedSqueeze {
+  version: number;
+  mode?: string;
+  shape?: string;
+  spacingMm: number;
+  transitionMm?: number;
+  anchorLane: number | 'centre';
+}
+
+/** A change to the layout, applied by the builder. */
+export interface RoutedCommit {
+  items?: SF.PlacedPiece[];
+  definitions?: SF.Definitions;
+  routed?: RoutedWorkspace;
+  selectId?: string;
+}
+
+/** What app.ts gives the routed editor. */
+export interface RoutedEditorHost {
+  get(): RoutedModel;
+  /** Shows a check's pieces or point on the canvas. */
+  focus?: (issue: RoutedIssue) => void;
+  message(text: string, error?: boolean): void;
+  choosePack(id?: string): void;
+  packs(): CustomPack[];
+  saveDefinition(
+    d: SF.PieceDefinition,
+    flip: boolean,
+    packId: string,
+    packName: string
+  ): Promise<{ definition: SF.PieceDefinition; packId: string; packName: string }>;
+  showSavedPack(id: string): void;
+  table(): void;
+  /** Places a section; false when the layout is full. */
+  add(d: SF.PieceDefinition, flip: boolean): unknown;
+  commit(next: RoutedCommit): void;
+  newLayout(example: boolean | 'flowing'): void;
+}
+
+/** Where a new section comes from: a definition to copy, or a pack and its profile. */
+interface SectionTemplate {
+  definition?: SF.PieceDefinition;
+  packId?: string;
+  profile?: SF.RoutedProfile;
+}
+
+/** The profile sizes the profile form edits: every number in a routed profile. */
+export type RoutedProfileNumber = {
+  [K in keyof SF.RoutedProfile]-?: SF.RoutedProfile[K] extends number ? K : never;
+}[keyof SF.RoutedProfile];
+
+/** The page's forms plus the controls this editor adds to them. */
+type ById<K extends string> = K extends 'routed-profile-form'
+  ? SF.FormWith<SF.Forms[K] & Record<RoutedProfileNumber, HTMLInputElement>>
+  : K extends 'routed-section-form'
+    ? SF.FormWith<SF.Forms[K] & { foldOverride?: HTMLInputElement }>
+    : SF.ById<K>;
+
+export type RoutedEditor = ReturnType<typeof init>;
+
+function init(h: RoutedEditorHost) {
   const F = Forge,
     R = RoutedTracks,
     C = RoutedChecks,
-    $ = id => document.getElementById(id),
+    $ = <K extends string>(id: K) => document.getElementById(id) as ById<K>,
     G = F.G;
 
-  const fields: [string, string, number, number, number][] = [
+  const fields: [RoutedProfileNumber, string, number, number, number][] = [
     ['laneCount', 'Lanes', 1, 8, 1],
     ['laneSpacingMm', 'Slot spacing · mm', 10, 300, 0.1],
     ['innerClearanceMm', 'First-slot edge clearance · mm', 10, 1000, 1],
@@ -36,14 +120,14 @@ function init(h) {
   }
   const catalogueFoot = document.querySelector('.catalogue-panel .panel-foot'),
     plasticFoot = catalogueFoot.textContent;
-  const metres = v => (v / 1000).toFixed(2) + ' m';
-  let editing = null,
-    draft = null,
-    bridge = null,
+  const metres = (v: number) => (v / 1000).toFixed(2) + ' m';
+  let editing: string | null = null,
+    draft: SF.PieceDefinition | null = null,
+    bridge: RoutedConnection | null = null,
     autoName = false,
-    lastReportKey = null,
-    lastReport = null,
-    lastSavedPack = null,
+    lastReportKey: string | null = null,
+    lastReport: { material: ReturnType<typeof R.materials>; issues: RoutedIssue[] } = null,
+    lastSavedPack: string | null = null,
     saving = false;
   const curveEditor = RoutedCurveEditor.init({ change: () => sectionPreview() });
   const foldField = document.createElement('label');
@@ -66,7 +150,7 @@ function init(h) {
   outward.after(spreadHelp);
   function spreadInside() {
     const f = $('routed-section-form').elements,
-      s = JSON.parse($('routed-section-form').dataset.profile);
+      s: SF.RoutedProfile = JSON.parse($('routed-section-form').dataset.profile);
     return f.shape.value === 'curve'
       ? 1
       : f.shape.value === 'routed-spline'
@@ -140,10 +224,10 @@ function init(h) {
   const heading = document.querySelector('.catalogue-panel .panel-heading');
   heading.insertBefore(tools, $('custom'));
   tools.addEventListener('click', e => {
-    if (e.target.closest('button:not(:disabled)')) tools.open = false;
+    if ((e.target as Element).closest('button:not(:disabled)')) tools.open = false;
   });
   document.addEventListener('click', e => {
-    if (tools.open && !tools.contains(e.target)) tools.open = false;
+    if (tools.open && !tools.contains(e.target as Node)) tools.open = false;
   });
   document.addEventListener(
     'keydown',
@@ -184,7 +268,7 @@ function init(h) {
   function fill() {
     const s = h.get().routed.settings,
       f = $('routed-profile-form').elements;
-    for (const [key] of fields) f[key].value = s[key];
+    for (const [key] of fields) f[key].value = s[key] as unknown as string;
     f.conductor.value = s.conductor;
     f.constructionMode.value = s.constructionMode || 'sections';
     profilePreview();
@@ -250,7 +334,7 @@ function init(h) {
     for (const [id, compact] of [
       ['routed-materials', false],
       ['routed-materials-compact', true],
-    ]) {
+    ] as [string, boolean][]) {
       const host = $(id);
       host.replaceChildren();
       const st = model.routed.settings,
@@ -266,7 +350,7 @@ function init(h) {
             ? [['Board area of the pieces', (material.sectionAreaMm2 / 1e6).toFixed(2) + ' m²']]
             : []),
           ...(!compact && st ? [['Slot cutter', st.slotWidthMm + ' mm wide, ' + st.slotDepthMm + ' mm deep']] : []),
-        ];
+        ] as [string, string | number][];
       for (const [label, value] of values) {
         const row = document.createElement('p');
         row.className = compact ? 'fine' : 'routed-metric';
@@ -275,7 +359,7 @@ function init(h) {
           const name = document.createElement('span'),
             amount = document.createElement('b');
           name.textContent = label;
-          amount.textContent = value;
+          amount.textContent = value as string;
           row.append(name, amount);
         }
         host.append(row);
@@ -284,7 +368,9 @@ function init(h) {
     for (const id of ['routed-checks', 'routed-checks-compact']) {
       const list = $(id);
       list.replaceChildren();
-      for (const issue of model.interacting ? [{ message: 'Release the drag to update layout checks.' }] : issues) {
+      for (const issue of model.interacting
+        ? [{ message: 'Release the drag to update layout checks.' } as RoutedIssue]
+        : issues) {
         const li = document.createElement('li');
         if (h.focus && (issue.pieceIds?.length || issue.point)) {
           const button = document.createElement('button');
@@ -342,7 +428,7 @@ function init(h) {
     $('routed-new-pack-field').hidden = f.savePack.value !== 'new';
     f.newPackName.disabled = f.savePack.value !== 'new';
   }
-  function saveChoices(preferred) {
+  function saveChoices(preferred: string) {
     const f = $('routed-section-form').elements,
       packs = h.packs();
     f.savePack.replaceChildren();
@@ -364,16 +450,18 @@ function init(h) {
     if (!f.newPackName.value.trim()) f.newPackName.value = 'My routed sections';
     saveFields();
   }
-  function squeezeOpen(z, s, length = 1000) {
+  function squeezeOpen(z: RoutedSqueeze | undefined, s: SF.RoutedProfile, length = 1000) {
     const f = $('routed-section-form').elements;
     f.squeezeEnabled.checked = !!z;
     f.squeezeMode.value = z?.version === 3 ? 'spread' : 'squeeze';
     f.squeezeShape.value = !z || z.shape === 'apex' ? 'apex' : 'hold';
     f.squeezeEnabled.disabled = s.laneCount < 2;
-    f.squeezeSpacing.value =
-      z?.spacingMm ??
-      Math.max(2 * (s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm) + 1, s.laneSpacingMm * 0.8);
-    f.squeezeTransition.value = z?.transitionMm ?? Math.max(10, Math.min(200, length / 4));
+    f.squeezeSpacing.value = (z?.spacingMm ??
+      Math.max(
+        2 * (s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm) + 1,
+        s.laneSpacingMm * 0.8
+      )) as unknown as string;
+    f.squeezeTransition.value = (z?.transitionMm ?? Math.max(10, Math.min(200, length / 4))) as unknown as string;
     f.squeezeAnchor.replaceChildren();
     for (const [value, label] of [
       ['centre', 'Bundle centre'],
@@ -391,7 +479,13 @@ function init(h) {
       enabled = f.squeezeEnabled.checked,
       apex = f.squeezeShape.value === 'apex';
     $('routed-squeeze-fields').hidden = !enabled;
-    for (const key of ['squeezeSpacing', 'squeezeTransition', 'squeezeAnchor', 'squeezeShape', 'squeezeMode']) {
+    for (const key of [
+      'squeezeSpacing',
+      'squeezeTransition',
+      'squeezeAnchor',
+      'squeezeShape',
+      'squeezeMode',
+    ] as const) {
       f[key].disabled = !enabled;
       f[key].required = enabled;
     }
@@ -429,7 +523,11 @@ function init(h) {
         : 'Transition lengths are measured along the middle reference path.') +
       ' Lane spacing is measured across that reference, not as the shortest distance between bending slots.';
   }
-  function openSection(piece?, connection = null, template = null) {
+  function openSection(
+    piece?: SF.PlacedPiece | null,
+    connection: RoutedConnection | null = null,
+    template: SectionTemplate | null = null
+  ) {
     const model = h.get();
     editing = piece?.id || null;
     bridge = connection;
@@ -463,10 +561,11 @@ function init(h) {
     f.sectionName.value = d?.name || (bridge ? 'Connecting curve' : 'My routed section');
     f.shape.value = bridge ? 'routed-spline' : d?.parameters.type || 'straight';
     f.shape.disabled = !!bridge;
-    f.lengthMm.value = d?.parameters.lengthMm || 1000;
-    f.slotRadiusMm.value =
-      d?.parameters.type === 'curve' ? R.shapeOf(d.parameters).slotRadiusMm : Math.max(300, s.innerClearanceMm + 50);
-    f.angleDeg.value = d?.parameters.angleDeg || 45;
+    f.lengthMm.value = (d?.parameters.lengthMm || 1000) as unknown as string;
+    f.slotRadiusMm.value = (d?.parameters.type === 'curve'
+      ? R.shapeOf(d.parameters).slotRadiusMm
+      : Math.max(300, s.innerClearanceMm + 50)) as unknown as string;
+    f.angleDeg.value = (d?.parameters.angleDeg || 45) as unknown as string;
     f.turn.value =
       (bridge?.pose.flip ?? piece?.flip ?? template?.definition?.catalogueFlip ?? false) ? 'left' : 'right';
     $('routed-section-title').textContent = bridge?.closeLoop
@@ -521,7 +620,10 @@ function init(h) {
     $('routed-length-field').hidden = f.shape.value !== 'straight';
     f.lengthMm.disabled = f.shape.value !== 'straight';
     $('routed-curve-fields').hidden = !curve;
-    for (const el of $('routed-curve-fields').querySelectorAll('input,select')) el.disabled = !curve;
+    for (const el of $('routed-curve-fields').querySelectorAll('input,select') as NodeListOf<
+      HTMLInputElement | HTMLSelectElement
+    >)
+      el.disabled = !curve;
     draft = null;
     try {
       const s = R.settings({
@@ -543,7 +645,8 @@ function init(h) {
         ' mm. Preferred radius ' +
         s.minRadiusMm +
         ' mm (advisory).';
-      const number = key => (f[key].value.trim() === '' ? NaN : Number(f[key].value));
+      const number = (key: 'squeezeTransition' | 'squeezeSpacing' | 'slotRadiusMm' | 'angleDeg' | 'lengthMm') =>
+        f[key].value.trim() === '' ? NaN : Number(f[key].value);
       draft = F.validateDefinition(
         R.definition(
           s,
@@ -592,11 +695,14 @@ function init(h) {
         : flowing
           ? 'Smallest sampled radius per lane: ' +
             draft.geometry.minRadiiMm
-              .map((r, i) => 'Lane ' + (i + 1) + ' ' + (r === null ? 'straight' : r.toFixed(1) + ' mm'))
+              .map(
+                (r: number | null, i: number) =>
+                  'Lane ' + (i + 1) + ' ' + (r === null ? 'straight' : r.toFixed(1) + ' mm')
+              )
               .join(' / ') +
             '. Slot lengths: ' +
             draft.geometry.lanePaths.map(l => l.lengthMm.toFixed(1) + ' mm').join(' / ') +
-            (draft.geometry.minRadiiMm.some(r => r !== null && r < s.minRadiusMm)
+            (draft.geometry.minRadiiMm.some((r: number | null) => r !== null && r < s.minRadiusMm)
               ? '. Red sections are tighter than your preferred ' + s.minRadiusMm + ' mm.'
               : '')
           : curve
@@ -652,7 +758,7 @@ function init(h) {
     }
   };
   $('routed-section-form').oninput = e => {
-    if (e.target.name === 'sectionName') autoName = false;
+    if ((e.target as HTMLInputElement).name === 'sectionName') autoName = false;
     sectionPreview();
   };
   $('routed-section-form').onchange = sectionPreview;
@@ -670,7 +776,7 @@ function init(h) {
       f = form.elements,
       model = h.get(),
       flip = f.turn.value === 'left';
-    let controls = null;
+    let controls: [HTMLInputElement | HTMLSelectElement | HTMLButtonElement, boolean][] = null;
     try {
       if (bridge?.closeLoop && !saveOnly) {
         const d = F.validateDefinition({ ...draft, id: 'routed:' + F.uid() }),
@@ -711,7 +817,11 @@ function init(h) {
         packName = f.newPackName.value;
       saving = true;
       form.inert = true;
-      controls = [...form.querySelectorAll('input,select,button')].map(el => [el, el.disabled]);
+      controls = [
+        ...(form.querySelectorAll('input,select,button') as NodeListOf<
+          HTMLInputElement | HTMLSelectElement | HTMLButtonElement
+        >),
+      ].map(el => [el, el.disabled] as [typeof el, boolean]);
       for (const [el] of controls) el.disabled = true;
       const saved = await h.saveDefinition(draft, placement ? !!placement.flip : flip, packId, packName);
       lastSavedPack = saved.packId;
@@ -778,11 +888,13 @@ function init(h) {
   };
   $('routed-section-form').elements.squeezeMode.onchange = () => {
     const f = $('routed-section-form').elements,
-      s = JSON.parse($('routed-section-form').dataset.profile);
-    f.squeezeSpacing.value =
-      f.squeezeMode.value === 'spread'
-        ? Math.min(300, s.laneSpacingMm * 1.2)
-        : Math.max(2 * (s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm) + 1, s.laneSpacingMm * 0.8);
+      s: SF.RoutedProfile = JSON.parse($('routed-section-form').dataset.profile);
+    f.squeezeSpacing.value = (f.squeezeMode.value === 'spread'
+      ? Math.min(300, s.laneSpacingMm * 1.2)
+      : Math.max(
+          2 * (s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm) + 1,
+          s.laneSpacingMm * 0.8
+        )) as unknown as string;
     if (f.squeezeMode.value === 'spread') {
       try {
         outwardAnchor();
@@ -836,8 +948,8 @@ function init(h) {
   return {
     render,
     fill,
-    createFrom: (definition, packId) => openSection(null, null, { definition, packId }),
-    createInPack: pack =>
+    createFrom: (definition: SF.PieceDefinition, packId: string) => openSection(null, null, { definition, packId }),
+    createInPack: (pack: CustomPack) =>
       openSection(null, null, {
         packId: pack.id,
         profile: pack.pieces.find(d => d.parameters.routed)?.parameters.routed,

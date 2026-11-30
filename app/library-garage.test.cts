@@ -1,16 +1,17 @@
 // Track Library (the Garage): card facts in the summaries, the favourite star, and the Bin.
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs/promises'),
-  path = require('node:path'),
-  os = require('node:os'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
   { DatabaseSync } = require('node:sqlite');
 const { DiskStore } = require('./disk-store.cts'),
-  I = require('./integration.ts'),
-  DL = require('./design-library.ts');
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  DL: typeof import('./design-library.ts') = require('./design-library.ts');
+import type { TestContext } from 'node:test';
 const raw = (title = 'Garage oval') =>
   I.prepare({ ...require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json'), title });
-async function store(t) {
+async function store(t: TestContext) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-garage-')),
     s = new DiskStore(path.join(root, 'data'));
   t.after(async () => {
@@ -63,7 +64,7 @@ test('Deleting moves a track to the Bin; it can be restored or deleted for good'
   assert.equal(bin[0].kind, 'sectional');
   const back = await s.restore(bin[0].id, bin[0].deletedAt);
   assert.equal(back.layout.title, 'Binned');
-  assert.deepEqual((await s.summaries()).map(r => r.title).sort(), ['Binned', 'Kept']);
+  assert.deepEqual((await s.summaries()).map((r: { title: string }) => r.title).sort(), ['Binned', 'Kept']);
   assert.equal((await s.trash()).length, 0);
   await assert.rejects(s.restore(bin[0].id, bin[0].deletedAt), /no longer in the Bin/);
   await s.remove(back.id, back.revision);

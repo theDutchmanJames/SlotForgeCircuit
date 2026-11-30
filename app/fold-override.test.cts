@@ -1,12 +1,12 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,
-  I = require('./integration.ts'),
-  X = require('./track-exports.ts'),
-  CAD = require('./cad-export.ts'),
-  CP = require('./custom-packs.ts'),
-  C = require('./routed-checks.ts');
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  X: typeof import('./track-exports.ts') = require('./track-exports.ts'),
+  CAD: typeof import('./cad-export.ts') = require('./cad-export.ts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
+  C: typeof import('./routed-checks.ts') = require('./routed-checks.ts');
 const profile = R.settings({
   laneCount: 4,
   laneSpacingMm: 100,
@@ -14,7 +14,7 @@ const profile = R.settings({
   outerClearanceMm: 200,
   minRadiusMm: 100,
 });
-function bend(r) {
+function bend(r: number) {
   const k = 0.5522847498307936;
   return [
     [0, 0],
@@ -23,19 +23,19 @@ function bend(r) {
     [r, r],
   ];
 }
-const shape = r => ({ type: 'routed-spline', controlPointsMm: bend(r) });
+const shape = (r: number) => ({ type: 'routed-spline', controlPointsMm: bend(r) });
 const make = (r = 120, extra = {}) =>
   F.validateDefinition(
     R.definition(profile, { ...shape(r), foldOverride: true, ...extra }, 'routed:fold', 'Fold planning example')
   );
-const raw = d => ({
+const raw = (d: SF.PieceDefinition) => ({
   format: 'slotforge.layout',
   version: 1,
   title: 'Fold planning',
   definitions: [d],
   pieces: [F.pose(d)],
 });
-function finite(value) {
+function finite(value: unknown) {
   if (typeof value === 'number') assert.ok(Number.isFinite(value));
   else if (value && typeof value === 'object') Object.values(value).forEach(finite);
 }
@@ -98,7 +98,7 @@ test('Planning pieces retain magnetic ends and pack edits, but cannot provide ra
   assert.equal(CP.importPack(pack, CP.empty()).pieces[0].parameters.foldOverride, true);
   assert.equal(R.shapeOf(d.parameters).foldOverride, true);
   assert.throws(() => CAD.build(raw(d)), /planning-only fold overrides/);
-  assert.ok(C.checks([p], defs).some(i => i.code === 'fold-override'));
+  assert.ok(C.checks([p], defs).some((i: { code: string }) => i.code === 'fold-override'));
 });
 test('PDF/CSV source keeps picture and quantity while excluding overridden lengths and material estimates', () => {
   const d = make(),

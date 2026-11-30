@@ -1,20 +1,23 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  path = require('node:path'),
-  vm = require('node:vm'),
-  F = require('./core.ts'),
-  G = require('../track-packs/tools/geometry.ts'),
-  T = require('./templates.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  vm: typeof import('node:vm') = require('node:vm'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  G: typeof import('../track-packs/tools/geometry.ts') = require('../track-packs/tools/geometry.ts'),
+  T: typeof import('./templates.ts') = require('./templates.ts');
 
 // Load the built-in catalogue the way the app does.
 const context: { window: Record<string, any> } = { window: {} };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), context);
-const packs = context.window.TRACK_PACKS,
-  defs = {};
+/** A catalogue pack as catalogue.js has it. */
+type Pack = Record<string, any> & { pieces: ({ id: string } & Record<string, any>)[] };
+const packs: Pack[] = context.window.TRACK_PACKS,
+  defs: SF.Definitions = {};
 for (const pack of packs)
-  for (const d of pack.pieces) if (d.parameters) defs[d.id] = { ...d, geometry: G.derive(d.parameters) };
+  for (const d of pack.pieces)
+    if (d.parameters) defs[d.id] = { ...d, geometry: G.derive(d.parameters) } as SF.PieceDefinition;
 
 test('Every pack with standard straights and curves gets templates that close exactly', () => {
   let checked = 0;
@@ -23,7 +26,10 @@ test('Every pack with standard straights and curves gets templates that close ex
       const items = T.place(template.definitionIds, defs, F);
       const joins = F.connections(items, defs);
       assert.equal(joins.open.length, 0, `${pack.name} · ${template.name} has open ends`);
-      const network = require('./integration.ts').network(items, defs);
+      const network: ReturnType<typeof import('./integration.ts').network> = require('./integration.ts').network(
+        items,
+        defs
+      );
       assert.ok(network.closed, `${pack.name} · ${template.name} is not a closed circuit: ${network.reason}`);
       checked++;
     }

@@ -1,8 +1,9 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,
-  C = require('./cad-export.ts');
+  C: typeof import('./cad-export.ts') = require('./cad-export.ts');
+type CadDrawing = import('./cad-export.ts').CadDrawing;
 const circular = () =>
   structuredClone(require('../integration/slotforge-timing/routed-examples/closed-routed-oval.slotforge.json'));
 const flowing = () =>
@@ -19,8 +20,8 @@ const only = {
 test('Black SVG display lines stay visible without changing paths, layers, dimensions or scale', () => {
   const model = C.build(flowing()),
     before = structuredClone(model),
-    paths = s => [...s.matchAll(/<path\b[^>]*>/g)].map(m => m[0]),
-    attr = (s, key) => s.match(new RegExp(key + '="([^"]+)"'))[1];
+    paths = (s: string) => [...s.matchAll(/<path\b[^>]*>/g)].map(m => m[0]),
+    attr = (s: string, key: string) => s.match(new RegExp(key + '="([^"]+)"'))[1];
   const fine = C.serializeSVG(model, false, 1, 'layers'),
     black = C.serializeSVG(model);
   assert.deepEqual(paths(black), paths(fine));
@@ -36,7 +37,7 @@ test('Black SVG display lines stay visible without changing paths, layers, dimen
   assert.ok((weight / Math.max(model.bounds[2] + 10, model.bounds[3] + 10)) * 500 >= 0.9999);
   assert.equal(attr(fine, 'stroke-width'), '0.25');
   for (const layer of model.layers) assert.ok(fine.includes('stroke="' + layer.color + '"'));
-  for (const scale of [5, 50, 'compact']) {
+  for (const scale of [5, 50, 'compact'] as const) {
     const scaled = C.serializeSVG(model, false, scale);
     assert.deepEqual(paths(scaled), paths(black));
     assert.equal(attr(scaled, 'stroke-width'), attr(black, 'stroke-width'));
@@ -50,15 +51,16 @@ test('SVG preview respects appearance and malformed appearance is rejected', () 
   assert.match(C.preview(model), /stroke="#000000"/);
   assert.match(C.preview(model, 'layers'), /stroke="#2563a5"/);
   assert.match(C.preview(model), /vector-effect="non-scaling-stroke"/);
-  for (const bad of ['white', '', null, {}, '<script>'])
+  // Deliberately malformed appearances.
+  for (const bad of ['white', '', null, {}, '<script>'] as any[])
     assert.throws(() => C.serializeSVG(model, false, 1, bad), /SVG appearance/);
   assert.equal(C.svg(circular(), undefined, 1, 'layers'), C.serializeSVG(model, false, 1, 'layers'));
 });
 test('Large SVG pages contain the full visible strokes at every edge and scale', () => {
   const model = C.build(circular());
   model.bounds = [-200, 300, 10000, 5000];
-  const attr = (s, key) => s.match(new RegExp(key + '="([^"]+)"'))[1];
-  for (const scale of [1, 50, 'compact']) {
+  const attr = (s: string, key: string) => s.match(new RegExp(key + '="([^"]+)"'))[1];
+  for (const scale of [1, 50, 'compact'] as const) {
     const black = C.serializeSVG(model, false, scale),
       fine = C.serializeSVG(model, false, scale, 'layers'),
       box = attr(black, 'viewBox').split(' ').map(Number),
@@ -94,20 +96,26 @@ test('A piece contour remains closed when its near-identical end meets tabletop 
   assert.equal(cuts.length, 1);
   assert.equal(cuts[0].closed, true);
 });
-const close = (a, b, t = 1e-5) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
-function raw(defs, pieces) {
+const close = (a: number, b: number, t = 1e-5) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
+function raw(defs: SF.PieceDefinition[], pieces: SF.PlacedPiece[]) {
   return { format: 'slotforge.layout', version: 1, title: 'CAD test', definitions: defs, pieces };
 }
-function tags(text) {
+/** A DXF group: code, value. */
+type DxfPair = [number, string];
+interface DxfRecord {
+  type: string;
+  tags: DxfPair[];
+}
+function tags(text: string): DxfPair[] {
   const lines = text.trimEnd().split(/\r?\n/);
   assert.equal(lines.length % 2, 0);
-  return Array.from({ length: lines.length / 2 }, (_, i) => [Number(lines[2 * i]), lines[2 * i + 1]]);
+  return Array.from({ length: lines.length / 2 }, (_, i): DxfPair => [Number(lines[2 * i]), lines[2 * i + 1]]);
 }
-function entities(dxf) {
+function entities(dxf: string) {
   const pairs = tags(dxf),
-    out = [];
+    out: DxfPair[][] = [];
   let active = false,
-    current = null;
+    current: DxfPair[] | null = null;
   for (let i = 0; i < pairs.length; i++) {
     const [code, value] = pairs[i];
     if (code === 2 && value === 'ENTITIES') {
@@ -352,7 +360,7 @@ test('Track titles cannot inject XML elements or DXF records', () => {
 
 test('DXF supplies standard symbol tables and valid unique handles for strict native importers', () => {
   const pairs = tags(C.dxf(circular())),
-    tables = new Map();
+    tables = new Map<string, DxfPair[]>();
   for (let i = 0; i < pairs.length; i++)
     if (pairs[i][0] === 0 && pairs[i][1] === 'TABLE') {
       const name = pairs[i + 1][1],
@@ -388,15 +396,15 @@ test('DXF supplies standard symbol tables and valid unique handles for strict na
 
 test('DXF layers reference a Normal plot style and model/paper blocks reference their layouts', () => {
   const pairs = tags(C.dxf(circular())),
-    records = [];
-  let record;
+    records: DxfRecord[] = [];
+  let record: DxfRecord;
   for (const pair of pairs) {
     if (pair[0] === 0) {
       record = { type: pair[1], tags: [] };
       records.push(record);
     } else if (record) record.tags.push(pair);
   }
-  const value = (r, c) => r.tags.find(p => p[0] === c)?.[1],
+  const value = (r: DxfRecord, c: number) => r.tags.find(p => p[0] === c)?.[1],
     byHandle = new Map(records.filter(r => value(r, 5)).map(r => [value(r, 5), r]));
   const plot = records.find(r => r.type === 'ACDBDICTIONARYWDFLT');
   assert.ok(plot);
@@ -417,8 +425,8 @@ test('Scaled SVG keeps every path intact and restores physical dimensions unifor
   const layout = flowing(),
     before = structuredClone(layout),
     full = C.svg(layout, { ...only, scale: true }),
-    pathData = svg => [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(m => m[1]);
-  const attr = (svg, name) => svg.match(new RegExp('\\b' + name + '="([^"]+)"'))[1];
+    pathData = (svg: string) => [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(m => m[1]);
+  const attr = (svg: string, name: string) => svg.match(new RegExp('\\b' + name + '="([^"]+)"'))[1];
   for (const factor of [5, 10, 20, 50, 100]) {
     const svg = C.svg(layout, { ...only, scale: true }, factor);
     assert.deepEqual(pathData(svg), pathData(full));
@@ -438,24 +446,26 @@ test('Compact SVG chooses a reversible standard scale within its page bounds in 
     [0, 0, 1625, 3600],
     [-50000, 30000, 90000, 80000],
   ]) {
-    const size = C.svgSize({ bounds }, 'compact');
+    // svgSize reads only the bounds of a drawing.
+    const size = C.svgSize({ bounds } as CadDrawing, 'compact');
     assert.ok(size.widthMm <= 400 && size.heightMm <= 225);
     close(size.widthMm * size.denominator, bounds[2] + 2 * size.paddingMm);
     close(size.heightMm * size.denominator, bounds[3] + 2 * size.paddingMm);
     assert.equal(size.restorePercent, size.denominator * 100);
   }
-  assert.equal(C.svgSize({ bounds: [0, 0, 3600, 1625] }, 'compact').denominator, 10);
+  assert.equal(C.svgSize({ bounds: [0, 0, 3600, 1625] } as CadDrawing, 'compact').denominator, 10);
 });
 
 test('Invalid SVG scales fail explicitly instead of producing incorrect physical dimensions', () => {
   const model = C.build(circular());
-  for (const value of [0, -1, NaN, Infinity, 10001, '50', '1:50', null, {}])
+  // Deliberately malformed scales.
+  for (const value of [0, -1, NaN, Infinity, 10001, '50', '1:50', null, {}] as any[])
     assert.throws(() => C.svgSize(model, value), /SVG scale/);
   assert.throws(() => C.svg(circular(), only, 0), /SVG scale/);
 });
-const example = name =>
+const example = (name: string) =>
   structuredClone(require('../integration/slotforge-timing/routed-examples/' + name + '.slotforge.json'));
-const svgMetadata = text =>
+const svgMetadata = (text: string) =>
   JSON.parse(
     text
       .match(/<metadata>(.*?)<\/metadata>/s)[1]
@@ -464,7 +474,7 @@ const svgMetadata = text =>
       .replaceAll('&gt;', '>')
       .replaceAll('&amp;', '&')
   );
-const dxfMetadata = text => {
+const dxfMetadata = (text: string) => {
   const lines = text.split(/\r?\n/),
     at = lines.findIndex(l => l.startsWith('SlotForge Circuit metadata '));
   assert.equal(lines[at - 1].trim(), '999');
@@ -507,13 +517,13 @@ test('The figure eight exports spot heights: the bridge pass is above the lower 
   assert.ok(model.messages.some(m => m.includes('XY projection') && m.includes('SlotForge Foundry')));
 });
 test('Spot heights follow the road surface within 0.5 mm when interpolated between neighbours', () => {
-  const F = require('./core.ts'),
-    X = require('./track-exports.ts'),
+  const F: typeof import('./core.ts') = require('./core.ts'),
+    X: typeof import('./track-exports.ts') = require('./track-exports.ts'),
     built = X.build(example('figure-eight-with-bridge')),
     heights = C.build(example('figure-eight-with-bridge')).heights,
     road = built.pieces.find(p => built.definitions[p.definitionId].parameters.type === 'freeform'),
     d = built.definitions[road.definitionId],
-    key = q => q.map(v => Math.round(v * 1000) / 1000).join(',');
+    key = (q: number[]) => q.map(v => Math.round(v * 1000) / 1000).join(',');
   const kept = new Set(heights.map(h => key(h.slice(0, 2))));
   for (const lane of d.geometry.lanePaths) {
     const points = lane.segments[0].points.map(q => F.point(q, road)),

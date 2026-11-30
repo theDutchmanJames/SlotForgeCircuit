@@ -1,13 +1,16 @@
 import * as F from './core.ts';
 import * as XM from './track-exports.ts';
+import type { TrackExportModel } from './track-exports.ts';
+import type { PlanningData } from './planning-data.ts';
 
 const G = F.G,
   NS = 'http://www.w3.org/2000/svg';
-function transform(p) {
+function transform(p: SF.Pose): string {
   return `translate(${p.x} ${p.y}) rotate(${p.angle}) scale(1 ${p.flip ? -1 : 1})`;
 }
 const drawBody = F.drawBody;
-function measurementBounds(bounds, planning) {
+/** The bounds grown to take in the printed measurements. */
+function measurementBounds(bounds: number[], planning: PlanningData | null | undefined): number[] {
   let [x, y, w, h] = bounds,
     x2 = x + w,
     y2 = y + h;
@@ -22,13 +25,14 @@ function measurementBounds(bounds, planning) {
   return [x, y, x2 - x, y2 - y];
 }
 // Power base, taps and test points, so the test sheet can be read against the picture.
-function powerMarks(model) {
+function powerMarks(model: TrackExportModel): string {
   const saved = model.layout.workspace?.power;
   if (!saved) return '';
   const a = F.Power.analyse(model.network, model.pieces, model.definitions, saved);
   return F.Power.svg(F.Power.marks(a, model.network, F.at));
 }
-function pdfDiagram(raw) {
+/** The track as one SVG picture for the PDF report. */
+function pdfDiagram(raw: any): { width: number; height: number; svg: string } {
   const model = XM.build(raw),
     table = model.routed.sections || model.routed.planningSections ? model.layout.workspace?.spaceGuide : null,
     b = measurementBounds(F.Routed.tableBounds(model.summary.bounds, table), model.layout.workspace?.planning),

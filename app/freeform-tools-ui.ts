@@ -1,16 +1,42 @@
 import * as DesignTools from './design-tools.ts';
 import * as Forge from './core.ts';
 import * as FreeFormTools from './freeform-tools.ts';
+import type { DesignIssue } from './design-tools.ts';
+import type { FreeformDefinition, FreeformModel } from './freeform.ts';
+import type { StretchSplit } from './freeform-tools.ts';
+import type { SpaceGuide } from './core.ts';
+
+/** What the FreeForm design tools need from the FreeForm editor (freeform-editor.ts). */
+export interface FreeFormToolsHost {
+  get(): {
+    model: FreeformModel;
+    profile: SF.RoutedProfile;
+    table: SpaceGuide | null;
+    selected: string | null;
+    selectedIds: string[];
+    /** The Tune profile's car (PreviewCar.dimensions reads it). */
+    car: unknown;
+  };
+  error(e: unknown): void;
+  /** The drawing point under the pointer. */
+  world(e: MouseEvent): number[];
+  focus(issue: DesignIssue): void;
+  render(): void;
+  reference(): void;
+  measure(a: number[], b: number[]): void;
+  /** Applies a previewed model; `token` is the model it was made from (JSON). */
+  apply(next: FreeformModel, token: string, splits?: StretchSplit[]): void;
+}
 
 const F = Forge,
   A = FreeFormTools,
   T = DesignTools,
   FF = F.FreeForm;
-function init(h) {
+function init(h: FreeFormToolsHost) {
   const toolbar = document.querySelector('.ff-toolbar');
-  let buttonHost = toolbar,
-    menu = null;
-  const button = (text, fn) => {
+  let buttonHost: Element = toolbar,
+    menu: HTMLDetailsElement | null = null;
+  const button = (text: string, fn: () => void) => {
     const b = document.createElement('button');
     b.className = 'btn';
     b.type = 'button';
@@ -30,18 +56,18 @@ function init(h) {
     envelope = false,
     driftMm = 0,
     measuring = false,
-    first = null;
+    first: number[] | null = null;
   const dialog = document.createElement('dialog');
   dialog.id = 'freeform-tools-dialog';
   dialog.className = 'design-tool-dialog';
   document.body.append(dialog);
-  const make = (tag, text, host?) => {
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text: string | null, host?: Element) => {
     const el = document.createElement(tag);
     if (text) el.textContent = text;
     host?.append(el);
     return el;
   };
-  function open(title) {
+  function open(title: string) {
     dialog.replaceChildren();
     const header = make('div', null, dialog);
     header.className = 'dialog-heading';
@@ -54,15 +80,16 @@ function init(h) {
     dialog.showModal();
     return body;
   }
-  function field(body, label, type, value?) {
+  // An input of `type`, or a select; both are typed as inputs (a select has a value too).
+  function field(body: Element, label: string, type: string, value?: string | number) {
     const l = make('label', label, body);
     l.className = 'field';
-    const input = make(type === 'select' ? 'select' : 'input', null, l);
+    const input = make(type === 'select' ? 'select' : 'input', null, l) as HTMLInputElement;
     if (type !== 'select') input.type = type;
-    input.value = value ?? '';
+    input.value = (value ?? '') as string; // the field shows a number as text
     return input;
   }
-  function act(body, name, fn) {
+  function act(body: Element, name: string, fn: () => void) {
     const b = make('button', name, body);
     b.className = /^Apply/.test(name) ? 'btn primary' : 'btn';
     b.onclick = () => {
@@ -76,7 +103,7 @@ function init(h) {
     };
     return b;
   }
-  function preview(body, m, profile) {
+  function preview(body: Element, m: FreeformModel, profile: SF.RoutedProfile) {
     const d = FF.definition(m, profile),
       svg = body.querySelector('svg') || document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.classList.add('tool-preview');
@@ -120,8 +147,8 @@ function init(h) {
       body
     ).className = 'fine';
     const note = make('p', null, body);
-    let proposed = null,
-      splits = [];
+    let proposed: FreeformModel | null = null,
+      splits: StretchSplit[] = [];
     function visibility() {
       const ramp = operation.value === 'ramp';
       for (const el of [spacing, peak, transition]) el.parentElement.hidden = ramp;
@@ -129,8 +156,9 @@ function init(h) {
     }
     visibility();
     operation.onchange = () => {
-      spacing.value =
-        operation.value === 'spread' ? Math.min(300, s.profile.laneSpacingMm * 1.2) : s.profile.laneSpacingMm * 0.8;
+      spacing.value = (operation.value === 'spread'
+        ? Math.min(300, s.profile.laneSpacingMm * 1.2)
+        : s.profile.laneSpacingMm * 0.8) as unknown as string;
       visibility();
       proposed = null;
     };
@@ -283,7 +311,7 @@ function init(h) {
     }
   });
   return {
-    render(d) {
+    render(d: FreeformDefinition) {
       legend.hidden = !curvature;
       const s = h.get(),
         p = F.pose(d);

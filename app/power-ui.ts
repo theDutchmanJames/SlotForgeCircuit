@@ -5,24 +5,38 @@ import * as Units from './units.ts';
 
 const $ = (id => document.getElementById(id) as any) as <K extends string>(id: K) => SF.ById<K>;
 const P = TrackPower;
-const esc = s =>
-  String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const len = mm =>
+const esc = (s: unknown) =>
+  String(s).replace(
+    /[&<>"']/g,
+    c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+  );
+const len = (mm: number) =>
   Units?.system?.() === 'imperial' ? Units.inches(mm) : (mm / 1000).toFixed(mm < 10000 ? 2 : 1) + ' m';
-const laneName = id => 'Lane ' + (String(id).match(/\d+$/)?.[0] || id);
-const KIND = {
+const laneName = (id: string) => 'Lane ' + (String(id).match(/\d+$/)?.[0] || id);
+const KIND: Record<string, string> = {
   plastic: 'plastic track',
   braid: 'routed wood with braid',
   tape: 'routed wood with copper tape',
 };
 
-// host: { power(), analysis(), selected(), update(next, message), focus(pieceIds), print(), say(text) }
-function init(host) {
+/** What the Power panel needs from the editor (app.ts). */
+export interface PowerHost {
+  power(): SF.PowerData;
+  analysis(): SF.PowerAnalysis;
+  /** The one selected piece's id, or null. */
+  selected(): string | null;
+  /** Saves new power marks; `quiet` (test readings) redraws only the panel. */
+  update(next: SF.PowerData, message: string | null, quiet?: boolean): void;
+  focus(pieceIds: string[]): void;
+  print(): void;
+}
+
+function init(host: PowerHost) {
   const body = $('power-body'),
     badge = $('power-badge');
   if (!body) return { render() {} };
 
-  function number(input) {
+  function number(input: HTMLInputElement) {
     const v = input.value.trim();
     if (v === '') return null;
     const n = Number(v.replace(',', '.'));
@@ -30,8 +44,8 @@ function init(host) {
   }
   function setRules() {
     const a = host.analysis(),
-      metres = number($('power-metres')),
-      joints = $('power-joints') ? number($('power-joints')) : null;
+      metres = number($('power-metres') as HTMLInputElement),
+      joints = $('power-joints') ? number($('power-joints') as HTMLInputElement) : null;
     const note = $('power-rules-error');
     try {
       if (metres === null || Number.isNaN(metres)) throw Error('Enter the most metres between two feeds.');
@@ -148,7 +162,7 @@ function init(host) {
     if (keep) (body.querySelector(keep) as HTMLElement)?.focus({ preventScroll: true });
   }
 
-  function sheet(a, s) {
+  function sheet(a: SF.PowerAnalysis, s: SF.PowerData) {
     const results = P.results(a, s),
       lanes = results
         .map(lane => {
@@ -183,8 +197,8 @@ function init(host) {
       </details>`;
   }
 
-  function wire(a) {
-    const mark = role => {
+  function wire(a: SF.PowerAnalysis) {
+    const mark = (role: SF.PowerRole) => {
       const id = host.selected();
       if (!id) return;
       host.update(

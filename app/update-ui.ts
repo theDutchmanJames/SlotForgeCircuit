@@ -5,29 +5,37 @@
 // Settings → Updates shows the versions, has Check now and turns the check at start off.
 // The browser edition has no update check, so this does nothing there.
 
+import type { UpdateStatus } from '../desktop/update-check.cts';
+
 const desktop = globalThis.slotforgeDesktop;
-let state = null;
-let card = null;
+let state: UpdateStatus | null = null;
+let card: HTMLElement | null = null;
 
 let say: (text: string, error?: boolean) => void = (): void => {};
-let loading = null;
+let loading: Promise<unknown> | null = null;
 let app = 'Circuit'; // the app's name in the words below
 let kept = 'your tracks stay where they are'; // what an update keeps
 const dismissed = new Set<any>(); // versions closed this session (they come back at the next start)
 
-const el = (tag, props = {}, children = []) => {
+// props: element properties (className, textContent, onclick …).
+const el = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Record<string, unknown> = {},
+  children: (Node | string | null)[] = []
+) => {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children.filter(c => c != null));
   return node;
 };
-const when = ms => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const day = ms => new Date(ms).toLocaleDateString(undefined, { dateStyle: 'long' });
-const mb = bytes =>
+const when = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { dateStyle: 'long' });
+const mb = (bytes: number) =>
   bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
-async function call(action, payload?) {
+/** Asks the desktop app's update check; most actions answer with the new status. */
+async function call<T = UpdateStatus>(action: string, payload?: Record<string, unknown>): Promise<T> {
   const answer = await desktop.updateCheck(action, payload);
   if (!answer || answer.error) throw Error(answer?.error || 'The update check is not available.');
   return answer.value;
@@ -68,7 +76,7 @@ function ensureDialog() {
 
 // Opens by itself once per version and session, when nothing else is open (the welcome
 // screen on a first start, for example); it waits until that window is closed.
-let waiting = null;
+let waiting: ReturnType<typeof setTimeout> | null = null;
 function maybeOpen() {
   const s = state;
   if (!s?.notify || !s.latest || dismissed.has(s.latest.version) || dialog()?.open) return;
@@ -87,8 +95,8 @@ function openDialog() {
   if (!d.open) d.showModal();
 }
 
-const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
-const DONE = () => ({
+const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const DONE = (): Record<string, string> => ({
   setup: `Close ${app}, then open the installer. It replaces this version; ${kept}.`,
   portable: `Close ${app}, then start the new portable app. You can delete the old one afterwards; ${kept}.`,
   mac: `Close ${app}, open the disk image and drag ${app} to Applications. ${cap(kept)}.`,
@@ -117,7 +125,7 @@ function renderDialog() {
   }
   d.dataset.rendered = key;
 
-  const button = (text, className, onclick, id?) => {
+  const button = (text: string, className: string, onclick: () => void, id?: string) => {
     const b = el('button', { type: 'button', className, textContent: text, onclick });
     if (id) b.id = id;
     return b;
@@ -194,7 +202,7 @@ function renderDialog() {
   d.replaceChildren(...parts.filter(Boolean)); // no progress area before a download
 }
 
-function fact(name, value) {
+function fact(name: string, value: string) {
   return el('div', { className: 'ss-row' }, [
     el('div', { className: 'ss-t' }, [el('b', { textContent: name })]),
     el('div', { className: 'ss-ctl' }, [el('span', { className: 'update-val', textContent: value })]),
@@ -284,7 +292,7 @@ async function toggle() {
 // ---------------------------------------------------------------- Settings → Updates
 
 // Settings Sheet rows: name and a short line on the left, one control on the right.
-function row(name, desc, ...controls) {
+function row(name: string, desc: string | null, ...controls: Node[]) {
   const text = el('div', { className: 'ss-t' }, [el('b', { textContent: name })]);
   if (desc) text.append(el('span', { className: 'ss-desc', textContent: desc }));
   return el('div', { className: 'ss-row' }, [text, el('div', { className: 'ss-ctl' }, controls)]);

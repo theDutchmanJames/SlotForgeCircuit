@@ -6,22 +6,22 @@
 const KEY = 'slotforge.units.v1';
 const MM_PER_IN = 25.4;
 
-function system() {
+function system(): 'imperial' | 'metric' {
   try {
     return localStorage.getItem(KEY) === 'imperial' ? 'imperial' : 'metric';
   } catch {
     return 'metric';
   }
 }
-function setSystem(value) {
+function setSystem(value: string): void {
   try {
     localStorage.setItem(KEY, value === 'imperial' ? 'imperial' : 'metric');
   } catch {}
 }
 
-const trim = n => String(Number(n.toFixed(3)));
+const trim = (n: number) => String(Number(n.toFixed(3)));
 // 11.8 in below a metre; 7 ft 4 in from a metre up; small sizes keep more decimals.
-function inches(mm) {
+function inches(mm: number): string {
   const sign = mm < 0 ? '-' : '',
     a = Math.abs(mm);
   if (a >= 1000) {
@@ -37,7 +37,7 @@ function inches(mm) {
   const value = a / MM_PER_IN;
   return `${sign}${value < 1 ? value.toFixed(3) : value < 10 ? value.toFixed(2) : value.toFixed(1)} in`;
 }
-const num = s => Number(String(s).replace(/,/g, ''));
+const num = (s: string) => Number(String(s).replace(/,/g, ''));
 
 // Converts metric measurements inside a piece of text. Returns the text unchanged when none are found.
 // A list of numbers sharing one "mm": 2235 × 1200 mm, 100 → 80 → 100 mm, 300–400 mm.
@@ -46,21 +46,21 @@ const N = String.raw`-?\d[\d,]*(?:\.\d+)?`,
   SPEED = /(-?\d+(?:\.\d+)?)\s?m\/s(²?)/g,
   MM = /(-?\d[\d,]*(?:\.\d+)?)\s?mm\b(?![²³])/g,
   M = /(-?\d+(?:\.\d+)?)\s?m\b(?![²³/\w])/g;
-function convertText(text) {
+function convertText(text: string): string {
   if (typeof text !== 'string' || !/\d\s?m/.test(text)) return text;
   return text
-    .replace(LIST, (_, list) => list.replace(new RegExp(N, 'g'), v => inches(num(v))))
+    .replace(LIST, (_, list: string) => list.replace(new RegExp(N, 'g'), v => inches(num(v))))
     .replace(SPEED, (_, v, sq) => `${(num(v) * 3.28084).toFixed(1)} ft/s${sq}`)
     .replace(MM, (_, v) => inches(num(v)))
     .replace(M, (_, v) => inches(num(v) * 1000));
 }
-function format(mm) {
+function format(mm: number): string {
   return system() === 'imperial' ? inches(mm) : `${trim(mm)} mm`;
 }
 
 // ---------------------------------------------------------------- page conversion
 const SKIP = 'script, style, textarea, input, select, kbd, code, [data-units="raw"]';
-function convertNode(node) {
+function convertNode(node: Node): void {
   if (node.nodeType === 3) {
     const parent = node.parentElement;
     if (!parent || parent.closest(SKIP)) return;
@@ -68,21 +68,21 @@ function convertNode(node) {
     if (next !== node.nodeValue) node.nodeValue = next;
     return;
   }
-  if (node.nodeType !== 1 || node.closest?.(SKIP)) return;
+  if (node.nodeType !== 1 || (node as Element).closest?.(SKIP)) return;
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-  const nodes = [];
+  const nodes: Node[] = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   nodes.forEach(convertNode);
-  if (node.matches?.('input[type="number"]')) hint(node);
-  node.querySelectorAll?.('input[type="number"]').forEach(hint);
+  if ((node as Element).matches?.('input[type="number"]')) hint(node as HTMLInputElement);
+  (node as Element).querySelectorAll?.<HTMLInputElement>('input[type="number"]').forEach(hint);
 }
 
 // Number fields measured in millimetres get a live "≈ 11.8 in" next to them.
-function measuredInMm(input) {
+function measuredInMm(input: HTMLInputElement): boolean {
   const label = input.closest('label')?.textContent || input.getAttribute('aria-label') || input.name || '';
   return /\bmm\b/.test(label) && !/mm²|%/.test(label);
 }
-function hint(input) {
+function hint(input: HTMLInputElement): void {
   if (input.dataset.unitHint || !measuredInMm(input)) return;
   input.dataset.unitHint = 'true';
   const out = document.createElement('span');
@@ -101,7 +101,7 @@ function hint(input) {
   update();
   hints.push([input, update]);
 }
-const hints = [];
+const hints: [HTMLInputElement, () => void][] = [];
 
 function start() {
   if (system() !== 'imperial' || typeof document === 'undefined') return;

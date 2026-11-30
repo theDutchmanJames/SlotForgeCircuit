@@ -1,6 +1,6 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  T = require('./theme-model.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  T: typeof import('./theme-model.ts') = require('./theme-model.ts');
 
 test('Legacy light/dark choices migrate; damaged preferences cannot inject CSS colours', () => {
   assert.deepEqual(T.read('light'), { theme: 'light', customColors: null });
@@ -20,7 +20,7 @@ test('Legacy light/dark choices migrate; damaged preferences cannot inject CSS c
   assert.equal(result.customColors.ink, T.DEFAULT.ink);
   assert.equal(result.customColors.accent, '#32c5b2');
   assert.equal('extra' in result.customColors, false);
-  for (const broken of ['{broken', null, [], 42, { theme: 'missing', customColors: [] }])
+  for (const broken of ['{broken', null, [], 42, { theme: 'missing', customColors: [] }] as unknown[])
     assert.equal(T.read(broken).theme, 'dark');
 });
 

@@ -1,7 +1,8 @@
 import * as G from '../track-packs/tools/geometry.ts';
 
 // Local millimetres. Only slot routes change; the manufactured road and its ends stay fixed.
-function supported(p) {
+/** Whether a piece's slots can be spread or squeezed: a plain straight or corner with two or more lanes. */
+function supported(p: SF.PieceParameters | null | undefined): boolean {
   return (
     !!p &&
     ['straight', 'curve'].includes(p.type) &&
@@ -10,7 +11,8 @@ function supported(p) {
     (p.laneOffsetsMm?.length ?? p.laneCount) >= 2
   );
 }
-function railWidth(family) {
+/** How wide a slot's rails are drawn, by track family (mm). */
+function railWidth(family: string): number {
   return family === 'slotforge.afx-racing'
     ? 4
     : family === 'slotforge.carrera-go'
@@ -19,11 +21,12 @@ function railWidth(family) {
         ? 11
         : 8;
 }
-function info(p) {
+/** The catalogue slot offsets and their average spacing. */
+function info(p: SF.PieceParameters): { offsets: number[]; spacingMm: number } {
   const offsets = G.resolve(p).laneOffsetsMm;
   return { offsets, spacingMm: (offsets.at(-1) - offsets[0]) / (offsets.length - 1) };
 }
-function settings(raw, p) {
+function settings(raw: any, p: SF.PieceParameters): SF.PlasticLaneAdjustment {
   if (!supported(p))
     throw Error('Lane adjustment needs a straight or circular corner with at least two lanes, without a lane changer.');
   if (
@@ -52,8 +55,9 @@ function settings(raw, p) {
     );
   return { version: 1, mode: raw.mode, spacingMm: raw.spacingMm, anchor: raw.anchor };
 }
-const cache = new Map<any, any>();
-function geometry(p, family = 'custom') {
+const cache = new Map<string, SF.PieceGeometry>();
+/** The piece's geometry with its slots moved by p.laneAdjustment. */
+function geometry(p: SF.PieceParameters, family = 'custom'): SF.PieceGeometry {
   const z = settings(p.laneAdjustment, p),
     key = JSON.stringify([p, family]);
   if (cache.has(key)) return structuredClone(cache.get(key));
@@ -62,7 +66,13 @@ function geometry(p, family = 'custom') {
   if (cache.size > 32) cache.delete(cache.keys().next().value);
   return result;
 }
-function calculate(p, family, z) {
+/** A slot position along the piece: point, heading (degrees) and curvature (1/mm). */
+interface LaneSample {
+  point: number[];
+  heading: number;
+  curvature: number;
+}
+function calculate(p: SF.PieceParameters, family: string, z: SF.PlasticLaneAdjustment): SF.PieceGeometry {
   const base = G.derive(p),
     { offsets, spacingMm } = info(p),
     anchor = z.anchor === 'inner' ? offsets[0] : (offsets[0] + offsets.at(-1)) / 2,
@@ -74,14 +84,14 @@ function calculate(p, family, z) {
   if (offsets.some((o, i) => i && Math.min(o - offsets[i - 1], peak[i] - peak[i - 1]) <= 2 * half + 0.1))
     throw Error('Leave room between the rails. Increase the squeezed spacing.');
   const angle = ((p.angleDeg || 0) * Math.PI) / 180;
-  function evaluate(t, i) {
+  function evaluate(t: number, i: number): LaneSample {
     const b = 64 * t ** 3 * (1 - t) ** 3,
       b1 = 192 * t ** 2 * (1 - t) ** 2 * (1 - 2 * t),
       b2 = 384 * t * (1 - t) * (1 - 5 * t + 5 * t * t),
       o = offsets[i] + changes[i] * b,
       v = changes[i] * b1,
       a = changes[i] * b2;
-    let point, d, dd;
+    let point: number[], d: number[], dd: number[];
     if (p.type === 'straight') {
       point = [p.lengthMm * t, o];
       d = [p.lengthMm, v];
@@ -102,8 +112,8 @@ function calculate(p, family, z) {
   }
   // Dense seed intervals plus adaptive subdivision avoid missing a narrow transition.
   const ts = [0],
-    memo = new Map<any, any>(),
-    at = t => {
+    memo = new Map<number, LaneSample[]>(),
+    at = (t: number) => {
       if (!memo.has(t))
         memo.set(
           t,
@@ -111,13 +121,13 @@ function calculate(p, family, z) {
         );
       return memo.get(t);
     };
-  const distance = (p, a, b) => {
+  const distance = (p: number[], a: number[], b: number[]) => {
     const x = b[0] - a[0],
       y = b[1] - a[1],
       u = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1)));
     return Math.hypot(p[0] - a[0] - u * x, p[1] - a[1] - u * y);
   };
-  function split(a, b, depth) {
+  function split(a: number, b: number, depth: number) {
     const aa = at(a),
       bb = at(b),
       middle = (a + b) / 2;
@@ -145,7 +155,7 @@ function calculate(p, family, z) {
     // Keep connector coordinates bit-for-bit identical to the unadjusted piece.
     points[0] = lane.start.slice();
     points[points.length - 1] = lane.end.slice();
-    const segment = {
+    const segment: SF.LaneSegment = {
       type: 'polyline',
       samplingTargetMm: 0.02,
       points,

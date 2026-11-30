@@ -13,8 +13,8 @@
 //   Windows  folder containing the portable .exe
 //   Linux    folder containing the .AppImage
 //   macOS    folder containing SlotForge Circuit.app (outside Applications)
-const path = require('node:path');
-const os = require('node:os');
+const path: typeof import('node:path') = require('node:path');
+const os: typeof import('node:os') = require('node:os');
 
 const PORTABLE_FOLDER = 'SlotForge Circuit Data';
 
@@ -27,13 +27,13 @@ function legacyHome({ platform = process.platform, env = process.env, user = os.
 }
 
 // The .app bundle that contains the running executable, if any.
-function macBundle(execPath) {
+function macBundle(execPath: string) {
   const marker = '.app/Contents/MacOS/';
   const index = execPath.indexOf(marker);
   return index < 0 ? null : execPath.slice(0, index + 4);
 }
 
-function argument(argv, name) {
+function argument(argv: string[], name: string) {
   const prefix = `--${name}=`;
   const found = argv.find(arg => arg.startsWith(prefix));
   return found ? found.slice(prefix.length) : null;
@@ -52,9 +52,9 @@ function resolve({
   execPath = process.execPath,
   user = os.homedir(),
   packaged = true,
-} = {}) {
+} = {}): DataLocation {
   const p = platform === 'win32' ? path.win32 : path.posix;
-  const portable = root => ({
+  const portable = (root: string): DataLocation => ({
     mode: 'portable',
     root,
     workspace: p.join(root, 'workspace'),
@@ -62,7 +62,7 @@ function resolve({
     log: p.join(root, 'desktop.log'),
     problem: null,
   });
-  const installed = () => {
+  const installed = (): DataLocation => {
     const home = legacyHome({ platform, env, user });
     return {
       mode: 'installed',
@@ -115,3 +115,19 @@ function resolve({
 }
 
 module.exports = { resolve, legacyHome, macBundle, PORTABLE_FOLDER };
+/** Where this copy keeps its saved work (see resolve). */
+export interface DataLocation {
+  mode: 'portable' | 'installed' | 'custom';
+  root: string;
+  workspace: string;
+  profile: string | null;
+  log: string;
+  problem: string | null;
+}
+/** What `require('./data-location.cts')` returns. */
+export type DataLocationModule = {
+  resolve: typeof resolve;
+  legacyHome: typeof legacyHome;
+  macBundle: typeof macBundle;
+  PORTABLE_FOLDER: string;
+};

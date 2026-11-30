@@ -1,18 +1,18 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  path = require('node:path');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  path: typeof import('node:path') = require('node:path');
 const handler = require('./serve.cts').createHandler(path.resolve(__dirname, '..'));
-async function request(url, method = 'GET', headers = {}) {
+async function request(url: string, method = 'GET', headers = {}) {
   const result: Record<string, any> = {};
   await handler(
     { url, method, headers: { host: '127.0.0.1:8173', ...headers } },
     {
-      writeHead(status, headers) {
+      writeHead(status: number, headers: Record<string, string>) {
         result.status = status;
         result.headers = headers;
         return this;
       },
-      end(data) {
+      end(data?: unknown) {
         result.data = data;
         return this;
       },
@@ -48,8 +48,8 @@ test(
   { skip: process.platform !== 'win32' },
   async t => {
     // The portable desktop app runs from %TEMP%, which is often a short path such as C:\Users\LONGNA~1\...
-    const fs = require('node:fs'),
-      os = require('node:os'),
+    const fs: typeof import('node:fs') = require('node:fs'),
+      os: typeof import('node:os') = require('node:os'),
       { execFileSync } = require('node:child_process');
     const long = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'circuit-long-folder-name-'));
     try {
@@ -72,11 +72,11 @@ test(
       await shortHandler(
         { url: '/app/', method: 'GET', headers: { host: '127.0.0.1:8173' } },
         {
-          writeHead(status) {
+          writeHead(status: number) {
             result.status = status;
             return this;
           },
-          end(data) {
+          end(data?: unknown) {
             result.data = data;
             return this;
           },

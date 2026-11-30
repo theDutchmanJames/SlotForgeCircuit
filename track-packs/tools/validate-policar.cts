@@ -1,13 +1,14 @@
+import type { CheckResult, TrackPack } from './pack-types.d.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
-  G = require('./geometry.ts');
+  G: typeof import('./geometry.ts') = require('./geometry.ts');
 const root = path.resolve(__dirname, '../policar'),
-  pack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
-  checks = [];
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`),
-  find = id => pack.pieces.find(p => p.id === 'policar:' + id);
-function check(name, fn) {
+  pack: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
+  checks: CheckResult[] = [];
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`),
+  find = (id: string) => pack.pieces.find(p => p.id === 'policar:' + id);
+function check(name: string, fn: () => void) {
   fn();
   checks.push({ name, result: 'passed' });
 }
@@ -42,7 +43,7 @@ check('Published road dimensions and five nested radius families are retained', 
     ['P008', 358],
     ['P023', 179],
     ['P024', 61.4],
-  ]) {
+  ] as [string, number][]) {
     near(find(id).geometry.parameters.lengthMm, L);
     near(find(id).geometry.parameters.widthMm, 179);
   }

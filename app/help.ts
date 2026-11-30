@@ -4,7 +4,8 @@ const SEEN = 'slotforge.welcome.v1';
 const mod = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl';
 
 // [description, ...key combinations]; a combination is a list of keys.
-const SHORTCUTS = [
+type ShortcutRow = [description: string, ...combos: string[][]];
+const SHORTCUTS: { title: string; rows: ShortcutRow[] }[] = [
   {
     title: 'Everywhere',
     rows: [
@@ -57,30 +58,38 @@ const SHORTCUTS = [
   },
 ];
 
-const el = (tag, props = {}, ...children) => {
+/** The welcome screen's starts: builder, packs, routed and freeform, supplied by the app. */
+export type WelcomeChoices = Record<string, () => void>;
+
+// props: `class`, `data-…` attributes and any element property (type, onclick, ariaLabel …).
+const el = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Record<string, any> = {},
+  ...children: (Node | string | null)[]
+) => {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
     if (k === 'class') node.className = v;
     else if (k.startsWith('data-')) node.setAttribute(k, v);
-    else node[k] = v;
+    else (node as unknown as Record<string, unknown>)[k] = v;
   }
   node.append(...children.filter(c => c != null));
   return node;
 };
-const keys = combo =>
+const keys = (combo: string[]) =>
   el(
     'span',
     {},
     ...combo.flatMap((k, i) => [i ? ' + ' : null, /^[a-z ]+$/.test(k) && k.length > 3 ? k : el('kbd', {}, k)])
   );
 
-function dialog(id, cls, label) {
-  let d = document.getElementById(id);
+function dialog(id: string, cls: string, label: string) {
+  let d = document.getElementById(id) as HTMLDialogElement;
   if (!d) {
     d = el('dialog', { id, class: cls });
     d.setAttribute('aria-label', label);
     d.addEventListener('click', e => {
-      if (e.target === d || e.target.closest('[data-close-help]')) d.close();
+      if (e.target === d || (e.target as Element).closest('[data-close-help]')) d.close();
     });
     document.body.append(d);
   }
@@ -88,7 +97,7 @@ function dialog(id, cls, label) {
 }
 
 // Related guides under a thin line, as quiet pill chips (Help Reader).
-const related = links =>
+const related = (links: [text: string, go: () => void][]) =>
   el(
     'div',
     { class: 'help-related-block' },
@@ -116,7 +125,7 @@ const related = links =>
       )
     )
   );
-let welcomeChoices = {};
+let welcomeChoices: WelcomeChoices = {};
 
 function shortcuts() {
   const d = dialog('shortcut-dialog', 'help-dialog', 'Keyboard shortcuts');
@@ -177,10 +186,10 @@ const markSeen = () => {
 };
 
 // choices: { builder, packs, routed, freeform } callbacks supplied by the app.
-function welcome(go) {
+function welcome(go?: WelcomeChoices) {
   welcomeChoices = go || welcomeChoices;
   const d = dialog('welcome-dialog', 'welcome-dialog', 'Welcome to SlotForge Circuit');
-  const card = (key, icon, title, text) =>
+  const card = (key: string, icon: string, title: string, text: string) =>
     el(
       'button',
       { type: 'button', class: 'empty-action', 'data-welcome': key },
@@ -216,7 +225,7 @@ function welcome(go) {
     )
   );
   d.onclick = e => {
-    const choice = e.target.closest('[data-welcome]')?.dataset.welcome;
+    const choice = (e.target as Element).closest<HTMLElement>('[data-welcome]')?.dataset.welcome;
     if (!choice) return;
     d.close();
     go[choice]?.();
@@ -227,7 +236,7 @@ function welcome(go) {
 }
 
 // Shows the welcome once, unless another start-up dialog is already open.
-function maybeWelcome(go) {
+function maybeWelcome(go?: WelcomeChoices) {
   welcomeChoices = go || welcomeChoices;
   if (seen() || document.querySelector('dialog[open]')) return null;
   return welcome(go);
@@ -248,12 +257,12 @@ function condense(root = document, minLength = 150) {
     if (![...p.childNodes].every(n => n.nodeType === 3 || INLINE.has(n.nodeName))) continue;
     if (p.textContent.trim().length < minLength) continue;
     // Find the end of the first sentence inside a text node.
-    let cut = null;
+    let cut: { node: Text; at: number } | null = null;
     for (const node of p.childNodes) {
       if (node.nodeType !== 3) continue;
       const m = /[.!?](\s+)(?=[A-Z0-9“"(])/.exec(node.textContent);
       if (m) {
-        cut = { node, at: m.index + 1 };
+        cut = { node: node as Text, at: m.index + 1 };
         break;
       }
     }
@@ -262,7 +271,7 @@ function condense(root = document, minLength = 150) {
     const more = document.createElement('span');
     more.className = 'more-text';
     more.hidden = true;
-    let n = rest;
+    let n: ChildNode = rest;
     while (n) {
       const next = n.nextSibling;
       more.append(n);

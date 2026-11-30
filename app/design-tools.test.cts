@@ -1,9 +1,9 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
-  T = require('./design-tools.ts'),
-  I = require('./integration.ts'),
-  D = require('./track-drawing.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  T: typeof import('./design-tools.ts') = require('./design-tools.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  D: typeof import('./track-drawing.ts') = require('./track-drawing.ts');
 const fixture = () =>
   structuredClone(require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json'));
 test('planning measurements, groups, locks and inventory survive layout round trips', () => {
@@ -38,7 +38,7 @@ test('planning validation rejects malformed metadata and unsafe reference URLs',
     { ...base, owned: { x: -1 } },
     { ...base, measurements: [{ id: 'x', a: [NaN, 0], b: [0, 0], label: '', print: true }] },
     { ...base, reference: { image: 'javascript:alert(1)' } },
-  ])
+  ] as any[]) // deliberately malformed planning data
     assert.throws(() => F.Planning.validate(value));
   const raw = fixture();
   raw.pieces[0].locked = 'yes';
@@ -56,7 +56,13 @@ test('inventory counts manufacturer SKU variants and produces missing-only CSV',
     raw.pieces.length
   );
   assert.ok(!T.shoppingCSV(withOwned).includes('"' + first.sku + '"'));
-  assert.match(T.shoppingCSV([{ name: '=BAD', pack: 'Pack', sku: 'X', used: 2, owned: 0, missing: 2 }]), /'=BAD/);
+  assert.match(
+    T.shoppingCSV(
+      // a partial row: only the CSV columns
+      [{ name: '=BAD', pack: 'Pack', sku: 'X', used: 2, owned: 0, missing: 2 }] as Parameters<typeof T.shoppingCSV>[0]
+    ),
+    /'=BAD/
+  );
 });
 test('replacement preserves the chosen endpoint, reports other-end movement and retains the source', () => {
   const m = F.validateLayout(fixture()),
@@ -70,7 +76,7 @@ test('replacement preserves the chosen endpoint, reports other-end movement and 
     before = structuredClone(m);
   for (const end of [0, 1]) {
     const out = T.replace(m.pieces, m.definitions, p.id, short, end),
-      q = out.items.find(q => q.id === p.id);
+      q = out.items.find((q: SF.PlacedPiece) => q.id === p.id);
     assert.ok(F.dist(F.ports(q, out.definitions)[end].position, F.ports(p, m.definitions)[end].position) < 1e-6);
     assert.ok(Math.abs(out.gapMm - d.parameters.lengthMm / 2) < 1e-6);
   }
@@ -94,11 +100,11 @@ test('piece ramps match adjoining heights and leave horizontal placements unchan
   const m = F.validateLayout(fixture()),
     ids = m.pieces.slice(0, 3).map(p => p.id),
     out = T.ramp(m.pieces, m.definitions, ids, 0, 120),
-    ramped = out.items.filter(p => ids.includes(p.id));
+    ramped: SF.PlacedPiece[] = out.items.filter((p: SF.PlacedPiece) => ids.includes(p.id));
   assert.ok(out.maxGradientPct > 0);
   for (const p of ramped) {
     const old = m.pieces.find(q => q.id === p.id);
-    for (const key of ['x', 'y', 'angle', 'flip']) assert.equal(p[key], old[key]);
+    for (const key of ['x', 'y', 'angle', 'flip'] as const) assert.equal(p[key], old[key]);
   }
   const ports = ramped.flatMap(p => F.ports(p, m.definitions));
   for (let i = 0; i < ports.length; i++)
@@ -135,7 +141,7 @@ test('replacement and gap search isolate conflicting catalogue definition IDs', 
       parameters: { ...original.parameters, lengthMm: original.parameters.lengthMm / 2 },
     }),
     out = T.replace(m.pieces, m.definitions, p.id, different);
-  assert.notEqual(out.items.find(q => q.id === p.id).definitionId, p.definitionId);
+  assert.notEqual(out.items.find((q: SF.PlacedPiece) => q.id === p.id).definitionId, p.definitionId);
   assert.deepEqual(out.definitions[p.definitionId].parameters, original.parameters);
 });
 test('gap search filters incompatible packs before its catalogue limit and preserves raised endpoints', () => {
@@ -147,7 +153,10 @@ test('gap search filters incompatible packs before its catalogue limit and prese
       .map(q => ({ ...q, elevation: { ...F.Elevation.settings(), startMm: 100, endMm: 100 } })),
     ports = F.connections(items, m.definitions).open,
     candidates = [...Array.from({ length: 130 }, (_, i) => ({ ...d, id: 'other:' + i, family: 'other' })), d],
-    out = T.gapSuggestions(items, m.definitions, ...ports, candidates, { depth: 1, budget: 500 });
+    out = T.gapSuggestions(items, m.definitions, ...(ports as [(typeof ports)[0], (typeof ports)[0]]), candidates, {
+      depth: 1,
+      budget: 500,
+    });
   assert.ok(out.found.length);
   assert.equal(out.found[0].items[0].elevation.startMm, 100);
   assert.throws(

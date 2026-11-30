@@ -3,6 +3,16 @@ import * as S from './routed-spline.ts';
 import * as T from './table-shape.ts';
 // freeform.js imports this file too; FreeForm is only used inside functions, after both have loaded.
 import * as FreeForm from './freeform.ts';
+import type { SpaceGuide } from './table-shape.ts';
+
+/** The routed-wood pack that pack() builds for a routing profile. */
+export interface RoutedPack {
+  id: string;
+  name: string;
+  gallery: string;
+  pieces: SF.PieceDefinition[];
+  trackSystem: string;
+}
 
 const ID = 'slotforge.routed',
   FAMILY = 'slotforge.routed.v1';
@@ -52,7 +62,7 @@ function settings(raw: any = defaults): SF.RoutedProfile {
   if (raw.constructionMode === 'table') s.constructionMode = 'table';
   s.laneCount = raw.laneCount ?? defaults.laneCount;
   if (!Number.isInteger(s.laneCount) || s.laneCount < 1 || s.laneCount > 8) throw Error('Choose 1–8 routed lanes.');
-  for (const [k, [lo, hi]] of Object.entries(limits)) {
+  for (const [k, [lo, hi]] of Object.entries(limits) as [keyof typeof limits, number[]][]) {
     const v = raw[k] ?? defaults[k];
     if (!Number.isFinite(v) || v < lo || v > hi) throw Error(k + ' must be between ' + lo + ' and ' + hi + '.');
     s[k] = v;
@@ -68,7 +78,7 @@ function settings(raw: any = defaults): SF.RoutedProfile {
     throw Error('Lane spacing must leave room between adjacent conductors.');
   return s as SF.RoutedProfile;
 }
-function workspace(raw?) {
+function workspace(raw?: any): { settings: SF.RoutedProfile; display: string } {
   if (raw == null) return { settings: settings(), display: 'surface' };
   if (
     typeof raw !== 'object' ||
@@ -78,7 +88,7 @@ function workspace(raw?) {
     throw Error('Invalid routed workspace.');
   return { settings: settings(raw.settings), display: raw.display ?? 'surface' };
 }
-function width(s) {
+function width(s: SF.RoutedProfile) {
   const edges = S.clearances(s);
   return (s.laneCount - 1) * s.laneSpacingMm + edges.first + edges.last;
 }
@@ -125,7 +135,7 @@ function parameters(s: any, shape: any = { type: 'straight', lengthMm: 1000 }): 
     throw Error('Routed dimensions must not exceed 10,000 mm.');
   return p;
 }
-function validateParameters(p) {
+function validateParameters(p: SF.PieceParameters): SF.RoutedProfile {
   const s = settings(p.routed);
   if (p.squeeze !== undefined && p.type !== S.TYPE) throw Error('Squeeze requires a flowing routed section.');
   if (!['straight', 'curve', S.TYPE].includes(p.type) || p.laneChange)
@@ -147,16 +157,16 @@ function validateParameters(p) {
   if (
     Math.abs(expected.widthMm - p.widthMm) > 1e-6 ||
     offsets.length !== expected.laneOffsetsMm.length ||
-    offsets.some((v, i) => Math.abs(v - expected.laneOffsetsMm[i]) > 1e-6)
+    offsets.some((v: number, i: number) => Math.abs(v - expected.laneOffsetsMm[i]) > 1e-6)
   )
     throw Error('Routed profile disagrees with the surface width or slot offsets.');
   return s;
 }
-function geometry(p) {
+function geometry(p: SF.PieceParameters): SF.PieceGeometry {
   if (p.type === S.TYPE) return S.geometry(p);
   const g = G.derive(p);
   for (const c of g.connectors) {
-    const ps = c.lanes.map(l => l.position);
+    const ps: number[][] = c.lanes.map((l: { position: number[] }) => l.position);
     c.position = [(ps[0][0] + ps.at(-1)[0]) / 2, (ps[0][1] + ps.at(-1)[1]) / 2];
   }
   return g;
@@ -191,14 +201,14 @@ function definition(s: any, shape: any, id: string = 'routed:section', name?: st
 }
 // Building the pack shapes the flowing-curve templates (tens of milliseconds), and Circuit asks
 // for it at start and whenever the routing profile is shown; the same profile gives the same pack.
-let lastPack = null;
-function pack(s) {
+let lastPack: { key: string; value: RoutedPack } = null;
+function pack(s: any): RoutedPack {
   s = settings(s);
   const key = JSON.stringify(s);
   if (lastPack?.key !== key) lastPack = { key, value: buildPack(s) };
   return lastPack.value;
 }
-function buildPack(s) {
+function buildPack(s: SF.RoutedProfile): RoutedPack {
   const base = Math.max(300, s.innerClearanceMm + 50);
   return {
     id: ID,
@@ -241,7 +251,7 @@ function buildPack(s) {
     trackSystem: 'routed',
   };
 }
-function draw(d, print = false, mode = 'surface') {
+function draw(d: SF.PieceDefinition, print = false, mode = 'surface'): string {
   const p = d.parameters,
     s = p.routed,
     g = d.geometry;
@@ -268,7 +278,7 @@ function draw(d, print = false, mode = 'surface') {
     }
     return body;
   }
-  const centerPath = offset =>
+  const centerPath = (offset: number) =>
     p.type === 'straight'
       ? `M 0 ${offset} H ${p.lengthMm}`
       : `M 0 ${-(p.innerRadiusMm + offset)} A ${p.innerRadiusMm + offset} ${p.innerRadiusMm + offset} 0 0 1 ${G.pt(p.innerRadiusMm + offset, (p.angleDeg * Math.PI) / 180)}`;
@@ -287,10 +297,10 @@ function draw(d, print = false, mode = 'surface') {
   }
   return body;
 }
-function materials(items, defs) {
+function materials(items: SF.PlacedPiece[], defs: SF.Definitions) {
   const planningSections = items.filter(p => defs[p.definitionId].parameters.foldOverride).length,
     routed = items.filter(p => defs[p.definitionId].parameters.routed && !defs[p.definitionId].parameters.foldOverride),
-    lanes = new Map<any, any>();
+    lanes = new Map<string, number>();
   let tableRoutingSections = 0,
     slotMm = 0,
     braidMm = 0,
@@ -339,7 +349,7 @@ function materials(items, defs) {
     localLaneTotals: [...lanes].map(([label, lengthMm]) => ({ label, lengthMm })),
   };
 }
-function tableBounds(bounds, g) {
+function tableBounds(bounds: number[], g: SpaceGuide): number[] {
   if (!g || g.kind !== 'table') return bounds;
   const x = Math.min(bounds[0], g.x),
     y = Math.min(bounds[1], g.y);
@@ -350,12 +360,22 @@ function tableBounds(bounds, g) {
     Math.max(bounds[1] + bounds[3], g.y + g.widthMm) - y,
   ];
 }
-function drawTable(g, print = false) {
+function drawTable(g: SpaceGuide, print = false): string {
   return g?.kind === 'table'
     ? `<g data-table="routed"><path d="${T.path(g)}" fill="${print ? '#fcfaf5' : '#dbc8a6'}" stroke="${print ? '#aaa' : '#a38c66'}" stroke-width="2"/>${g.shape?.type === 'boards' ? `<path d="${T.boardPath(g)}" fill="none" stroke="#a38c66" stroke-width="1" stroke-dasharray="8 5"/>` : ''}<text x="${g.x + 15}" y="${g.y + 32}" font-size="20" fill="#655945">Table · ${T.description(g)}</text></g>`
     : '';
 }
-function shapeOf(p) {
+/** The editable shape of a routed section: what parameters() takes back. */
+export interface RoutedShape {
+  type: string;
+  lengthMm?: number;
+  slotRadiusMm?: number;
+  angleDeg?: number;
+  controlPointsMm?: number[][];
+  foldOverride?: boolean;
+  squeeze?: any;
+}
+function shapeOf(p: SF.PieceParameters): RoutedShape {
   return p.type === S.TYPE
     ? {
         type: S.TYPE,
@@ -367,16 +387,16 @@ function shapeOf(p) {
       ? { type: 'straight', lengthMm: p.lengthMm }
       : { type: 'curve', slotRadiusMm: p.innerRadiusMm + S.clearances(p.routed).first, angleDeg: p.angleDeg };
 }
-function minimumRadii(d) {
+function minimumRadii(d: SF.PieceDefinition): number[] {
   return [S.TYPE, 'freeform'].includes(d.parameters.type)
     ? d.geometry.minRadiiMm
     : d.parameters.type === 'curve'
       ? d.geometry.lanePaths.map(l => l.segments[0].radiusMm)
-      : d.geometry.lanePaths.map(() => null);
+      : d.geometry.lanePaths.map((): null => null);
 }
 // Circles number lanes from inside out. A negative reference turn plus the
 // opposite placement reflection preserves those lane and edge assignments.
-function flowingFromCurve(s, shape, flip = false) {
+function flowingFromCurve(s: any, shape: any, flip = false) {
   s = settings(s);
   parameters(s, shape);
   const radius = shape.slotRadiusMm + ((s.laneCount - 1) * s.laneSpacingMm) / 2,
@@ -397,7 +417,7 @@ function flowingFromCurve(s, shape, flip = false) {
 }
 // Authoring presets share the circular preview's lane/clearance order. Leave
 // the low-level preset and all saved control points untouched.
-function startingShape(name, s) {
+function startingShape(name: string, s: SF.RoutedProfile) {
   return { shape: { type: S.TYPE, controlPointsMm: S.preset(name, s).map(([x, y]) => [x, -y]) }, flip: true };
 }
 export {

@@ -1,10 +1,15 @@
 // Copied beside active-app.json by the per-user installer.
-const fs = require('node:fs/promises'),
-  path = require('node:path'),
-  http = require('node:http'),
-  crypto = require('node:crypto'),
-  { spawn } = require('node:child_process');
-function openBrowser(url, { platform = process.platform, spawnProcess = spawn } = {}) {
+import type { ChildProcess } from 'node:child_process';
+import type { AddressInfo } from 'node:net';
+import type { DiskStoreModule } from '../app/disk-store.cts';
+import type { ServeModule, HandlerOptions } from '../app/serve.cts';
+import type { StorageStartupModule } from '../app/storage-startup.cts';
+const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  http: typeof import('node:http') = require('node:http'),
+  crypto: typeof import('node:crypto') = require('node:crypto'),
+  { spawn }: typeof import('node:child_process') = require('node:child_process');
+function openBrowser(url: string, { platform = process.platform, spawnProcess = spawn } = {}) {
   // ShellExecute via Start-Process respects the user's default HTTP browser.
   // Keep the child referenced until handoff completes, including on instance reuse.
   const code = "$ErrorActionPreference='Stop'; Start-Process -FilePath '" + url.replaceAll("'", "''") + "'";
@@ -15,9 +20,9 @@ function openBrowser(url, { platform = process.platform, spawnProcess = spawn } 
         : [url];
   return new Promise<void>((resolve, reject) => {
     let done = false,
-      child,
-      timer;
-    const finish = error => {
+      child: ChildProcess,
+      timer: ReturnType<typeof setTimeout>;
+    const finish = (error?: Error | null) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
@@ -43,7 +48,7 @@ function openBrowser(url, { platform = process.platform, spawnProcess = spawn } 
     );
   });
 }
-async function log(home, message) {
+async function log(home: string, message: string) {
   try {
     const file = path.join(home, 'data', 'launcher.log');
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -57,7 +62,7 @@ async function log(home, message) {
     console.error('Could not write launcher log: ' + e.message);
   }
 }
-function notify(home, message) {
+function notify(home: string, message: string) {
   if (process.platform !== 'win32') return;
   const child = spawn('wscript.exe', [path.join(home, 'Start SlotForge.vbs'), message], {
     stdio: 'ignore',
@@ -66,7 +71,12 @@ function notify(home, message) {
   child.on('error', () => {});
   child.unref();
 }
-async function handoff(home, url, opener, notifyUser) {
+async function handoff(
+  home: string,
+  url: string,
+  opener: (url: string) => Promise<void>,
+  notifyUser: (home: string, message: string) => void
+) {
   await log(home, 'App ready: ' + url);
   try {
     await opener(url);
@@ -83,16 +93,19 @@ async function handoff(home, url, opener, notifyUser) {
     );
   }
 }
-async function launch(home, { port = 8173, open = true, browserOpener = openBrowser, notifyUser = notify } = {}) {
+async function launch(
+  home: string,
+  { port = 8173, open = true, browserOpener = openBrowser, notifyUser = notify } = {}
+) {
   home = path.resolve(home);
   const active = JSON.parse(await fs.readFile(path.join(home, 'active-app.json'), 'utf8')),
     app = path.resolve(home, active.directory);
   if (!app.startsWith(home + path.sep) || !active.directory.startsWith('app/'))
     throw Error('Invalid installed app pointer.');
   await fs.access(path.join(app, '.ready.json'));
-  const { DiskStore } = require(path.join(app, 'app/disk-store.cts')),
-    { createHandler } = require(path.join(app, 'app/serve.cts')),
-    I = require(path.join(app, 'app/integration.ts')),
+  const { DiskStore }: DiskStoreModule = require(path.join(app, 'app/disk-store.cts')),
+    { createHandler }: ServeModule = require(path.join(app, 'app/serve.cts')),
+    I: typeof import('../app/integration.ts') = require(path.join(app, 'app/integration.ts')),
     store = new DiskStore(path.join(home, 'data')),
     instanceId = crypto.createHash('sha256').update(store.directory).digest('hex');
   // Check the launcher's candidate ports before touching/migrating saved data.
@@ -128,10 +141,12 @@ async function launch(home, { port = 8173, open = true, browserOpener = openBrow
       return { url, reused: true };
     }
   }
-  const startup = require(path.join(app, 'app/storage-startup.cts')).createStorageStartup(store);
+  const startup = (require(path.join(app, 'app/storage-startup.cts')) as StorageStartupModule).createStorageStartup(
+    store
+  );
   if (!startup) await store.init();
   for (let candidate = port; candidate < (port === 0 ? 1 : port + 20); candidate++) {
-    const options: Record<string, any> = { store, port: candidate, buildId: active.directory, startup },
+    const options: HandlerOptions = { store, port: candidate, buildId: active.directory, startup },
       server = http.createServer(createHandler(app, options));
     options.onQuit = async () => {
       if (startup) await startup.close();
@@ -140,11 +155,11 @@ async function launch(home, { port = 8173, open = true, browserOpener = openBrow
       server.closeIdleConnections();
     };
     try {
-      await new Promise((resolve, reject) => {
+      await new Promise<void>((resolve, reject) => {
         server.once('error', reject);
         server.listen(candidate, '127.0.0.1', resolve);
       });
-      options.port = server.address().port;
+      options.port = (server.address() as AddressInfo).port;
       const url = `http://127.0.0.1:${options.port}/app/`;
       console.log(JSON.stringify({ url, dataDirectory: store.directory, version: I.VERSION }));
       if (open) await handoff(home, url, browserOpener, notifyUser);
@@ -179,7 +194,7 @@ async function launch(home, { port = 8173, open = true, browserOpener = openBrow
 }
 if (require.main === module) {
   const args = process.argv.slice(2),
-    value = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined),
+    value = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined),
     home = path.resolve(value('--home') || __dirname),
     port = Number(value('--port') || process.env.SLOTFORGE_PORT || 8173),
     open = !args.includes('--no-open') && process.env.SLOTFORGE_NO_OPEN !== '1';

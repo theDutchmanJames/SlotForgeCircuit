@@ -1,18 +1,20 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  http = require('node:http'),
-  fs = require('node:fs/promises'),
-  path = require('node:path'),
-  os = require('node:os'),
+type TestContext = import('node:test').TestContext;
+type AddressInfo = import('node:net').AddressInfo;
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  http: typeof import('node:http') = require('node:http'),
+  fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
   { DiskStore } = require('./disk-store.cts'),
   { createHandler } = require('./serve.cts');
-async function setup(t) {
+async function setup(t: TestContext) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'slotforge-api-test-')),
     store = await new DiskStore(dir).init(),
     options: Record<string, any> = { store, port: 0 },
     server = http.createServer(createHandler(path.resolve(__dirname, '..'), options));
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  options.port = server.address().port;
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  options.port = (server.address() as AddressInfo).port;
   const origin = 'http://127.0.0.1:' + options.port;
   t.after(async () => {
     server.closeAllConnections();
@@ -21,7 +23,7 @@ async function setup(t) {
     await fs.rm(dir, { recursive: true, force: true });
   });
   const session = await (await fetch(origin + '/api/session', { headers: { 'X-SlotForge-Client': '1' } })).json();
-  const request = (endpoint, method = 'GET', data?, headers = {}) =>
+  const request = (endpoint: string, method = 'GET', data?: unknown, headers = {}) =>
     fetch(origin + '/api/' + endpoint, {
       method,
       headers: {
@@ -44,8 +46,11 @@ test('Disk API requires an app session and same-origin JSON for writes', async t
 });
 test('API saves and reloads layout revisions, returning conflicts to stale clients', async t => {
   const { request, store } = await setup(t),
+    // JSON.parse reads the Buffer as text.
     data = JSON.parse(
-      await fs.readFile(path.join(__dirname, '../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json'))
+      (await fs.readFile(
+        path.join(__dirname, '../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json')
+      )) as unknown as string
     );
   const result = await request('current', 'PUT', { data, expectedRevision: null });
   assert.equal(result.status, 200);
@@ -69,9 +74,9 @@ test('Current-drawing API preserves the editor revision baseline separately from
   const { request } = await setup(t),
     data = require('./integration.ts').prepare(
       JSON.parse(
-        await fs.readFile(
+        (await fs.readFile(
           path.join(__dirname, '../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json')
-        )
+        )) as unknown as string
       )
     ),
     named = await (await request('designs', 'PUT', { data, expectedRevision: null })).json(),

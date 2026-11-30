@@ -1,5 +1,66 @@
+import type { Board } from './table-boards.ts';
+
+/** Stock-sheet planning settings, saved with a board-built table (shape.planning). */
+export interface StockSettings {
+  version: 1;
+  sheetLengthMm: number;
+  sheetWidthMm: number;
+  marginMm: number;
+  gapMm: number;
+  allowRotation: boolean;
+  transportLengthMm: number;
+  transportWidthMm: number;
+}
+/** A board split to fit the stock, as suggest() reports it. */
+export interface StockSplit {
+  id: string;
+  name: string;
+  rows: number;
+  columns: number;
+  panels: number;
+}
+/** A panel that cannot be split or placed, and why. */
+export interface StockProblem {
+  id: string;
+  name: string;
+  number?: number;
+  reason: string;
+}
+/** A panel placed on a sheet; x, y in millimetres from the sheet corner. */
+export interface StockPlacement {
+  id: string;
+  name: string;
+  number: number;
+  x: number;
+  y: number;
+  lengthMm: number;
+  widthMm: number;
+  rotationDeg: number;
+}
+export interface StockSheet {
+  number: number;
+  placements: StockPlacement[];
+}
+/** What pack() returns: the cutting plan. */
+export interface StockPlan {
+  settings: StockSettings;
+  sheets: StockSheet[];
+  unplaced: StockProblem[];
+  panelAreaMm2: number;
+  stockAreaMm2: number;
+  utilization: number;
+  algorithm: string;
+}
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+type Numbered = Board & { number: number };
+
 const EPS = 1e-7,
-  defaults = {
+  defaults: StockSettings = {
     version: 1,
     sheetLengthMm: 2440,
     sheetWidthMm: 1220,
@@ -9,7 +70,7 @@ const EPS = 1e-7,
     transportLengthMm: 2440,
     transportWidthMm: 1220,
   };
-function settings(raw = defaults) {
+function settings(raw: any = defaults): StockSettings {
   if (
     !raw ||
     typeof raw !== 'object' ||
@@ -30,7 +91,7 @@ function settings(raw = defaults) {
     throw Error('Leave at least 10 mm of usable sheet width after margins.');
   return out;
 }
-function checkBoards(boards) {
+function checkBoards(boards: Board[]) {
   if (!Array.isArray(boards) || !boards.length || boards.length > 128) throw Error('Plan between 1 and 128 panels.');
   const ids = new Set<any>();
   for (const b of boards) {
@@ -51,22 +112,22 @@ function checkBoards(boards) {
     ids.add(b.id);
   }
 }
-function fits(w, h, l, d, rotate = true) {
+function fits(w: number, h: number, l: number, d: number, rotate = true) {
   return (w <= l + EPS && h <= d + EPS) || (rotate && h <= l + EPS && w <= d + EPS);
 }
-function issues(b, s) {
-  const out = [];
+function issues(b: Board, s: StockSettings) {
+  const out: string[] = [];
   if (!fits(b.lengthMm, b.widthMm, s.sheetLengthMm - 2 * s.marginMm, s.sheetWidthMm - 2 * s.marginMm, s.allowRotation))
     out.push('does not fit the usable sheet');
   if (!fits(b.lengthMm, b.widthMm, s.transportLengthMm, s.transportWidthMm)) out.push('exceeds the transport limits');
   return out;
 }
-function suggest(boards, raw) {
+function suggest(boards: Board[], raw: any) {
   checkBoards(boards);
   const s = settings(raw),
-    out = [],
-    changed = [],
-    blocked = [],
+    out: Board[] = [],
+    changed: StockSplit[] = [],
+    blocked: StockProblem[] = [],
     used = new Set(boards.map(b => b.id));
   for (const b of boards) {
     const problems = issues(b, s);
@@ -125,27 +186,34 @@ function suggest(boards, raw) {
   }
   return { boards: out, changed, blocked, settings: s };
 }
-function pack(boards, raw) {
+function pack(boards: Board[], raw: any): StockPlan {
   checkBoards(boards);
   const s = settings(raw),
     usableW = s.sheetLengthMm - 2 * s.marginMm,
     usableH = s.sheetWidthMm - 2 * s.marginMm;
-  const eligible = [],
-    unplaced = [];
+  const eligible: Numbered[] = [],
+    unplaced: StockProblem[] = [];
   boards.forEach((b, i) => {
     const reason = issues(b, s);
     if (reason.length) unplaced.push({ id: b.id, name: b.name, number: i + 1, reason: reason.join('; ') });
     else eligible.push({ ...b, number: i + 1 });
   });
-  const contained = (a, b) =>
+  const contained = (a: Rect, b: Rect) =>
     a.x >= b.x - EPS && a.y >= b.y - EPS && a.x + a.w <= b.x + b.w + EPS && a.y + a.h <= b.y + b.h + EPS;
-  function attempt(order) {
-    const sheets = [];
+  function attempt(order: Numbered[]): StockSheet[] {
+    const sheets: { free: Rect[]; placements: StockPlacement[] }[] = [];
     for (const b of order) {
-      let choice = null;
+      let choice: {
+        index: number;
+        f: Rect;
+        v: { w: number; h: number; rotationDeg: number };
+        w: number;
+        h: number;
+        score: number[];
+      } = null;
       const variants = [{ w: b.lengthMm, h: b.widthMm, rotationDeg: 0 }];
       if (s.allowRotation && b.lengthMm !== b.widthMm) variants.push({ w: b.widthMm, h: b.lengthMm, rotationDeg: 90 });
-      function search(sheet, index) {
+      function search(sheet: (typeof sheets)[number], index: number) {
         for (const f of sheet.free)
           for (const v of variants) {
             const w = v.w + s.gapMm,
@@ -164,14 +232,17 @@ function pack(boards, raw) {
       }
       sheets.forEach(search);
       if (!choice) {
-        const sheet = { free: [{ x: 0, y: 0, w: usableW + s.gapMm, h: usableH + s.gapMm }], placements: [] };
+        const sheet = {
+          free: [{ x: 0, y: 0, w: usableW + s.gapMm, h: usableH + s.gapMm }],
+          placements: [] as StockPlacement[],
+        };
         sheets.push(sheet);
         search(sheet, sheets.length - 1);
       }
       if (!choice) throw Error('Unable to place a validated panel.');
       const sheet = sheets[choice.index],
         r = { x: choice.f.x, y: choice.f.y, w: choice.w, h: choice.h },
-        remaining = [];
+        remaining: Rect[] = [];
       for (const f of sheet.free) {
         if (r.x >= f.x + f.w - EPS || r.x + r.w <= f.x + EPS || r.y >= f.y + f.h - EPS || r.y + r.h <= f.y + EPS) {
           remaining.push(f);
@@ -198,7 +269,7 @@ function pack(boards, raw) {
     }
     return sheets.map((sheet, i) => ({ number: i + 1, placements: sheet.placements }));
   }
-  const sorted = fn => eligible.slice().sort((a, b) => fn(b) - fn(a) || a.number - b.number),
+  const sorted = (fn: (b: Numbered) => number) => eligible.slice().sort((a, b) => fn(b) - fn(a) || a.number - b.number),
     attempts = [
       sorted(b => b.lengthMm * b.widthMm),
       sorted(b => Math.max(b.lengthMm, b.widthMm)),

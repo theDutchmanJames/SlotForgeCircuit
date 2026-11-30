@@ -1,11 +1,11 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  vm = require('node:vm'),
-  path = require('node:path'),
-  C = require('./catalogue-folders.ts'),
-  D = require('./design-library.ts'),
-  I = require('./integration.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  vm: typeof import('node:vm') = require('node:vm'),
+  path: typeof import('node:path') = require('node:path'),
+  C: typeof import('./catalogue-folders.ts') = require('./catalogue-folders.ts'),
+  D: typeof import('./design-library.ts') = require('./design-library.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts');
 const fixture = () =>
   JSON.parse(
     fs.readFileSync(
@@ -29,11 +29,11 @@ test('Catalogue has requested folder order, numeric radii and longest-first stra
     ['Straights', 'Corners', 'Digital pieces', 'Extras']
   );
   assert.deepEqual(
-    groups[1].pieces.map(p => p.id),
+    groups[1].pieces.map((p: { id: string }) => p.id),
     ['r1', 'r2', 'r10']
   );
   assert.deepEqual(
-    groups[0].pieces.map(p => p.id),
+    groups[0].pieces.map((p: { id: string }) => p.id),
     ['long', 'mid', 'short']
   );
   assert.deepEqual(pieces, before);
@@ -47,7 +47,8 @@ test('Digital curves/switches, borders, analog crossings and accessories go to t
     [{ name: 'Advance turnout', category: 'Advance track' }, 'Digital pieces'],
     [{ name: 'Control Unit', category: 'Power and timing' }, 'Digital pieces'],
     [{ name: 'Analog powerbase', category: 'Timing and power' }, 'Extras'],
-  ] as [Record<string, any>, string][])
+    // Partial catalogue entries: only the fields category() reads.
+  ] as [Parameters<typeof C.category>[0], string][])
     assert.equal(C.category(d), want, d.name);
 });
 test('All six catalogues retain every item exactly once, including reference pieces', () => {

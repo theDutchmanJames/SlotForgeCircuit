@@ -8,7 +8,7 @@
 //   1 no version   2 no slogan   3 the light without words   4 theme and Settings as pictures
 //   5 no wordmark  6 tab names small under their pictures   7 tighter, then 8 pictures alone
 
-const ICONS = {
+const ICONS: Record<string, string> = {
   builder: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M8 7v10M16 7v10"/>',
   routed: '<path d="M4 18a8 8 0 0 1 16 0"/><path d="M8 18a4 4 0 0 1 8 0"/>',
   freeform: '<path d="M4 18c3-9 6 2 9-6s5-3 7-6"/><circle cx="4" cy="18" r="1.5"/><circle cx="20" cy="6" r="1.5"/>',
@@ -21,7 +21,7 @@ const GROUPS = [
   { label: 'Files', sections: ['library', 'packs', 'export'] },
 ];
 const STEPS = 8;
-const svg = name =>
+const svg = (name: string) =>
   `<svg class="pw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
 function mount(header: HTMLElement = document.querySelector('.sf-header')) {
@@ -51,8 +51,8 @@ function mount(header: HTMLElement = document.querySelector('.sf-header')) {
   // data-storage of disk, browser, unavailable or stopped (none yet while connecting).
   const tools = header.querySelector('.sf-header-tools');
   const source = document.getElementById('storage-open');
-  let light = null;
-  const LIGHT = {
+  let light: HTMLButtonElement | null = null;
+  const LIGHT: Record<string, [state: string, say: string]> = {
     disk: ['good', 'Saved on disk'],
     browser: ['warn', 'Saved in browser'],
     unavailable: ['bad', 'Storage unavailable'],

@@ -1,7 +1,7 @@
-function quoteShell(value) {
+function quoteShell(value: string) {
   return "'" + value.replaceAll("'", "'\\''") + "'";
 }
-function start(runtime) {
+function start(runtime: string) {
   return `#!/bin/sh
 # Private runtime; preserve previous launch diagnostics on repeat starts.
 set -u
@@ -17,7 +17,7 @@ printf 'Opening SlotForge Circuit in your browser.\\nLaunch details: %s\\n' "$RO
 }
 // Desktop entries have both string-value escaping and command-line quoting.
 // Literal % must not be interpreted as a desktop field code.
-function quoteDesktop(value) {
+function quoteDesktop(value: string) {
   return (
     '"' +
     value
@@ -27,7 +27,7 @@ function quoteDesktop(value) {
     '"'
   );
 }
-function desktop(home) {
+function desktop(home: string) {
   return (
     '[Desktop Entry]\nType=Application\nName=SlotForge Circuit\nComment=Build and save slot-car track designs\nExec=/bin/sh ' +
     quoteDesktop(home + '/Start SlotForge.sh') +

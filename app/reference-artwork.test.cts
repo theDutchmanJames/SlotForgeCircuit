@@ -1,7 +1,7 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
-  A = require('./reference-artwork.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  A: typeof import('./reference-artwork.ts') = require('./reference-artwork.ts');
 const curve = { type: 'curve', innerRadiusMm: 250, widthMm: 250, angleDeg: 60, artworkPaddingMm: 6 },
   straight = { type: 'straight', lengthMm: 433, widthMm: 250, artworkPaddingMm: 6 };
 function pixels(width = 80, height = 80) {
@@ -16,7 +16,8 @@ function pixels(width = 80, height = 80) {
     }
   return { width, height, data };
 }
-function inspectTexture(previous, next) {
+// Raw planning artwork, as the module receives it before validating.
+function inspectTexture(previous: Record<string, any>, next: Record<string, any>) {
   const before = pixels(),
     out = A.remap(before, previous, next, 128),
     from = A.mapping(previous),
@@ -66,7 +67,7 @@ test('Changing a 60-degree curve to 90 degrees reprojects the pictured ends onto
     [1, 1],
   ]) {
     const port = def.geometry.planningConnectors[i].position,
-      normalized = [port[0] / def.parameters.lengthMm, port[1] / def.parameters.widthMm],
+      normalized = [port[0] / def.parameters.lengthMm, port[1] / def.parameters.widthMm] as SF.Point,
       uv = to.roadPoint(...normalized),
       original = from.imagePoint(...uv),
       expected = from.imagePoint(u, 0.5);
@@ -100,29 +101,34 @@ test('Reprojected images keep transparent surroundings and antialiased edges wit
     }
   assert.ok(partial > 0);
 });
+// Partial image hooks: each test supplies only the steps it expects to run.
+type Hooks = Parameters<typeof A.prepare>[2];
 test('Unchanged embedded artwork is retained without decoding or recapturing', async () => {
   const source = { referenceImage: 'original', parameters: { planning: curve } };
-  assert.equal(await A.prepare(source, { ...curve }, {}), 'original');
+  assert.equal(await A.prepare(source, { ...curve }, {} as Hooks), 'original');
   assert.equal(A.needsRemap(curve, curve), false);
 });
 test('Missing optional artwork returns the fallback without requesting an undefined URL', async () => {
   let calls = 0;
-  assert.equal(await A.prepare({ parameters: { planning: curve } }, straight, { load: () => calls++ }), undefined);
+  assert.equal(
+    await A.prepare({ parameters: { planning: curve } }, straight, { load: () => calls++ } as unknown as Hooks),
+    undefined
+  );
   assert.equal(calls, 0);
 });
 test('Changed artwork is decoded, reprojected and encoded instead of returning the old image', async () => {
-  let encoded;
+  let encoded: { width: number; height: number };
   const original = pixels();
   const result = await A.prepare(
     { referenceImage: 'original', parameters: { planning: curve } },
     { ...curve, angleDeg: 90 },
     {
-      load: async src => {
+      load: async (src: string) => {
         assert.equal(src, 'original');
         return original;
       },
-      pixels: x => x,
-      encode: x => {
+      pixels: (x: typeof original) => x,
+      encode: (x: typeof original) => {
         encoded = x;
         return 'reshaped';
       },
@@ -162,8 +168,8 @@ test('Request tokens reject cancelled and superseded operations', () => {
 test('Invalid image buffers, resolutions and planning dimensions fail before rasterization', () => {
   for (const image of [
     null,
-    { width: 0, height: 1, data: [] },
-    { width: 5000, height: 1, data: [] },
+    { width: 0, height: 1, data: [] as number[] },
+    { width: 5000, height: 1, data: [] as number[] },
     { width: 2, height: 2, data: new Uint8Array(3) },
   ])
     assert.throws(() => A.remap(image, curve, straight));

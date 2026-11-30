@@ -1,8 +1,8 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
-  C = require('./piece-colours.ts');
-const d = (id, type, size, extra = {}) =>
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  C: typeof import('./piece-colours.ts') = require('./piece-colours.ts');
+const d = (id: string, type: string, size: number, extra: Partial<SF.PieceParameters> = {}) =>
   F.validateDefinition({
     id,
     name: id,

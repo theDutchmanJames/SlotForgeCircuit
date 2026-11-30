@@ -1,13 +1,17 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   H = F.Elevation,
-  I = require('./integration.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
   FF = F.FreeForm,
   R = F.Routed,
-  CAD = require('./cad-export.ts'),
-  DL = require('./design-library.ts');
-const level = (start, end = start, thickness = 12, clearance = 50) => ({
+  CAD: typeof import('./cad-export.ts') = require('./cad-export.ts'),
+  DL: typeof import('./design-library.ts') = require('./design-library.ts');
+interface Issue {
+  code: string;
+  [key: string]: any;
+}
+const level = (start: number, end = start, thickness = 12, clearance = 50): SF.Elevation => ({
   version: 1,
   startMm: start,
   endMm: end,
@@ -20,7 +24,8 @@ const road = () =>
     name: 'Road',
     parameters: { type: 'straight', lengthMm: 1000, widthMm: 200, laneCount: 2, laneSpacingMm: 100 },
   });
-const raw = (defs, pieces) => ({
+// `pieces` is raw layout input: the tests also pass malformed pieces for validation to reject.
+const raw = (defs: SF.Definitions, pieces: any[]) => ({
   format: 'slotforge.layout',
   version: 1,
   title: 'Height test',
@@ -46,7 +51,7 @@ function figure() {
   });
   return { m, profile };
 }
-const checks = (pieces, defs) => H.checks(pieces, defs, F);
+const checks = (pieces: SF.PlacedPiece[], defs: SF.Definitions) => H.checks(pieces, defs, F);
 test('Height settings reject malformed, out-of-range and future metadata without dropping it', () => {
   const d = road(),
     p = F.pose(d);
@@ -118,20 +123,20 @@ test('Reflections and rotation preserve physical height endpoints', () => {
     p = { ...F.pose(d, 350, 80), angle: 45, flip: true, elevation: level(20, 120) },
     ports = F.ports(p, { [d.id]: d });
   assert.deepEqual(
-    ports.map(p => p.heightMm),
+    ports.map((p: { heightMm?: number }) => p.heightMm),
     [20, 120]
   );
   assert.deepEqual(F.repositionGroup([p], p, { ...p, angle: 90 })[0].elevation, p.elevation);
 });
 test('Figure eight becomes a valid circuit only when the bridge has enough clearance', () => {
   const { m, profile } = figure();
-  let d = FF.definition(m, profile);
+  let d: SF.PieceDefinition = FF.definition(m, profile);
   assert.equal(d.geometry.valid, false);
-  assert.ok(d.geometry.issues.some(i => i.code === 'crossing'));
+  assert.ok(d.geometry.issues.some((i: Issue) => i.code === 'crossing'));
   m.nodes[0].heightMm = 150;
   d = F.validateDefinition(FF.definition(m, profile));
   assert.equal(d.geometry.valid, true);
-  assert.ok(d.geometry.warnings.some(i => i.code === 'overpass'));
+  assert.ok(d.geometry.warnings.some((i: Issue) => i.code === 'overpass'));
   const out = I.prepare(raw({ [d.id]: d }, [{ ...F.pose(d), id: 'loop' }]));
   assert.equal(out.track.laneCount, 2);
   assert.equal(out.integration.contractVersion, I.ELEVATION_CONTRACT);
@@ -149,7 +154,8 @@ test('FreeForm heights cannot bypass inner folds, tight clearance or malformed h
   m.elevation = level(0, 0, 120, 100);
   assert.equal(FF.definition(m, profile).geometry.valid, false);
   delete m.elevation;
-  for (const value of [NaN, Infinity, '100', null]) {
+  // Deliberately malformed heights, so loosely typed.
+  for (const value of [NaN, Infinity, '100', null] as any[]) {
     m.nodes[0].heightMm = value;
     assert.throws(() => FF.definition(m, profile));
   }
@@ -171,7 +177,8 @@ test('Splitting a FreeForm span preserves its height function and closed bridge 
     b = FF.definition(split.model, profile);
   assert.equal(split.model.nodes[1].heightMm, 90);
   assert.equal(b.geometry.valid, true);
-  const at = (nodes, i, t) => (nodes[i].heightMm || 0) * (1 - t) + (nodes[(i + 1) % nodes.length].heightMm || 0) * t;
+  const at = (nodes: { heightMm?: number }[], i: number, t: number) =>
+    (nodes[i].heightMm || 0) * (1 - t) + (nodes[(i + 1) % nodes.length].heightMm || 0) * t;
   for (const t of [0.1, 0.4, 0.8])
     assert.ok(
       Math.abs(at(m.nodes, 0, t) - at(split.model.nodes, t <= 0.4 ? 0 : 1, t <= 0.4 ? t / 0.4 : (t - 0.4) / 0.6)) < 1e-9

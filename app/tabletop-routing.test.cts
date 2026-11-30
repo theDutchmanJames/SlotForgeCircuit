@@ -1,14 +1,14 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  vm = require('node:vm'),
-  F = require('./core.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  vm: typeof import('node:vm') = require('node:vm'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,
   S = R.Spline,
-  C = require('./routed-checks.ts'),
-  I = require('./integration.ts'),
-  CAD = require('./cad-export.ts');
-const profile = (mode?) =>
+  C: typeof import('./routed-checks.ts') = require('./routed-checks.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CAD: typeof import('./cad-export.ts') = require('./cad-export.ts');
+const profile = (mode?: string) =>
   R.settings({
     ...R.defaults,
     laneCount: 4,
@@ -19,22 +19,22 @@ const profile = (mode?) =>
     conductorWidthMm: 5.9,
     ...(mode ? { constructionMode: mode } : {}),
   });
-function bend(radius) {
+function bend(radius: number) {
   const a = Math.PI / 4,
     k = (4 / 3) * Math.tan(a / 4),
     end = [radius * Math.sin(a), radius * (1 - Math.cos(a))];
   return [[0, 0], [radius * k, 0], [end[0] - radius * k * Math.cos(a), end[1] - radius * k * Math.sin(a)], end];
 }
-const flowing = (mode, r = 340) =>
+const flowing = (mode: string, r = 340) =>
   F.validateDefinition(R.definition(profile(mode), { type: S.TYPE, controlPointsMm: bend(r) }, 'routed:' + mode));
-const raw = d => ({
+const raw = (d: SF.PieceDefinition) => ({
   format: 'slotforge.layout',
   version: 1,
   title: 'Tabletop routing',
   definitions: [d],
   pieces: [F.pose(d)],
 });
-const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 test('Invalid circular preview clears the previous valid tabletop drawing', () => {
   const source = require('./test-source.cts').appSource('routed-editor.ts'),
     start = source.indexOf(' function sectionPreview()'),
@@ -61,7 +61,13 @@ test('Invalid circular preview clears the previous valid tabletop drawing', () =
     'routed-section-apply',
     'routed-section-save',
   ])
-    nodes.set(id, { hidden: false, textContent: '', innerHTML: '', disabled: false, querySelectorAll: () => [] });
+    nodes.set(id, {
+      hidden: false,
+      textContent: '',
+      innerHTML: '',
+      disabled: false,
+      querySelectorAll: (): unknown[] => [],
+    });
   Object.assign(nodes.get('routed-section-form'), {
     elements: f,
     dataset: { profile: JSON.stringify(profile('table')) },
@@ -72,7 +78,7 @@ test('Invalid circular preview clears the previous valid tabletop drawing', () =
     squeezeFields() {},
     spreadHint() {},
     G: F.G,
-    $: id => nodes.get(id),
+    $: (id: string) => nodes.get(id),
     draft: null,
     autoName: false,
     curveEditor: { activate: () => false },
@@ -113,7 +119,7 @@ test('Tabletop clearances do not become internal artificial verges', () => {
 test('Piece folding explains the failing wood edge rather than blaming evenly spaced slots', () => {
   assert.throws(
     () => flowing('sections'),
-    e => {
+    (e: any) => {
       assert.equal(e.code, 'ROUTED_OFFSET_FOLD');
       assert.equal(e.fold.kind, 'surface');
       assert.equal(e.fold.lane, 4);
@@ -123,7 +129,7 @@ test('Piece folding explains the failing wood edge rather than blaming evenly sp
       return true;
     }
   );
-  assert.ok(flowing('table').geometry.minRadiiMm.every(r => r > 100));
+  assert.ok(flowing('table').geometry.minRadiiMm.every((r: number) => r > 100));
 });
 test('Tabletop routing still rejects conductor folds and actual slot folds', () => {
   for (const [r, kind] of [
@@ -132,7 +138,7 @@ test('Tabletop routing still rejects conductor folds and actual slot folds', () 
   ] as [number, string][])
     assert.throws(
       () => flowing('table', r),
-      e => {
+      (e: any) => {
         assert.equal(e.fold.kind, kind);
         return true;
       }
@@ -141,7 +147,7 @@ test('Tabletop routing still rejects conductor folds and actual slot folds', () 
 test('Piece warning identifies the first-lane side in a left bend', () => {
   assert.throws(
     () => R.definition(profile(), { type: S.TYPE, controlPointsMm: bend(290).map(([x, y]) => [x, -y]) }),
-    e => {
+    (e: any) => {
       assert.equal(e.fold.lane, 1);
       assert.equal(e.fold.clearanceMm, 150);
       assert.match(e.message, /Lane 1/);
@@ -170,7 +176,7 @@ test('Circular tabletop corners retain the requested slot radius and editable sh
 test('Tabletop edge clearances are checked against the real rectangular table', () => {
   const d = F.validateDefinition(R.definition(profile('table'), { type: 'straight', lengthMm: 500 })),
     defs = { [d.id]: d },
-    table = { x: 0, y: 0, lengthMm: 1200, widthMm: 1000, kind: 'table' },
+    table = { x: 0, y: 0, lengthMm: 1200, widthMm: 1000, kind: 'table' as const },
     p = { ...F.pose(d), x: 300, y: 300 };
   assert.ok(!C.checks([p], defs, table).some(i => ['table', 'table-clearance'].includes(i.code)));
   const near = { ...p, x: 100 };
@@ -285,7 +291,7 @@ test('Invalid curve feedback clears stale measurements and per-piece tabletop se
     'routed-section-apply',
     'routed-section-save',
   ])
-    nodes.set(id, { hidden: false, textContent: '', disabled: false, querySelectorAll: () => [] });
+    nodes.set(id, { hidden: false, textContent: '', disabled: false, querySelectorAll: (): unknown[] => [] });
   Object.assign(nodes.get('routed-section-form'), { elements: f, dataset: { profile: JSON.stringify(s) } });
   let c = bend(360),
     rendered;
@@ -294,13 +300,13 @@ test('Invalid curve feedback clears stale measurements and per-piece tabletop se
     F,
     squeezeFields() {},
     spreadHint() {},
-    $: id => nodes.get(id),
+    $: (id: string) => nodes.get(id),
     draft: null,
     autoName: false,
     curveEditor: {
       activate: () => true,
       read: () => ({ type: S.TYPE, controlPointsMm: c }),
-      render: d => {
+      render: (d: SF.PieceDefinition | null) => {
         rendered = d;
       },
     },

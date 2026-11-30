@@ -1,9 +1,14 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  crypto = require('node:crypto');
-const F = require('./core.ts'),
-  I = require('./integration.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  crypto: typeof import('node:crypto') = require('node:crypto');
+const F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts');
 const { oval } = require('./integration-fixtures.cts');
+// oval() is untyped (a .cts fixture), so callbacks over its layout name their item types.
+interface StartFinishOffset {
+  routeId: string;
+  offsetMm: number;
+}
 test('Contract negotiation covers all serialized definitions, including unused tabletop and flowing definitions', () => {
   const raw = oval(),
     s = F.Routed.settings({ ...F.Routed.defaults, constructionMode: 'table' }),
@@ -75,7 +80,7 @@ for (const n of [2, 4, 8])
       net = I.network(model.pieces, model.definitions);
     assert.equal(out.track.validClosedRouteCount, n);
     assert.equal(out.track.laneCount, n);
-    const lengths = out.track.lanes.map(r => r.lengthMm).sort((a, b) => a - b);
+    const lengths = out.track.lanes.map((r: { lengthMm: number }) => r.lengthMm).sort((a: number, b: number) => a - b);
     for (let i = 0; i < n; i++) assert.ok(Math.abs(lengths[i] - (6 * 345 + 2 * Math.PI * (450 + i * 100))) < 1e-6);
     for (const r of net.routes) {
       for (let i = 0; i < r.segments.length; i++) {
@@ -89,11 +94,11 @@ for (const n of [2, 4, 8])
         seg = d.geometry.lanePaths[s.laneIndex].segments[0],
         a = F.rad(seg.startAngleDeg + 0.37 * seg.sweepDeg),
         point = F.point([seg.center[0] + seg.radiusMm * Math.cos(a), seg.center[1] + seg.radiusMm * Math.sin(a)], p),
-        offset = out.timing.startFinishOffsets.find(o => o.routeId === r.id).offsetMm,
+        offset = out.timing.startFinishOffsets.find((o: StartFinishOffset) => o.routeId === r.id).offsetMm,
         q = F.at(r, offset);
       assert.ok(F.dist(point, [q.x, q.y]) < 1e-6);
     }
-    assert.ok(new Set(out.timing.startFinishOffsets.map(o => o.offsetMm)).size === n);
+    assert.ok(new Set(out.timing.startFinishOffsets.map((o: StartFinishOffset) => o.offsetMm)).size === n);
   });
 test('round trips, labels and reorder preserve design/route identity', () => {
   const out = oval(),
@@ -153,7 +158,7 @@ test('changed topology requires remapping and changes revision; open intermediat
   const out = oval(),
     open = I.prepare({ ...out, pieces: out.pieces.slice(1) });
   assert.equal(open.timing.routeMappingRevision, out.timing.routeMappingRevision);
-  const pieces = out.pieces.map(p => (p.id === 'piece-00' ? { ...p, id: 'replacement-piece' } : p)),
+  const pieces = out.pieces.map((p: SF.PlacedPiece) => (p.id === 'piece-00' ? { ...p, id: 'replacement-piece' } : p)),
     changed = I.prepare({ ...out, pieces }, I.readState(open));
   assert.equal(changed.timing.requiresLaneRemap, true);
   assert.notEqual(changed.timing.routeMappingRevision, out.timing.routeMappingRevision);
@@ -167,7 +172,10 @@ test('open, disconnected and ambiguous layouts export no usable lap totals', () 
   const out = oval();
   for (const [pieces, code] of [
     [out.pieces.slice(1), 'open-circuit'],
-    [[...out.pieces, ...out.pieces.map(p => ({ ...p, id: p.id + 'b', x: p.x + 5000 }))], 'disconnected-circuits'],
+    [
+      [...out.pieces, ...out.pieces.map((p: SF.PlacedPiece) => ({ ...p, id: p.id + 'b', x: p.x + 5000 }))],
+      'disconnected-circuits',
+    ],
     [[...out.pieces, { ...out.pieces[0], id: 'overlap' }], 'ambiguous-connections'],
   ]) {
     const result = I.prepare({ ...out, pieces });
@@ -180,7 +188,7 @@ test('open, disconnected and ambiguous layouts export no usable lap totals', () 
 });
 test('lane changers keep through routes and explicitly report switching limitation', () => {
   const out = oval(),
-    p = out.definitions.find(d => d.parameters.type === 'straight').parameters;
+    p = out.definitions.find((d: SF.PieceDefinition) => d.parameters.type === 'straight').parameters;
   p.laneChange = 'both';
   p.switchStartMm = 69;
   p.switchEndMm = 276;
@@ -194,7 +202,8 @@ test('old v1, missing prepared geometry and missing image regenerate offline', (
   delete out.preparedGeometry;
   const result = I.prepare(out);
   assert.equal(result.track.validClosedRouteCount, 2);
-  assert.equal(result.image, undefined);
+  // An old file's image is not carried over: prepare() never returns one.
+  assert.equal((result as Record<string, unknown>).image, undefined);
   delete out.design;
   delete out.timing;
   delete out.integration;
@@ -208,7 +217,10 @@ test('invalid dimensions/metadata reject and malicious derived data is ignored',
   assert.throws(() =>
     I.importLayout({
       ...out,
-      definitions: out.definitions.map(d => ({ ...d, parameters: { ...d.parameters, widthMm: -1 } })),
+      definitions: out.definitions.map((d: SF.PieceDefinition) => ({
+        ...d,
+        parameters: { ...d.parameters, widthMm: -1 },
+      })),
     })
   );
   for (const timing of [
@@ -240,7 +252,7 @@ test('explicit unsupported units reject at every integration boundary, before no
   const valid = oval();
   for (const units of ['inches', 'cm', 'MM', '', null, 1, {}, [], false, undefined]) {
     const raw = { ...valid, units };
-    for (const parse of [I.importLayout, I.prepare, r => I.prepare(r, I.newState()), I.picture])
+    for (const parse of [I.importLayout, I.prepare, (r: any) => I.prepare(r, I.newState()), I.picture])
       assert.throws(() => parse(raw), /Unsupported layout units/);
   }
 });
@@ -259,7 +271,7 @@ test('unsupported and malformed contract versions reject before timing metadata'
   const valid = oval();
   for (const version of ['99.0.0', '1.0.0', '', null, 1, {}, [], false, undefined]) {
     const raw = { ...valid, integration: { ...valid.integration, contractVersion: version }, timing: { version: 99 } };
-    for (const parse of [I.importLayout, I.prepare, r => I.prepare(r, I.newState()), I.picture])
+    for (const parse of [I.importLayout, I.prepare, (r: any) => I.prepare(r, I.newState()), I.picture])
       assert.throws(() => parse(raw), /integration contract version/i);
   }
 });
@@ -268,19 +280,19 @@ test('malformed integration objects and known metadata fields reject', () => {
   for (const integration of [
     null,
     undefined,
-    [],
+    [] as unknown[],
     true,
     1,
     '1.0.0-draft.1',
     { target: null },
-    { status: [] },
+    { status: [] as unknown[] },
     { image: 3 },
     { profilePurpose: {} },
     { target: '' },
     { status: 'x'.repeat(201) },
   ]) {
     const raw = { ...valid, integration };
-    for (const parse of [I.importLayout, I.prepare, r => I.prepare(r, I.newState()), I.picture])
+    for (const parse of [I.importLayout, I.prepare, (r: any) => I.prepare(r, I.newState()), I.picture])
       assert.throws(() => parse(raw), /Invalid integration metadata/);
   }
 });
@@ -308,7 +320,7 @@ test('supported contract, unversioned v0.1.3 and missing integration metadata al
 test('explicit state cannot bypass unknown timing versions or rewrite the incoming declaration', () => {
   const raw = oval();
   raw.timing.version = 99;
-  for (const parse of [I.importLayout, I.prepare, r => I.prepare(r, I.newState())])
+  for (const parse of [I.importLayout, I.prepare, (r: any) => I.prepare(r, I.newState())])
     assert.throws(() => parse(raw), /Unsupported timing/);
   const unsupported = oval();
   unsupported.units = 'inches';
@@ -341,12 +353,12 @@ test('ScaleAuto grid markings survive save/reopen and appear in regenerated pict
   }
 });
 test('Every buildable catalogue starting-grid variant has markings after validation and export', () => {
-  const fs = require('node:fs'),
-    vm = require('node:vm'),
+  const fs: typeof import('node:fs') = require('node:fs'),
+    vm: typeof import('node:vm') = require('node:vm'),
     context: { window: Record<string, any> } = { window: {} };
   vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, 'catalogue.js'), 'utf8'), context);
-  const grids = context.window.TRACK_PACKS.flatMap(p => p.pieces).filter(
-    d => d.parameters && /start.*grid/i.test(d.name)
+  const grids = context.window.TRACK_PACKS.flatMap((p: { pieces: SF.PieceDefinition[] }) => p.pieces).filter(
+    (d: SF.PieceDefinition) => d.parameters && /start.*grid/i.test(d.name)
   );
   assert.equal(grids.length, 4);
   for (const raw of grids) {

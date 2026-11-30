@@ -1,8 +1,8 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  path = require('node:path'),
-  X = require('./track-exports.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  X: typeof import('./track-exports.ts') = require('./track-exports.ts');
 const fixture = () =>
   JSON.parse(
     fs.readFileSync(
@@ -20,7 +20,7 @@ test('Saved exports use their own geometry, inventory, profile and timing withou
     () => {
       throw Error('Builder must not be read');
     },
-    async id => {
+    async (id: string) => {
       assert.equal(id, 'chosen');
       return { layout: saved };
     }
@@ -47,7 +47,10 @@ test('Current and saved sources remain distinct, including calculated lengths, r
     current = fixture();
   current.title = 'Unsaved / current';
   current.pieces = current.pieces
-    .filter(p => current.definitions.find(d => d.id === p.definitionId).parameters.type === 'straight')
+    .filter(
+      (p: SF.PlacedPiece) =>
+        current.definitions.find((d: SF.PieceDefinition) => d.id === p.definitionId).parameters.type === 'straight'
+    )
     .slice(0, 1);
   const before = structuredClone(current),
     a = await X.resolveSource(
@@ -76,11 +79,11 @@ test('Unavailable, invalid or incompatible saved sources never fall back to the 
     throw Error('Unexpected fallback to current');
   };
   await assert.rejects(
-    X.resolveSource('saved:missing', current, async () => null),
+    X.resolveSource('saved:missing', current, async (): Promise<null> => null),
     /unavailable/
   );
   await assert.rejects(
-    X.resolveSource('bad-choice', current, async () => null),
+    X.resolveSource('bad-choice', current, async (): Promise<null> => null),
     /Choose a track/
   );
   await assert.rejects(
@@ -95,7 +98,8 @@ test('Unavailable, invalid or incompatible saved sources never fall back to the 
 test('Empty tracks have no fabricated lengths or inventory and reference rows have unknown lengths', () => {
   const raw = fixture();
   raw.pieces = raw.pieces.filter(
-    p => raw.definitions.find(d => d.id === p.definitionId).parameters.type === 'reference'
+    (p: SF.PlacedPiece) =>
+      raw.definitions.find((d: SF.PieceDefinition) => d.id === p.definitionId).parameters.type === 'reference'
   );
   const reference = X.build(raw);
   assert.equal(reference.summary.length, 0);
@@ -110,7 +114,7 @@ test('Empty tracks have no fabricated lengths or inventory and reference rows ha
 });
 
 test('Invalid FreeForm inventories keep quantities but do not claim zero-length track', () => {
-  const F = require('./core.ts'),
+  const F: typeof import('./core.ts') = require('./core.ts'),
     FF = F.FreeForm,
     s = F.Routed.settings({ laneCount: 1, constructionMode: 'table' });
   let m = FF.empty();

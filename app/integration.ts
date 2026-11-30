@@ -15,24 +15,26 @@ const VERSION = '0.6.0',
   FOLD_CONTRACT = '1.0.0-draft.13',
   PLASTIC_CONTRACT = '1.0.0-draft.14',
   STRETCH_CONTRACT = '1.0.0-draft.15';
-const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-function canonical(v) {
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/** JSON with object keys sorted and undefined values left out, so equal data gives equal text. */
+function canonical(v: unknown): string {
   if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
   if (v && typeof v === 'object')
     return (
       '{' +
       Object.keys(v)
-        .filter(k => v[k] !== undefined)
+        .filter(k => (v as Record<string, unknown>)[k] !== undefined)
         .sort()
-        .map(k => JSON.stringify(k) + ':' + canonical(v[k]))
+        .map(k => JSON.stringify(k) + ':' + canonical((v as Record<string, unknown>)[k]))
         .join(',') +
       '}'
     );
   return JSON.stringify(v);
 }
 // Synchronous SHA-256 keeps offline browser autosave and Node exports identical.
-function hash(text) {
-  const primes = [];
+/** SHA-256 of the text, as 64 hex digits. */
+function hash(text: string): string {
+  const primes: number[] = [];
   for (let n = 2; primes.length < 64; n++) if (!primes.some(p => p * p <= n && n % p === 0)) primes.push(n);
   const h = primes.slice(0, 8).map(p => ((Math.sqrt(p) % 1) * 2 ** 32) | 0),
     k = primes.map(p => ((Math.cbrt(p) % 1) * 2 ** 32) | 0),
@@ -44,7 +46,7 @@ function hash(text) {
   const view = new DataView(b.buffer);
   view.setUint32(size - 8, Math.floor(bytes.length / 2 ** 29));
   view.setUint32(size - 4, (bytes.length * 8) >>> 0);
-  const rotr = (x, n) => (x >>> n) | (x << (32 - n)),
+  const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n)),
     w = new Int32Array(64);
   for (let offset = 0; offset < size; offset += 64) {
     for (let i = 0; i < 16; i++) w[i] = view.getInt32(offset + 4 * i);
@@ -71,7 +73,29 @@ function hash(text) {
   }
   return h.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
 }
-function newState() {
+/** Where timing starts and finishes: a fraction of the way along a piece. */
+export interface StartFinish {
+  pieceId: string;
+  fraction: number;
+}
+/** What Timing keeps about a design (layout.timing and design.id). */
+export interface TimingState {
+  designId: string;
+  /** 1 or -1. */
+  direction: number;
+  startFinish: StartFinish | null;
+  /** Lane names by route id. */
+  routeLabels: Record<string, string>;
+  routeMappingRevision: string | null;
+  requiresLaneRemap: boolean;
+}
+/** A check on whether Timing can use the layout. */
+export interface IntegrationIssue {
+  code: string;
+  severity: 'error' | 'warning';
+  message: string;
+}
+function newState(): TimingState {
   return {
     designId: F.uid(),
     direction: 1,
@@ -81,7 +105,7 @@ function newState() {
     requiresLaneRemap: false,
   };
 }
-function validateEnvelope(raw) {
+function validateEnvelope(raw: any): void {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Choose a SlotForge v1 layout JSON object.');
   if (Object.hasOwn(raw, 'units') && raw.units !== 'mm')
     throw Error('Unsupported layout units. Only "mm" is supported; no unit conversion is performed.');
@@ -147,7 +171,7 @@ function validateEnvelope(raw) {
     if (Object.hasOwn(meta, key) && (typeof meta[key] !== 'string' || !meta[key].trim() || meta[key].length > 200))
       throw Error('Invalid integration metadata: ' + key + ' must be a non-empty string of at most 200 characters.');
 }
-function readState(raw) {
+function readState(raw: any): TimingState {
   validateEnvelope(raw);
   const state = newState();
   if (raw.design !== undefined) {
@@ -195,10 +219,11 @@ function readState(raw) {
   return state;
 }
 /** A route network whose routes have stable ids, with a revision of that id mapping. */
-interface MappedNetwork extends F.RouteNetwork {
+export interface MappedNetwork extends F.RouteNetwork {
   mappingRevision?: string | null;
 }
-function network(pieces, defs) {
+/** The layout's routes, with ids that stay the same while the routes do. */
+function network(pieces: SF.PlacedPiece[], defs: SF.Definitions): MappedNetwork {
   const net: MappedNetwork = F.routes(
     [...pieces].sort((a, b) => compare(a.id, b.id)),
     defs
@@ -220,7 +245,7 @@ function network(pieces, defs) {
   net.mappingRevision = net.closed ? hash(canonical(routeIds)) : null;
   return net;
 }
-function reconcile(state, net) {
+function reconcile(state: TimingState, net: MappedNetwork): TimingState {
   const next = structuredClone(state);
   if (net.mappingRevision) {
     if (next.routeMappingRevision && next.routeMappingRevision !== net.mappingRevision) next.requiresLaneRemap = true;
@@ -231,7 +256,8 @@ function reconcile(state, net) {
   }
   return next;
 }
-function offsets(net, startFinish) {
+/** Where the timing line is on each route, in millimetres from the route start. */
+function offsets(net: F.RouteNetwork, startFinish: StartFinish | null): { routeId: string; offsetMm: number }[] {
   if (!net.closed || !startFinish) return [];
   return net.routes.flatMap(r => {
     const s = r.sections.find(s => s.pieceId === startFinish.pieceId);
@@ -243,7 +269,7 @@ function offsets(net, startFinish) {
               (s.startMm +
                 (r.segments[r.sections.indexOf(s)]?.type === 'polyline'
                   ? F.Routed.Spline.distanceAtFraction(
-                      r.segments[r.sections.indexOf(s)],
+                      r.segments[r.sections.indexOf(s)] as Parameters<typeof F.Routed.Spline.distanceAtFraction>[0],
                       s.reverse ? 1 - startFinish.fraction : startFinish.fraction
                     )
                   : (s.reverse ? 1 - startFinish.fraction : startFinish.fraction) * s.lengthMm)) %
@@ -253,14 +279,14 @@ function offsets(net, startFinish) {
       : [];
   });
 }
-function atTravel(route, distance, offset = 0, direction = 1) {
+function atTravel(route: F.LaneRoute, distance: number, offset = 0, direction = 1): F.RoutePoint {
   const q = F.at(route, offset + direction * distance);
   return { ...q, heading: q.heading + (direction === -1 ? 180 : 0), curvature: q.curvature * direction };
 }
-function travelPlan(route, profile, offset = 0, direction = 1) {
+function travelPlan(route: F.LaneRoute, profile: F.DriveProfile, offset = 0, direction = 1): (d: number) => number {
   // Reversing a speed lookup would reverse braking too. Plan on travel geometry.
-  const sections = [],
-    segments = [];
+  const sections: F.RouteSection[] = [],
+    segments: SF.LaneSegment[] = [];
   let total = 0;
   const order = direction === 1 ? route.sections.map((s, i) => i) : route.sections.map((s, i) => i).reverse();
   for (const i of order) {
@@ -293,13 +319,19 @@ function travelPlan(route, profile, offset = 0, direction = 1) {
   const speed = F.speedPlan({ ...route, sections, segments }, profile);
   return d => speed(d + direction * offset);
 }
-function compatibility(pieces, defs, net, startFinish) {
-  const issues = [],
+/** Whether Timing can use the layout, and why not. */
+function compatibility(
+  pieces: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  net: F.RouteNetwork,
+  startFinish: StartFinish | null
+): { liveTracker: string; components: number; openEnds: number; ambiguousEnds: number; issues: IntegrationIssue[] } {
+  const issues: IntegrationIssue[] = [],
     roads = pieces.filter(
       p => defs[p.definitionId].geometry.connectors.length || defs[p.definitionId].parameters.type === 'freeform'
     ),
     con = F.connections(roads, defs),
-    visited = new Set<any>();
+    visited = new Set<string>();
   let components = 0;
   for (const p of roads) {
     if (visited.has(p.id)) continue;
@@ -315,7 +347,8 @@ function compatibility(pieces, defs, net, startFinish) {
       }
     }
   }
-  const add = (code, severity, message) => issues.push({ code, severity, message });
+  const add = (code: string, severity: IntegrationIssue['severity'], message: string) =>
+    issues.push({ code, severity, message });
   if (pieces.some(p => defs[p.definitionId].parameters.foldOverride))
     add(
       'fold-override',
@@ -406,7 +439,8 @@ function compatibility(pieces, defs, net, startFinish) {
     issues,
   };
 }
-function definition(d) {
+/** A definition as exported: everything but the geometry, which is derived from the parameters. */
+function definition(d: SF.PieceDefinition): Omit<SF.PieceDefinition, 'geometry'> {
   return {
     id: d.id,
     name: d.name,
@@ -420,7 +454,9 @@ function definition(d) {
     ...(d.referenceImage ? { referenceImage: d.referenceImage } : {}),
   };
 }
-function prepare(raw, state?, withGeometry = true) {
+/** The layout as exported for Timing: checked, with its design revision, routes and (withGeometry) drawing. */
+// withGeometry is a type parameter too, so prepare(raw) and prepare(raw, s, true) are typed with preparedGeometry.
+function prepare<G extends boolean = true>(raw: any, state?: TimingState, withGeometry: G = true as G) {
   const incoming = readState(raw),
     clean = F.validateLayout(raw),
     pieces = clean.pieces,
@@ -545,7 +581,7 @@ function prepare(raw, state?, withGeometry = true) {
       })),
     },
   };
-  if (!withGeometry) return result;
+  if (!withGeometry) return result as G extends false ? typeof result : never;
   return {
     ...result,
     preparedGeometry: {
@@ -562,12 +598,20 @@ function prepare(raw, state?, withGeometry = true) {
     },
   };
 }
-function importLayout(raw) {
+function importLayout(raw: any) {
   const state = readState(raw),
     clean = F.validateLayout(raw);
   return { ...clean, state: reconcile(state, network(clean.pieces, clean.definitions)) };
 }
-function picture(raw, { borders = true, maxDimension = 1600, padding = 24 } = {}) {
+/** The layout as an SVG picture at most maxDimension pixels across. */
+function picture(
+  raw: any,
+  {
+    borders = true,
+    maxDimension = 1600,
+    padding = 24,
+  }: { borders?: boolean; maxDimension?: number; padding?: number } = {}
+): { width: number; height: number; svg: string } {
   validateEnvelope(raw);
   const clean = F.validateLayout(raw),
     defs = clean.definitions,

@@ -1,21 +1,24 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict');
-const F = require('./core.ts'),
+import type { RoutedConnection } from './routed-checks.ts';
+import type { PolylineSegment } from './routed-spline.ts';
+import type { SpaceGuide } from './core.ts';
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const F: typeof import('./core.ts') = require('./core.ts'),
   FF = F.FreeForm,
   R = F.Routed,
-  C = require('./routed-checks.ts'),
-  I = require('./integration.ts'),
-  CAD = require('./cad-export.ts');
+  C: typeof import('./routed-checks.ts') = require('./routed-checks.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CAD: typeof import('./cad-export.ts') = require('./cad-export.ts');
 const settings = (n = 1, extra = {}) =>
   R.settings({ ...R.defaults, laneCount: n, constructionMode: 'table', ...extra });
-const elevation = (start, end = start) => ({
+const elevation = (start: number, end = start): SF.Elevation => ({
   version: 1,
   startMm: start,
   endMm: end,
   thicknessMm: 12,
   clearanceMm: 60,
 });
-const raw = (d, p) => ({
+const raw = (d: SF.PieceDefinition, p?: SF.PlacedPiece) => ({
   format: 'slotforge.layout',
   version: 1,
   title: 'Review regression',
@@ -27,7 +30,7 @@ test('A single FreeForm lane respects both requested table-edge clearances', () 
   const s = settings(1, { innerClearanceMm: 10, outerClearanceMm: 200 }),
     m = FF.append(FF.append(FF.empty(), [100, 100]), [900, 100]),
     d = FF.definition(m, s);
-  const table = { x: 0, y: 0, lengthMm: 1000, widthMm: 1000, kind: 'table', locked: true };
+  const table: SpaceGuide = { x: 0, y: 0, lengthMm: 1000, widthMm: 1000, kind: 'table', locked: true };
   assert.ok(FF.check(d, table).some(i => i.code === 'table-clearance'));
   assert.ok(
     FF.check(FF.definition(m, settings(1, { innerClearanceMm: 200, outerClearanceMm: 10 })), table).some(
@@ -40,7 +43,14 @@ test('Moved and reflected FreeForm layouts check and export in world coordinates
     p = { ...F.pose(d, 60000, 70000), angle: 35, flip: true },
     before = structuredClone(d);
   const b = F.bounds([p], { [d.id]: d }),
-    table = { x: b[0] - 500, y: b[1] - 500, lengthMm: b[2] + 1000, widthMm: b[3] + 1000, kind: 'table', locked: true };
+    table: SpaceGuide = {
+      x: b[0] - 500,
+      y: b[1] - 500,
+      lengthMm: b[2] + 1000,
+      widthMm: b[3] + 1000,
+      kind: 'table',
+      locked: true,
+    };
   const issues = C.checks([p], { [d.id]: d }, table);
   assert.ok(!issues.some(i => i.code === 'table' || i.code === 'table-clearance'));
   assert.ok(C.checks([p], { [d.id]: d }, { ...table, x: 0, y: 0 }).some(i => i.code === 'table'));
@@ -59,8 +69,9 @@ test('Editing far-away FreeForm placements preserves all world slot positions an
   assert.ok(frame.offset.some(Boolean));
   assert.deepEqual(frame.model.laneIds, m.laneIds);
   for (let i = 0; i < 4; i++) {
-    const a = d.geometry.lanePaths[i].segments[0],
-      b = next.geometry.lanePaths[i].segments[0];
+    // FreeForm lanes are sampled polylines.
+    const a = d.geometry.lanePaths[i].segments[0] as PolylineSegment,
+      b = next.geometry.lanePaths[i].segments[0] as PolylineSegment;
     for (const f of [0, 0.2, 0.6, 1]) {
       const x = R.Spline.at(a, a.lengthMm * f),
         y = R.Spline.at(b, b.lengthMm * f);
@@ -122,10 +133,11 @@ test('Gap placement interpolates between two different fixed heights', () => {
     a = { ...F.pose(d), elevation: elevation(20) },
     b = { ...F.pose(d, 2000, 0), elevation: elevation(150) },
     defs = { [d.id]: d },
+    // Only the fields connectionPlacement() reads.
     connection = {
       pose: { x: 1000, y: 0, angle: 0, flip: false },
       targets: [F.ports(a, defs)[1], F.ports(b, defs)[0]],
-    };
+    } as RoutedConnection;
   const p = C.connectionPlacement([a, b], defs, connection, d);
   assert.deepEqual([p.elevation.startMm, p.elevation.endMm], [20, 150]);
   assert.equal(F.connections([a, p, b], defs).links.size, 4);

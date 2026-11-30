@@ -1,5 +1,7 @@
-const finite = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
-function height(n) {
+import type * as Forge from './core.ts';
+
+const finite = (n: number, min: number, max: number) => Number.isFinite(n) && n >= min && n <= max;
+function height(n: number): number {
   if (!finite(n, -5000, 5000)) throw Error('Track height must be between -5000 and 5000 mm.');
   return n;
 }
@@ -8,7 +10,7 @@ function height(n) {
 
 
  */
-function settings(raw: any, thickness = 10): SF.Elevation {
+function settings(raw?: any, thickness = 10): SF.Elevation {
   if (raw === undefined) return { version: 1, startMm: 0, endMm: 0, thicknessMm: thickness, clearanceMm: 50 };
   if (
     !raw ||
@@ -29,8 +31,9 @@ function settings(raw: any, thickness = 10): SF.Elevation {
     clearanceMm: raw.clearanceMm,
   };
 }
-const at = (s, t) => s.startMm + (s.endMm - s.startMm) * t;
-const active = (pieces, defs) =>
+/** The height a fraction t (0–1) of the way along a piece. */
+const at = (s: Pick<SF.Elevation, 'startMm' | 'endMm'>, t: number): number => s.startMm + (s.endMm - s.startMm) * t;
+const active = (pieces: SF.PlacedPiece[], defs: SF.Definitions): boolean =>
   pieces.some(
     p =>
       p.elevation !== undefined ||
@@ -39,15 +42,16 @@ const active = (pieces, defs) =>
   );
 /** Three corners, each [x, y, …]. */
 type Triangle = [number[], number[], number[]];
-const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-function overlap(a, b: Triangle) {
+const cross = (a: number[], b: number[], c: number[]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+/** The part of polygon a (2D) inside triangle b, or [] when they barely touch. */
+function overlap(a: number[][], b: Triangle): number[][] {
   let polygon = a.map(p => p.slice(0, 2));
   const sign = Math.sign(cross(...b));
   if (!sign) return [];
   for (let i = 0; i < 3 && polygon.length; i++) {
     const u = b[i],
       v = b[(i + 1) % 3],
-      next = [];
+      next: number[][] = [];
     for (let j = 0; j < polygon.length; j++) {
       const p = polygon[j],
         q = polygon[(j + 1) % polygon.length],
@@ -69,22 +73,39 @@ function overlap(a, b: Triangle) {
   }
   return Math.abs(area) > 0.02 ? polygon : [];
 }
-function z(triangle, p) {
+function z(triangle: Triangle, p: number[]) {
   const [a, b, c] = triangle,
     den = cross(a, b, c);
   return a[2] + (cross(a, p, c) / den) * (b[2] - a[2]) + (cross(a, b, p) / den) * (c[2] - a[2]);
 }
-function clearance(a, b, polygon, sa, sb) {
+function clearance(a: Triangle, b: Triangle, polygon: number[][], sa: SF.Elevation, sb: SF.Elevation): number {
   const ds = polygon.map(p => z(a, p) - z(b, p)),
     lo = Math.min(...ds),
     hi = Math.max(...ds);
   return lo >= 0 ? lo - sa.thicknessMm : hi <= 0 ? -hi - sb.thicknessMm : -Math.max(sa.thicknessMm, sb.thicknessMm);
 }
-function strips(p, d, F) {
+/** One triangle of a piece's surface in 3D, with the piece and its heights. */
+interface Strip {
+  p: SF.PlacedPiece;
+  triangle: Triangle;
+  s: SF.Elevation;
+}
+/** A height problem or note (checks()); pieceIds and point say where. */
+export interface ElevationIssue {
+  code: string;
+  message: string;
+  pieceIds?: string[];
+  point?: number[];
+  gapMm?: number;
+  requiredMm?: number;
+  [key: string]: any;
+}
+type Row = [number[], number[], number];
+function strips(p: SF.PlacedPiece, d: SF.PieceDefinition, F: typeof Forge): Strip[] {
   const q = d.parameters,
     s = settings(p.elevation, q.routed?.boardThicknessMm || 10),
-    rows = [];
-  const put = (a, b, t) => rows.push([a, b, t]);
+    rows: Row[] = [];
+  const put = (a: number[], b: number[], t: number) => rows.push([a, b, t]);
   if (q.type === 'freeform') return [];
   if (q.type === 'routed-spline') {
     const outline = d.geometry.sampledOutline,
@@ -105,11 +126,11 @@ function strips(p, d, F) {
     put([0, 0], [0, q.widthMm], 0);
     put([q.lengthMm, 0], [q.lengthMm, q.widthMm], 1);
   }
-  const tris = [];
+  const tris: Strip[] = [];
   for (let i = 1; i < rows.length; i++) {
     const prev = rows[i - 1],
       next = rows[i],
-      pt = (r, j) => [...F.point(r[j], p), at(s, r[2])],
+      pt = (r: Row, j: 0 | 1) => [...F.point(r[j], p), at(s, r[2])],
       a = pt(prev, 0),
       b = pt(prev, 1),
       c = pt(next, 0),
@@ -122,14 +143,15 @@ function strips(p, d, F) {
   }
   return tris;
 }
-const cache = new Map<any, any>();
-function checks(pieces, defs, F) {
+const cache = new Map<string, ElevationIssue[]>();
+/** Bridge clearance and joined-height checks for a layout. */
+function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge): ElevationIssue[] {
   if (!active(pieces, defs)) return [];
   const key = JSON.stringify(pieces.map(p => [p, defs[p.definitionId].parameters]));
   if (cache.has(key)) return structuredClone(cache.get(key));
-  const issues = [],
-    pairs = new Map<any, any>(),
-    grid = new Map<any, any>(),
+  const issues: ElevationIssue[] = [],
+    pairs = new Map<string, Omit<ElevationIssue, 'code' | 'message'>>(),
+    grid = new Map<string, Strip[]>(),
     cell = 300;
   let comparisons = 0,
     incomplete = false;
@@ -147,7 +169,7 @@ function checks(pieces, defs, F) {
         x1 = Math.floor(Math.max(...t.map(p => p[0])) / cell),
         y0 = Math.floor(Math.min(...t.map(p => p[1])) / cell),
         y1 = Math.floor(Math.max(...t.map(p => p[1])) / cell),
-        seen = new Set<any>();
+        seen = new Set<Strip>();
       if ((x1 - x0 + 1) * (y1 - y0 + 1) > 10000) {
         incomplete = true;
         continue;

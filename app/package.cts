@@ -14,7 +14,7 @@ const files = [
   'designs/slotforge-reference.css',
 ];
 for (const folder of ['app', 'track-packs', 'designs/brand']) walk(folder);
-function walk(folder) {
+function walk(folder: string) {
   for (const entry of fs.readdirSync(path.join(root, folder), { withFileTypes: true })) {
     const name = folder + '/' + entry.name;
     if (entry.isDirectory()) walk(name);

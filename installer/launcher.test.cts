@@ -1,17 +1,23 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
+type TestContext = import('node:test').TestContext;
+type IncomingMessage = import('node:http').IncomingMessage;
+type ServerResponse = import('node:http').ServerResponse;
+type AddressInfo = import('node:net').AddressInfo;
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
   { EventEmitter } = require('node:events'),
-  fs = require('node:fs/promises'),
-  path = require('node:path'),
-  os = require('node:os'),
-  { spawn } = require('node:child_process'),
+  fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
+  { spawn }: typeof import('node:child_process') = require('node:child_process'),
   { launch, openBrowser } = require('./launcher.cts'),
   W = require('./windows-start.cts');
-function fakeSpawn(code = 0, error?) {
-  const calls = [];
+// What the fake spawn was asked to run.
+type SpawnCall = { command: string; args: string[]; options: Record<string, any> };
+function fakeSpawn(code = 0, error?: Error) {
+  const calls: SpawnCall[] = [];
   return {
     calls,
-    spawn(command, args, options) {
+    spawn(command: string, args: string[], options: Record<string, any>) {
       calls.push({ command, args, options });
       const child = new EventEmitter();
       child.unref = () => {};
@@ -69,7 +75,7 @@ test('A Linux opener that stays attached to the browser is accepted without a fa
   child.unref = () => (unreferenced = true);
   await openBrowser('http://127.0.0.1:8173/app/', {
     platform: 'linux',
-    spawnProcess: (command, args, options) => {
+    spawnProcess: (command: string, args: string[], options: Record<string, any>) => {
       detached = options.detached;
       return child;
     },
@@ -118,7 +124,7 @@ test('Windows startup hides only the helper and reports missing runtime/launcher
   assert.match(W.batch(), /wscript\.exe "%~dp0Start SlotForge\.vbs"/);
   assert.doesNotMatch(W.batch(), /Start-Process/);
 });
-async function fixture(t) {
+async function fixture(t: TestContext) {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'slotforge-launcher-test-')),
     relative = 'app/test-build',
     app = path.join(home, relative),
@@ -139,15 +145,15 @@ async function fixture(t) {
 }
 test('Starting or reusing a server awaits browser handoff and records the usable address', async t => {
   const home = await fixture(t),
-    opened = [],
-    a = await launch(home, { port: 0, browserOpener: async url => opened.push(url) });
+    opened: string[] = [],
+    a = await launch(home, { port: 0, browserOpener: async (url: string) => opened.push(url) });
   t.after(async () => {
     a.server.closeAllConnections();
     await new Promise(r => a.server.close(r));
   });
   const port = +new URL(a.url).port;
   assert.equal((await (await fetch(a.url.replace('/app/', '/api/health'))).json()).app, 'SlotForgeTrackBuilder');
-  const b = await launch(home, { port, browserOpener: async url => opened.push(url) });
+  const b = await launch(home, { port, browserOpener: async (url: string) => opened.push(url) });
   assert.equal(b.reused, true);
   assert.deepEqual(opened, [a.url, a.url]);
   const log = await fs.readFile(path.join(home, 'data/launcher.log'), 'utf8');
@@ -176,13 +182,13 @@ test('Fatal startup errors leave a diagnostic log instead of disappearing silent
 });
 test('A failed browser handoff keeps the app available and supplies an address and log', async t => {
   const home = await fixture(t),
-    messages = [],
+    messages: string[] = [],
     a = await launch(home, {
       port: 0,
       browserOpener: async () => {
         throw Error('Browser association broken');
       },
-      notifyUser: (home, message) => messages.push(message),
+      notifyUser: (home: string, message: string) => messages.push(message),
     });
   t.after(async () => {
     a.server.closeAllConnections();
@@ -210,7 +216,7 @@ test('An older helper using the same data folder blocks migration before any fil
   );
   const bytes = await fs.readFile(old.file),
     instanceId = require('node:crypto').createHash('sha256').update(directory).digest('hex'),
-    server = require('node:http').createServer((req, res) => {
+    server = require('node:http').createServer((req: IncomingMessage, res: ServerResponse) => {
       res.setHeader('Content-Type', 'application/json');
       res.end(
         JSON.stringify({
@@ -226,10 +232,10 @@ test('An older helper using the same data folder blocks migration before any fil
     server.closeAllConnections();
     await new Promise(r => server.close(r));
   });
-  const port = server.address().port;
+  const port = (server.address() as AddressInfo).port;
   await assert.rejects(launch(home, { port, open: false }), /No migration was started/);
   assert.deepEqual(await fs.readFile(old.file), bytes);
-  await assert.rejects(fs.stat(path.join(directory, 'workspace.sqlite')), e => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(path.join(directory, 'workspace.sqlite')), (e: any) => e.code === 'ENOENT');
 });
 
 test('Launcher opens a legacy workspace with a visible startup gate before converting any data', async t => {
@@ -248,7 +254,7 @@ test('Launcher opens a legacy workspace with a visible startup gate before conve
   const base = new URL(a.url).origin,
     session = await (await fetch(base + '/api/session', { headers: { 'X-SlotForge-Client': '1' } })).json();
   assert.equal(session.startup.phase, 'waiting');
-  await assert.rejects(fs.stat(path.join(home, 'data/workspace.sqlite')), e => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(path.join(home, 'data/workspace.sqlite')), (e: any) => e.code === 'ENOENT');
   const headers = { 'X-SlotForge-Token': session.token, Origin: base, 'Content-Type': 'application/json' };
   await fetch(base + '/api/storage-startup', { method: 'POST', headers, body: '{}' });
   let status;

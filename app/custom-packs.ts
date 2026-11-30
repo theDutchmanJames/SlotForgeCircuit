@@ -2,7 +2,14 @@ import * as F from './core.ts';
 
 const STORAGE = 'slotforge.custom-library.v2';
 // Every step adds one full road width: adjacent annular road edges coincide.
-function curveParameters(base, number = 1): SF.PieceParameters {
+/** The shared dimensions of a pack's R1–R8 curves (saved as the R1 curve's parameters). */
+export type CurveFamily = Pick<
+  SF.PieceParameters,
+  'innerRadiusMm' | 'widthMm' | 'angleDeg' | 'laneCount' | 'laneSpacingMm'
+> &
+  Partial<SF.PieceParameters>;
+/** A curve of a pack's curve family: R1 is the family itself, each step one road width further out. */
+function curveParameters(base: CurveFamily, number = 1): SF.PieceParameters {
   if (!Number.isInteger(number) || number < 1 || number > 8) throw Error('Choose a radius from R1 to R8.');
   if (!base || typeof base !== 'object') throw Error('Set the curve family dimensions.');
   const p = {
@@ -15,13 +22,14 @@ function curveParameters(base, number = 1): SF.PieceParameters {
   };
   return F.validateDefinition({ id: 'custom:family-preview', name: 'Radius preview', parameters: p }).parameters;
 }
-function name(value, fallback = 'My track pack') {
+function name(value: unknown, fallback = 'My track pack'): string {
   if (value === undefined) return fallback;
   if (typeof value !== 'string' || !value.trim() || value.trim().length > 100)
     throw Error('Pack names must be 1–100 characters.');
   return value.trim();
 }
-function definition(d) {
+/** A piece as saved in a pack: everything but the geometry. */
+function definition(d: SF.PieceDefinition): Omit<SF.PieceDefinition, 'geometry'> {
   return {
     id: d.id,
     name: d.name,
@@ -36,7 +44,7 @@ function definition(d) {
     ...(d.catalogueFlip ? { catalogueFlip: true } : {}),
   };
 }
-function validatePiece(d) {
+function validatePiece(d: any): SF.PieceDefinition {
   const clean = F.validateDefinition(d);
   if (clean.parameters.type === 'freeform')
     throw Error(
@@ -48,11 +56,17 @@ function validatePiece(d) {
   return { ...clean, ...(d.catalogueFlip ? { catalogueFlip: true } : {}) };
 }
 // Pack-only orientation hint. Layouts still serialize the actual placement.flip.
-function preferredFlip(d, mirror = false) {
+function preferredFlip(d: Pick<SF.PieceDefinition, 'mirror' | 'catalogueFlip'>, mirror = false): boolean {
   return d.mirror !== false && !!d.catalogueFlip !== !!mirror;
 }
 /** A user's own track pack. curveFamily: the shared curve dimensions its R1–R8 curves are made from. */
-export type CustomPack = { id: string; name: string; inLibrary: boolean; pieces: any[]; curveFamily?: any };
+export type CustomPack = {
+  id: string;
+  name: string;
+  inLibrary: boolean;
+  pieces: SF.PieceDefinition[];
+  curveFamily?: CurveFamily;
+};
 export type CustomLibrary = { activePackId: string; packs: CustomPack[] };
 
 function empty(): CustomLibrary {
@@ -61,7 +75,7 @@ function empty(): CustomLibrary {
     packs: [{ id: 'custom', name: 'Custom / unbranded', inLibrary: true, pieces: [] }],
   };
 }
-function read(raw) {
+function read(raw: any): CustomLibrary {
   if (raw == null) return empty();
   if (Array.isArray(raw))
     raw = {
@@ -78,10 +92,10 @@ function read(raw) {
     raw.packs.length > 100
   )
     throw Error('Invalid saved track pack library.');
-  const ids = new Set<any>(),
-    pieceIds = new Set<any>();
+  const ids = new Set<string>(),
+    pieceIds = new Set<string>();
   let total = 0;
-  const packs = raw.packs.map(p => {
+  const packs: CustomPack[] = raw.packs.map((p: any): CustomPack => {
     if (
       !p ||
       typeof p.id !== 'string' ||
@@ -94,7 +108,7 @@ function read(raw) {
     ids.add(p.id);
     total += p.pieces.length;
     if (total > 500) throw Error('The custom library supports up to 500 pieces.');
-    const pieces = p.pieces.map(d => {
+    const pieces = p.pieces.map((d: any) => {
       const clean = validatePiece(d);
       if (!clean.id.startsWith('custom:') || pieceIds.has(clean.id))
         throw Error('Invalid or duplicate custom piece ID.');
@@ -111,7 +125,8 @@ function read(raw) {
   });
   return { packs, activePackId: ids.has(raw.activePackId) ? raw.activePackId : packs[0].id };
 }
-function serialize(library) {
+/** The library as saved (format slotforge.custom-library). */
+function serialize(library: CustomLibrary) {
   return {
     format: 'slotforge.custom-library',
     version: library.packs.some(p => p.pieces.some(d => d.parameters?.laneAdjustment))
@@ -123,7 +138,7 @@ function serialize(library) {
     packs: library.packs.map(p => ({ ...p, pieces: p.pieces.map(definition) })),
   };
 }
-function importPack(raw, library) {
+function importPack(raw: any, library: CustomLibrary): CustomPack {
   if (
     raw?.format !== 'slotforge.custom-pack' ||
     ![1, 2, 3].includes(raw.version) ||
@@ -138,7 +153,7 @@ function importPack(raw, library) {
   )
     throw Error('The library supports 100 custom packs and 500 custom pieces.');
   const packName = name(raw.name, 'Imported track pack'),
-    validated = raw.pieces.map(validatePiece);
+    validated: SF.PieceDefinition[] = raw.pieces.map(validatePiece);
   if (new Set(validated.map(d => d.id)).size !== validated.length)
     throw Error('Duplicate piece IDs in the imported pack.');
   return {
@@ -149,7 +164,8 @@ function importPack(raw, library) {
     pieces: validated.map(d => ({ ...d, id: 'custom:' + F.uid(), pack: packName })),
   };
 }
-function exportPack(pack) {
+/** A pack as a file to share (format slotforge.custom-pack). */
+function exportPack(pack: Pick<CustomPack, 'name' | 'pieces' | 'curveFamily'>) {
   return {
     format: 'slotforge.custom-pack',
     version: pack.pieces.some(d => d.parameters?.laneAdjustment)
@@ -165,7 +181,7 @@ function exportPack(pack) {
 }
 
 function addRouted(
-  library: any,
+  library: CustomLibrary,
   raw: any,
   { packId, packName = 'My routed sections', flip = false }: { packId?: string; packName?: string; flip?: boolean } = {}
 ) {
@@ -173,7 +189,7 @@ function addRouted(
   if (!raw?.parameters?.routed) throw Error('Choose a routed section to save.');
   if (next.packs.reduce((n, p) => n + p.pieces.length, 0) >= 500)
     throw Error('The custom library supports up to 500 pieces. Export a pack before making room.');
-  let pack;
+  let pack: CustomPack;
   if (packId && packId !== 'new') {
     pack = next.packs.find(p => p.id === packId);
     if (!pack) throw Error('The selected track pack is no longer available.');
@@ -188,7 +204,7 @@ function addRouted(
   next.activePackId = pack.id;
   return { library: next, pack, definition: d };
 }
-function removePieces(library, packId, ids) {
+function removePieces(library: CustomLibrary, packId: string, ids: string[]): CustomLibrary {
   if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== 'string') || new Set(ids).size !== ids.length)
     throw Error('Choose one or more pieces to delete.');
   const pack = library.packs.find(p => p.id === packId);

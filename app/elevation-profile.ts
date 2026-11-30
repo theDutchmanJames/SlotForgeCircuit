@@ -1,11 +1,22 @@
 // Side view of a lane: track height against distance along the lap.
 import * as H from './elevation.ts';
+import type { LaneRoute } from './core.ts';
+
+/** A lane's side view: [distanceMm, heightMm] points along the lap. */
+export interface ElevationProfile {
+  points: number[][];
+  lengthMm: number;
+  minMm: number;
+  maxMm: number;
+  steepestPct: number;
+  hasHeights: boolean;
+}
 
 // route: { lengthMm, sections: [{ pieceId, reverse, startMm, lengthMm }] } from the track network.
 // Returns { points: [[distanceMm, heightMm]], lengthMm, minMm, maxMm, steepestPct, hasHeights }.
-function build(route, items, defs) {
+function build(route: LaneRoute, items: SF.PlacedPiece[], defs: Record<string, SF.PieceDefinition>): ElevationProfile {
   const byId = new Map<string, SF.PlacedPiece>(items.map(p => [p.id, p]));
-  const points = [];
+  const points: number[][] = [];
   for (const s of route.sections) {
     const piece = byId.get(s.pieceId),
       def = piece && defs[piece.definitionId];
@@ -14,7 +25,7 @@ function build(route, items, defs) {
     if (def.parameters.type === 'freeform' && ref?.heightsMm?.length) {
       // FreeForm: heights sampled along the drawn slot, scaled to this lane's length.
       const total = ref.lengthMm || ref.distancesMm.at(-1) || 1;
-      const samples = ref.distancesMm.map((d, i) => [d / total, ref.heightsMm[i]]);
+      const samples: number[][] = ref.distancesMm.map((d: number, i: number) => [d / total, ref.heightsMm[i]]);
       if (s.reverse) samples.reverse().forEach(q => (q[0] = 1 - q[0]));
       for (const [f, h] of samples) points.push([s.startMm + f * s.lengthMm, h]);
     } else {
@@ -41,14 +52,14 @@ function build(route, items, defs) {
 }
 
 // SVG chart of the profile. Text labels use mm/m so the Imperial setting can convert them.
-function svg(profile, { width = 320, height = 120 } = {}) {
+function svg(profile: ElevationProfile, { width = 320, height = 120 } = {}) {
   const pad = { l: 48, r: 8, t: 10, b: 20 },
     w = width - pad.l - pad.r,
     h = height - pad.t - pad.b,
     top = Math.max(profile.maxMm, 10),
     bottom = Math.min(profile.minMm, 0),
-    x = d => pad.l + (d / Math.max(profile.lengthMm, 1)) * w,
-    y = z => pad.t + h - ((z - bottom) / (top - bottom)) * h,
+    x = (d: number) => pad.l + (d / Math.max(profile.lengthMm, 1)) * w,
+    y = (z: number) => pad.t + h - ((z - bottom) / (top - bottom)) * h,
     line = profile.points.map(([d, z]) => `${x(d).toFixed(1)},${y(z).toFixed(1)}`).join(' ');
   const area = `${x(0).toFixed(1)},${y(bottom).toFixed(1)} ${line} ${x(profile.lengthMm).toFixed(1)},${y(bottom).toFixed(1)}`;
   return `<svg class="elevation-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Track height along the lap">

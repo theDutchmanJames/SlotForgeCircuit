@@ -5,8 +5,8 @@
 
 // Index just past the bracket that closes the one at `open`, skipping strings,
 // template literals, comments and regular expressions.
-function closeOf(source, open) {
-  const pairs = { '(': ')', '[': ']', '{': '}' };
+function closeOf(source: string, open: number) {
+  const pairs: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
   const stack = [];
   const templateDepth = []; // stack depths at which a `${` was opened inside a template
   let last = ''; // last significant character, used to tell a regex from a division
@@ -62,7 +62,7 @@ function closeOf(source, open) {
 }
 
 // Full source of `function name(...) {...}` (or `async function`).
-function functionSource(source, name) {
+function functionSource(source: string, name: string) {
   const match = new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`).exec(source);
   if (!match) throw Error(`Function ${name} not found`);
   const paramsEnd = closeOf(source, match.index + match[0].length - 1);
@@ -71,7 +71,7 @@ function functionSource(source, name) {
 }
 
 // A statement starting with `start` (a string or RegExp), up to its closing `;`.
-function statementSource(source, start) {
+function statementSource(source: string, start: string | RegExp) {
   const index = typeof start === 'string' ? source.indexOf(start) : source.search(start);
   if (index < 0) throw Error(`Statement ${start} not found`);
   for (let i = index; i < source.length; i++) {
@@ -90,7 +90,7 @@ function statementSource(source, start) {
 
 // An app source file as plain JavaScript: TypeScript files have their types replaced by spaces, so
 // positions match the .ts file and pieces cut from it run in node:vm.
-function appSource(file) {
+function appSource(file: string) {
   const text = require('node:fs').readFileSync(require('node:path').join(__dirname, file), 'utf8');
   return file.endsWith('.ts') ? require('node:module').stripTypeScriptTypes(text) : text;
 }

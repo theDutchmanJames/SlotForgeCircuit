@@ -1,15 +1,16 @@
+import type { CheckResult, SourceRef, TrackPack } from './pack-types.d.ts';
 const assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path');
-const G = require('./geometry.ts');
+const G: typeof import('./geometry.ts') = require('./geometry.ts');
 const root = path.resolve(__dirname, '../carrera-evolution-digital');
-const pack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json')));
-const checks = [];
-function check(name, fn) {
+const pack: TrackPack<SourceRef> = JSON.parse(fs.readFileSync(path.join(root, 'pack.json')));
+const checks: CheckResult[] = [];
+function check(name: string, fn: () => void) {
   fn();
   checks.push({ name, result: 'passed' });
 }
-function near(a, b) {
+function near(a: number, b: number) {
   assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`);
 }
 const base = { type: 'curve', innerRadiusMm: 200, widthMm: 198, angleDeg: 60, laneCount: 2, laneSpacingMm: 100 };

@@ -1,11 +1,14 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs/promises'),
-  path = require('node:path'),
-  os = require('node:os'),
+type TestContext = import('node:test').TestContext;
+type CustomPack = import('./custom-packs.ts').CustomPack;
+type CurveFamily = import('./custom-packs.ts').CurveFamily;
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
   { DiskStore, home } = require('./disk-store.cts'),
-  I = require('./integration.ts'),
-  CP = require('./custom-packs.ts');
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts');
 async function fixture() {
   return I.prepare(
     JSON.parse(
@@ -18,7 +21,7 @@ async function fixture() {
     false
   );
 }
-async function store(t) {
+async function store(t: TestContext) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'slotforge-disk-test-'));
   t.after(async () => {
     assert.ok(path.resolve(dir).startsWith(path.join(os.tmpdir(), 'slotforge-disk-test-')));
@@ -46,7 +49,7 @@ test('Stale saves from another window are rejected without replacing newer work'
     a = await s.putCurrent(raw, null),
     other = await new DiskStore(s.directory).init();
   await s.putCurrent({ ...raw, title: 'Newer work' }, a.revision);
-  await assert.rejects(other.putCurrent({ ...raw, title: 'Old window' }, a.revision), e => e.status === 409);
+  await assert.rejects(other.putCurrent({ ...raw, title: 'Old window' }, a.revision), (e: any) => e.status === 409);
   assert.equal((await s.current()).data.title, 'Newer work');
 });
 test('Separate server processes share a write lock and cannot both overwrite one revision', async t => {
@@ -82,7 +85,7 @@ test('An unreadable workspace is retained and never reset to an empty library', 
 test('Deleted tracks stay recoverable in disk trash and stale deletes reject', async t => {
   const s = await store(t),
     saved = await s.putDesign(await fixture(), null);
-  await assert.rejects(s.remove(saved.id, 'wrong'), e => e.status === 409);
+  await assert.rejects(s.remove(saved.id, 'wrong'), (e: any) => e.status === 409);
   await s.remove(saved.id, saved.revision);
   assert.equal((await s.list()).length, 0);
   assert.equal((await s.read()).trash[0].layout.title, saved.layout.title);
@@ -102,7 +105,7 @@ test('Workspace transfers merge atomically, deduplicate and preserve existing wo
       family: 'custom',
       pack: 'Imported club pack',
     },
-  ];
+  ] as SF.PieceDefinition[]; // raw pieces: the store validates them and builds their geometry
   const bundle = {
     format: 'slotforge.workspace-transfer',
     version: 1,
@@ -176,7 +179,7 @@ test('Autosave retains the editor library baseline through restart without leaki
   await assert.rejects(s.putCurrent(raw, current.revision, { ...source, id: 'wrong' }), /revision/);
   assert.deepEqual((await s.current()).librarySource, source);
   const latest = await s.putDesign({ ...raw, title: 'Other window' }, named.revision);
-  await assert.rejects(s.putDesign({ ...raw, title: 'Stale edits' }, source.revision), e => e.status === 409);
+  await assert.rejects(s.putDesign({ ...raw, title: 'Stale edits' }, source.revision), (e: any) => e.status === 409);
   assert.equal((await s.get(named.id)).revision, latest.revision);
 });
 test('Workspace import preserves a maximum-length name when identity collisions require a new copy', async t => {
@@ -191,7 +194,7 @@ test('Workspace import preserves a maximum-length name when identity collisions 
     designs: [changed],
     customLibrary: CP.serialize(CP.empty()),
   });
-  const rows = await s.list();
+  const rows: Record<string, any>[] = await s.list();
   assert.equal(rows.length, 2);
   assert.equal(rows.find(r => r.id !== raw.design.id).layout.title, 'Y'.repeat(89) + ' (imported)');
 });
@@ -207,7 +210,7 @@ test('A fresh partial lock is retained while its writer may still be starting', 
   const s = await store(t),
     file = path.join(s.directory, '.write-lock');
   await fs.writeFile(file, '');
-  await assert.rejects(s.lock(), e => e.status === 409);
+  await assert.rejects(s.lock(), (e: any) => e.status === 409);
   assert.equal(await fs.readFile(file, 'utf8'), '');
 });
 
@@ -218,10 +221,18 @@ test('Workspace restore preserves empty named packs and their curve settings', a
     name: 'Future routed set',
     inLibrary: false,
     pieces: [],
-    curveFamily: { type: 'curve', innerRadiusMm: 200, widthMm: 200, angleDeg: 45, laneCount: 2, laneSpacingMm: 100 },
+    // Saved curve families carry the curve type as well (custom-packs.ts curveParameters()).
+    curveFamily: {
+      type: 'curve',
+      innerRadiusMm: 200,
+      widthMm: 200,
+      angleDeg: 45,
+      laneCount: 2,
+      laneSpacingMm: 100,
+    } as CurveFamily,
   });
   const s = await store(t),
-    bundle = {
+    bundle: Record<string, unknown> = {
       format: 'slotforge.workspace-transfer',
       version: 1,
       current: null,
@@ -229,7 +240,7 @@ test('Workspace restore preserves empty named packs and their curve settings', a
       customLibrary: CP.serialize(source),
     };
   assert.equal((await s.importBundle(bundle)).packsAdded, 1);
-  const restored = CP.read((await s.packs()).data).packs.find(p => p.name === 'Future routed set');
+  const restored = CP.read((await s.packs()).data).packs.find((p: CustomPack) => p.name === 'Future routed set');
   assert.ok(restored);
   assert.equal(restored.pieces.length, 0);
   assert.equal(restored.inLibrary, false);

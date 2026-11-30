@@ -2,27 +2,29 @@
 // Interface tests: drive the real app window like a user would.
 // Run with: npm run test:ui   (desktop/ui-test-runner.cts starts the app in test mode)
 // Each test gets a fresh page load on a throwaway data folder.
+import type { BrowserWindow, DownloadItem, KeyboardInputEvent, MouseInputEvent } from 'electron';
+import type { MonkeyModule } from './monkey.cts';
 
-function harness(win) {
+function harness(win: BrowserWindow) {
   const wc = win.webContents;
-  const errors = [];
+  const errors: string[] = [];
   wc.on('console-message', event => {
     if (event.level === 'error') errors.push(event.message);
   });
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
   const h = {
     errors,
     sleep,
     // A picture of the window, only when SLOTFORGE_UI_SHOTS names a folder (for checking a design by eye).
-    async shot(name) {
+    async shot(name: string) {
       const dir = process.env.SLOTFORGE_UI_SHOTS;
       if (!dir) return;
       await sleep(400); // let the window draw first
       require('node:fs').writeFileSync(require('node:path').join(dir, name + '.png'), (await wc.capturePage()).toPNG());
     },
     // Runs code in the page; `code` may use await and should `return` a value.
-    js: code => wc.executeJavaScript(`(async () => { ${code} })()`, true),
-    async waitFor(code, what, timeout = 8000) {
+    js: (code: string) => wc.executeJavaScript(`(async () => { ${code} })()`, true),
+    async waitFor(code: string, what: string, timeout = 8000) {
       const end = Date.now() + timeout;
       let last;
       while (Date.now() < end) {
@@ -36,34 +38,35 @@ function harness(win) {
       }
       throw Error(`Timed out waiting for ${what} (last value: ${JSON.stringify(last)})`);
     },
-    async click(selector) {
+    async click(selector: string) {
       const ok = await h.js(
         `const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true;`
       );
       if (!ok) throw Error(`Nothing to click for ${selector}`);
       await sleep(80);
     },
-    async key(keyCode, modifiers = []) {
+    async key(keyCode: string, modifiers: KeyboardInputEvent['modifiers'] = []) {
       wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
       wc.sendInputEvent({ type: 'char', keyCode, modifiers });
       wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
       await sleep(80);
     },
-    async mouse(type, x, y, extra = {}) {
+    async mouse(type: MouseInputEvent['type'], x: number, y: number, extra: Partial<MouseInputEvent> = {}) {
       wc.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, ...extra });
       await sleep(30);
     },
-    async rightClick(x, y) {
-      for (const type of ['mouseDown', 'mouseUp'])
+    async rightClick(x: number, y: number) {
+      for (const type of ['mouseDown', 'mouseUp'] as const)
         wc.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'right', clickCount: 1 });
       await sleep(120);
     },
-    async resize(width, height) {
+    async resize(width: number, height: number) {
       win.setContentSize(width, height);
       await sleep(400);
     },
-    text: selector => h.js(`return document.querySelector(${JSON.stringify(selector)})?.textContent?.trim() ?? null;`),
-    async section(name) {
+    text: (selector: string) =>
+      h.js(`return document.querySelector(${JSON.stringify(selector)})?.textContent?.trim() ?? null;`),
+    async section(name: string) {
       await h.js(`location.hash = ${JSON.stringify('#' + name)};`);
       await h.waitFor(`return document.body.dataset.section === ${JSON.stringify(name)};`, `section ${name}`);
       await sleep(150);
@@ -94,13 +97,14 @@ function harness(win) {
   return h;
 }
 
-const assert = (ok, message) => {
+const assert = (ok: unknown, message: string) => {
   if (!ok) throw Error(message);
 };
 
-const tests = [];
+const tests: UiTest[] = [];
 // Tests share one data folder; { first: true } runs a test before anything is saved.
-const test = (name, fn, { first = false } = {}) => (first ? tests.unshift({ name, fn }) : tests.push({ name, fn }));
+const test = (name: string, fn: UiTest['fn'], { first = false } = {}) =>
+  first ? tests.unshift({ name, fn }) : tests.push({ name, fn });
 
 // ---------------------------------------------------------------- baseline
 
@@ -199,7 +203,7 @@ test('track is on screen when the app starts in a small window', async h => {
 test('File menu opens, lists the file actions and closes with Escape', async h => {
   await h.click('#file-menu-button');
   assert(!(await h.js(`return document.getElementById('file-menu').hidden;`)), 'File menu did not open');
-  const labels = await h.js(
+  const labels: string[] = await h.js(
     `return [...document.querySelectorAll('#file-menu [role=menuitem]:not([hidden])')].map(b => b.textContent);`
   );
   for (const want of ['New track', 'Open track file', 'Export track file', 'Export PDF report'])
@@ -258,7 +262,7 @@ test('a new FreeForm drawing explains how to start instead of listing problems',
 test('FreeForm guided sketch: five steps, a drawer per step, and lanes and heights from the drawer', async h => {
   await h.section('freeform');
   await h.resize(1600, 900);
-  const q = code => h.js(code);
+  const q = (code: string) => h.js(code);
   const steps = await q(`return [...document.querySelectorAll('#ff-steps [data-step]')].map(b => b.dataset.step);`);
   assert(steps.join() === 'draw,close,lanes,heights,check', `steps ${steps}`);
   await h.click('#ff-eight');
@@ -302,7 +306,7 @@ test('FreeForm guided sketch: five steps, a drawer per step, and lanes and heigh
 test('FreeForm: start card, modes by key, snap, one loop button, whole-drawing moves, history, full canvas', async h => {
   await h.section('freeform');
   await h.resize(1600, 900);
-  const q = code => h.js(code);
+  const q = (code: string) => h.js(code);
   assert(await q(`return !document.getElementById('ff-start').hidden;`), 'no start card on an empty table');
   assert((await h.text('#ff-facts')) === 'No points yet', 'facts on an empty table');
   // Modes by key: E and D.
@@ -324,7 +328,9 @@ test('FreeForm: start card, modes by key, snap, one loop button, whole-drawing m
   await h.mouse('mouseDown', spot[0], spot[1]);
   await h.mouse('mouseUp', spot[0], spot[1]);
   await h.waitFor(`return /^1 point/.test(document.getElementById('ff-facts').textContent);`, 'one point');
-  const xy = await q(`return [+document.getElementById('ff-x').value, +document.getElementById('ff-y').value];`);
+  const xy: number[] = await q(
+    `return [+document.getElementById('ff-x').value, +document.getElementById('ff-y').value];`
+  );
   assert(
     xy.every(v => Math.abs(v / 10 - Math.round(v / 10)) < 1e-6),
     `the point is not on the 10 mm grid: ${xy}`
@@ -433,7 +439,7 @@ test('the shortcuts window reads as a help page and its related chip opens the w
 test('Track Packs workbench: pack tabs, a piece drawn with its size, and a new piece made in place', async h => {
   await h.section('packs');
   await h.resize(1600, 900);
-  const tab = id => h.js(`document.querySelector('#wb-packs [data-pack="${id}"]').click();`);
+  const tab = (id: string) => h.js(`document.querySelector('#wb-packs [data-pack="${id}"]').click();`);
   // A built-in pack: pieces grouped on the left, the first drawn with its footprint, facts on the right.
   await tab('slotforge.carrera-evolution-digital');
   const shown = await h.js(`return {
@@ -543,9 +549,9 @@ test('the storage light follows the storage state and the bar re-fits when its w
 });
 
 // Library cards: find one by name, and choose an item from its ⋯ menu.
-const cardJs = name =>
+const cardJs = (name: string) =>
   `[...document.querySelectorAll('.garage-card')].find(c => c.querySelector('h3').textContent === ${JSON.stringify(name)})`;
-async function cardMenu(h, name, item) {
+async function cardMenu(h: Harness, name: string, item: string) {
   await h.js(`${cardJs(name)}.querySelector('.garage-more-actions').click();`);
   await h.waitFor(`return !document.getElementById('context-menu')?.hidden;`, 'the card menu');
   const found = await h.js(`const b = [...document.querySelectorAll('#context-menu [role=menuitem]')]
@@ -554,7 +560,7 @@ async function cardMenu(h, name, item) {
     return !!b;`);
   assert(found, `no "${item}" in the menu of ${name}`);
 }
-async function saveToLibrary(h, name) {
+async function saveToLibrary(h: Harness, name: string) {
   await h.section('library');
   // With a track in the builder, the bench saves it; on an empty builder, the heading does.
   await h.click(
@@ -571,7 +577,7 @@ async function saveToLibrary(h, name) {
 
 test('dialog family: every window has the same head and foot; Save offers update or a new track', async h => {
   await h.section('builder');
-  const shape =
+  const shape: { id: string; dlg: boolean; first: boolean; tile: boolean; title: boolean; close: boolean }[] =
     await h.js(`return Object.keys(DialogFamily.FAMILY).map(id => document.getElementById(id)).filter(Boolean).map(d => {
     const head = d.querySelector('.dlg-head'), host = head?.parentElement;
     return { id: d.id, dlg: d.classList.contains('dlg'), first: host?.firstElementChild === head, tile: !!head?.querySelector('.dlg-tile svg'),
@@ -639,7 +645,7 @@ test('Export… on a saved track opens the Print Shop with that track picked', a
 });
 
 test('Open the gallery shows a pack gallery in its own window; its app links come back to the main window', async h => {
-  const { BrowserWindow } = require('electron');
+  const { BrowserWindow }: typeof import('electron') = require('electron');
   await h.section('packs');
   await h.js(`document.querySelector('#wb-packs [data-pack="slotforge.ninco"]').click();`);
   await h.sleep(200);
@@ -660,7 +666,7 @@ test('Open the gallery shows a pack gallery in its own window; its app links com
   await new Promise<void>(r =>
     gallery.webContents.isLoading() ? gallery.webContents.once('did-finish-load', () => r()) : r()
   );
-  const closed = new Promise(r => gallery.once('closed', r));
+  const closed = new Promise<void>(r => gallery.once('closed', r));
   // Clicked a moment later: the click closes this window, so it could not answer a call that waits.
   await gallery.webContents.executeJavaScript(
     `setTimeout(() => document.querySelector('a.sf-nav-link[data-section="library"]').click(), 50); true`
@@ -1001,7 +1007,7 @@ test('builder tools: recent pieces, zoom to selection, rotate step, undo history
 });
 
 // Finds a screen point that hits a track piece (or empty canvas when piece is false).
-const canvasPoint = (h, piece = true) =>
+const canvasPoint = (h: Harness, piece = true) =>
   h.js(`
     // Whole pixels (mouse events are sent rounded), and the same answer 4 px around the point,
     // so the click cannot land just beside a piece's edge.
@@ -1113,7 +1119,7 @@ test('power taps: a power base from the piece menu, a suggested tap, the test sh
   assert(['B', 'T1', 'P1', 'P2'].every(t => m.text.includes(t)) && m.weak === 0, 'marks after: ' + JSON.stringify(m));
   // Test sheet: 1.5 V below the base is flagged; a reading is kept after Tab.
   await h.js(`document.getElementById('power-test').open = true;`);
-  const enter = (lane, point, v) =>
+  const enter = (lane: string, point: string, v: number) =>
     h.js(
       `const i = document.querySelector('[data-lane="${lane}"][data-point="' + (${JSON.stringify(point)} === 'P2' ? document.querySelectorAll('.power-sheet')[0].querySelectorAll('tbody tr')[2].querySelector('input').dataset.point : ${JSON.stringify(point)}) + '"]'); i.value = '${v}'; i.dispatchEvent(new Event('change'));`
     );
@@ -1140,8 +1146,8 @@ test('power taps: a power base from the piece menu, a suggested tap, the test sh
   await h.js(`document.getElementById('power-test').open = true;`);
   assert(/−1\.5 V/.test(await h.text('.power-sheet')), 'the readings were not kept');
   // PDF with the test sheet.
-  const downloads = [];
-  const listen = (_e, item) => downloads.push(item.getFilename());
+  const downloads: string[] = [];
+  const listen = (_e: unknown, item: DownloadItem) => downloads.push(item.getFilename());
   require('electron').session.defaultSession.on('will-download', listen);
   try {
     await h.click('#power-print');
@@ -1231,7 +1237,7 @@ test('Tune profile shows a lap time per lane, and a higher top speed shortens it
        return rows.length ? rows : null;`,
       'lap times'
     );
-  const before = await read();
+  const before: number[] = await read();
   assert(before.length === 2 && before.every(s => s > 0), `lap times were ${JSON.stringify(before)}`);
   await h.js(
     `const s = document.getElementById('tune-speed'); s.value = Number(s.value) + 800; s.dispatchEvent(new Event('input'));`
@@ -1324,8 +1330,8 @@ test('Settings dashboard: every card, the colour editor, building preferences an
     `const f = document.getElementById('rotate-step'); f.value = ${JSON.stringify(was)}; f.dispatchEvent(new Event('change'));`
   );
   // Save backup downloads the workspace and shows when.
-  const downloads = [];
-  const listen = (_e, item) => downloads.push(item.getFilename());
+  const downloads: string[] = [];
+  const listen = (_e: unknown, item: DownloadItem) => downloads.push(item.getFilename());
   require('electron').session.defaultSession.on('will-download', listen);
   try {
     await h.click('#sd-backup');
@@ -1562,8 +1568,8 @@ test('zooming and dragging keep the drawn pieces instead of redrawing them', asy
 
 test('the PDF report loads its library on first use and downloads a PDF', async h => {
   assert(!(await h.js(`return !!window.jspdf;`)), 'the PDF library was loaded at start');
-  const downloads = [];
-  const listen = (_e, item) => downloads.push(item.getFilename());
+  const downloads: string[] = [];
+  const listen = (_e: unknown, item: DownloadItem) => downloads.push(item.getFilename());
   require('electron').session.defaultSession.on('will-download', listen);
   try {
     await h.click('#builder-pdf');
@@ -1588,11 +1594,11 @@ test('the PDF report loads its library on first use and downloads a PDF', async 
 });
 
 test('Print Shop: formats preview and save, packs and backups have their own file, and dropped files are reviewed', async h => {
-  const downloads = [];
-  const listen = (_e, item) => downloads.push(item.getFilename());
+  const downloads: string[] = [];
+  const listen = (_e: unknown, item: DownloadItem) => downloads.push(item.getFilename());
   require('electron').session.defaultSession.on('will-download', listen);
-  const tab = f => h.js(`document.querySelector('#shop-formats [data-format="${f}"]').click();`);
-  const waitDownload = async (ext, label) => {
+  const tab = (f: string) => h.js(`document.querySelector('#shop-formats [data-format="${f}"]').click();`);
+  const waitDownload = async (ext: string, label: string) => {
     for (let i = 0; i < 100 && !downloads.some(n => n.endsWith(ext)); i++) await new Promise(r => setTimeout(r, 100));
     assert(
       downloads.some(n => n.endsWith(ext)),
@@ -1704,7 +1710,8 @@ test("a newer release opens the update window: What's new, Skip, and Download in
   const name = () => `SlotForgeCircuit-${tag.slice(1)}-Setup-x64.exe`;
   u.edition = { platform: 'win32', arch: 'x64' };
   u.downloads = folder;
-  u.fetch = async url =>
+  // A stand-in for GitHub with only what the update check reads, so not a whole Response.
+  u.fetch = async (url: string): Promise<any> =>
     url.includes('/releases/download/')
       ? {
           ok: true,
@@ -1796,7 +1803,7 @@ test("a newer release opens the update window: What's new, Skip, and Download in
 
 test('Live preview drives one car per lane', async h => {
   // Routed example layouts, opened as a double-clicked file would be.
-  const open = async name => {
+  const open = async (name: string) => {
     h.context.trackFiles.deliver(
       require('node:path').join(__dirname, '..', 'integration/slotforge-timing/routed-examples', name)
     );
@@ -1822,10 +1829,10 @@ test('Live preview drives one car per lane', async h => {
   assert(new Set(four).size === 4, `cars share colours: ${four.join(', ')}`);
 });
 
-async function run(win, context = {}) {
-  const h: ReturnType<typeof harness> & { context?: any } = harness(win);
+async function run(win: BrowserWindow, context: UiContext = {}): Promise<UiReport> {
+  const h: Harness = harness(win);
   h.context = context; // { app, where, origin, trackFiles } from the desktop shell
-  const results = [];
+  const results: UiResult[] = [];
   await h.waitFor(
     `return document.getElementById('storage-open')?.textContent.startsWith('Storage: disk');`,
     'disk storage',
@@ -1835,7 +1842,7 @@ async function run(win, context = {}) {
   await h.js(`localStorage.setItem('slotforge.welcome.v1', 'seen');`);
   await h.reload();
   // desktop/monkey-runner.cts: a random-click run instead of the tests.
-  if (process.env.SLOTFORGE_MONKEY) return require('./monkey.cts').run(h, win, context);
+  if (process.env.SLOTFORGE_MONKEY) return (require('./monkey.cts') as MonkeyModule).run(h, win, context);
   const only = process.env.SLOTFORGE_UI_ONLY;
   for (const t of tests) {
     if (only && !only.split('|').some(part => t.name.includes(part))) continue; // several names: a|b
@@ -1860,3 +1867,23 @@ async function run(win, context = {}) {
 }
 
 module.exports = { run, tests, test, harness };
+/** What the desktop shell hands the tests (main.cts). */
+export type UiContext = {
+  app?: import('electron').App;
+  where?: import('./data-location.cts').DataLocation;
+  origin?: string;
+  trackFiles?: import('./track-files.cts').TrackFiles;
+  updateCheck?: InstanceType<import('./update-check.cts').UpdateCheckModule['UpdateCheck']>;
+};
+/** Drives the app window: clicks, keys, code run in the page. */
+export type Harness = ReturnType<typeof harness> & { context?: UiContext };
+export type UiTest = { name: string; fn: (h: Harness) => Promise<unknown> };
+export type UiResult = { name: string; ok: boolean; ms?: number; error?: string };
+/** Written to the SLOTFORGE_UI_TESTS file: the results, a random-click run's report, or the crash. */
+export type UiReport = {
+  results?: UiResult[];
+  monkey?: import('./monkey.cts').MonkeyReport;
+  crashed?: string;
+};
+/** What `require('./ui-tests.cts')` returns. */
+export type UiTestsModule = { run: typeof run; tests: UiTest[]; test: typeof test; harness: typeof harness };

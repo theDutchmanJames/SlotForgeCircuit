@@ -7,18 +7,21 @@ import * as PL from './plastic-lanes.ts';
 import * as PD from './planning-data.ts';
 import * as PW from './power.ts';
 
-const rad = d => (d * Math.PI) / 180,
-  deg = r => (r * 180) / Math.PI,
-  dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-  wrap = a => ((((a + 180) % 360) + 360) % 360) - 180;
+const rad = (d: number) => (d * Math.PI) / 180,
+  deg = (r: number) => (r * 180) / Math.PI,
+  dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+  /** An angle in degrees, brought into -180 … 180. */
+  wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
 const uid = () =>
   globalThis.crypto?.randomUUID?.() || 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-function point(p, t) {
+/** A point in a piece's own coordinates, placed in the world by pose t. */
+function point(p: readonly number[], t: SF.Pose): SF.Point {
   const a = rad(t.angle),
     y = p[1] * (t.flip ? -1 : 1);
   return [t.x + p[0] * Math.cos(a) - y * Math.sin(a), t.y + p[0] * Math.sin(a) + y * Math.cos(a)];
 }
-function direction(a, t) {
+/** A direction in a piece's own coordinates (degrees), turned by pose t. */
+function direction(a: number, t: Pick<SF.Pose, 'angle' | 'flip'>): number {
   return wrap(t.angle + (t.flip ? -a : a));
 }
 /**
@@ -26,11 +29,48 @@ function direction(a, t) {
 
 
  */
+/** The parts of a port that decide whether two ends fit. */
+type PortShape = Pick<Port, 'family' | 'routed' | 'width' | 'planning' | 'lanes' | 'position'>;
 function pose(def: { id: string }, x = 0, y = 0): SF.PlacedPiece {
   return { id: uid(), definitionId: def.id, x, y, angle: 0, flip: false };
 }
-const magnets = d => d.geometry.planningConnectors || d.geometry.connectors;
-function ports(p, defs) {
+const magnets = (d: Pick<SF.PieceDefinition, 'geometry'>): SF.Connector[] =>
+  d.geometry.planningConnectors || d.geometry.connectors;
+/** A connector of a placed piece, in world coordinates (ports()). */
+export interface Port {
+  pieceId: string;
+  /** Which connector of the piece. */
+  index: number;
+  position: SF.Point;
+  /** Degrees, pointing away from the piece. */
+  angle: number;
+  /** Where the slots meet this end. */
+  lanes: SF.Point[];
+  family: string;
+  width: number;
+  planning: boolean;
+  routed: boolean;
+  heightMm: number;
+}
+/** How the pieces of a layout join (connections()); links and ambiguous are keyed 'pieceId:index'. */
+export interface Connections {
+  all: Port[];
+  links: Map<string, Port>;
+  ambiguous: Set<string>;
+  open: Port[];
+}
+/** Where a moving piece would snap: onto another piece's end, or alongside its edge (side). */
+export interface Snap {
+  kind: 'end' | 'side';
+  pose: SF.PlacedPiece;
+  score: number;
+  /** The end snapped to, or for a side snap the middle of the edge. */
+  target: Pick<Port, 'pieceId' | 'position'> & Partial<Port>;
+  /** Side snaps: the edge, drawn at the target piece's pose. */
+  guide?: { d: string; pose: SF.PlacedPiece };
+  anchored?: boolean;
+}
+function ports(p: SF.PlacedPiece, defs: SF.Definitions): Port[] {
   const d = defs[p.definitionId];
   return magnets(d).map((c, i) => ({
     pieceId: p.id,
@@ -45,16 +85,23 @@ function ports(p, defs) {
     heightMm: H.at(H.settings(p.elevation, d.parameters.routed?.boardThicknessMm || 10), i),
   }));
 }
-function compatible(a, b) {
+/** Whether two ends can join: same family, width and slot spacing. */
+function compatible(a: PortShape, b: PortShape): boolean {
   if (a.family !== b.family || (!(a.routed && b.routed) && Math.abs(a.width - b.width) >= 0.1)) return false;
   if (a.planning || b.planning) return true;
   if (a.lanes.length !== b.lanes.length) return false;
-  const offsets = p => p.lanes.map(l => dist(l, p.position)).sort((x, y) => x - y),
+  const offsets = (p: PortShape) => p.lanes.map(l => dist(l, p.position)).sort((x, y) => x - y),
     aa = offsets(a),
     bb = offsets(b);
   return aa.every((d, i) => Math.abs(d - bb[i]) < 0.1);
 }
-function join(p, def, portIndex, target) {
+/** Piece p moved so its connector portIndex meets target. */
+function join(
+  p: SF.PlacedPiece,
+  def: SF.PieceDefinition,
+  portIndex: number,
+  target: Pick<Port, 'angle' | 'position'>
+): SF.PlacedPiece {
   const c = magnets(def)[portIndex];
   const angle = wrap(target.angle + 180 - (p.flip ? -c.outwardAngleDeg : c.outwardAngleDeg));
   const n = { ...p, x: 0, y: 0, angle },
@@ -63,7 +110,11 @@ function join(p, def, portIndex, target) {
   n.y = target.position[1] - q[1];
   return n;
 }
-function slotsMatch(a, b, tolerance = 0.15) {
+function slotsMatch(
+  a: Pick<Port, 'planning' | 'lanes'>,
+  b: Pick<Port, 'planning' | 'lanes'>,
+  tolerance = 0.15
+): boolean {
   if (a.planning || b.planning) return true;
   if (a.lanes.length !== b.lanes.length) return false;
   const remaining = b.lanes.slice();
@@ -78,9 +129,9 @@ function slotsMatch(a, b, tolerance = 0.15) {
 // snapping), so the last few answers are remembered. The key covers everything ports()
 // reads from a piece; definitions are compared by identity (they are replaced, not edited).
 // Callers treat the result as read-only.
-const connectionMemo = [];
-function connections(items, defs, tolerance = 0.15) {
-  const refs = [];
+const connectionMemo: { key: string; refs: unknown[]; result: Connections }[] = [];
+function connections(items: SF.PlacedPiece[], defs: SF.Definitions, tolerance = 0.15): Connections {
+  const refs: unknown[] = [];
   let key = String(tolerance);
   for (const p of items) {
     const d = defs[p.definitionId];
@@ -109,13 +160,13 @@ function connections(items, defs, tolerance = 0.15) {
   connectionMemo.length = Math.min(connectionMemo.length, 6);
   return result;
 }
-function computeConnections(items, defs, tolerance) {
+function computeConnections(items: SF.PlacedPiece[], defs: SF.Definitions, tolerance: number): Connections {
   const all = items.flatMap(p => ports(p, defs)),
-    links = new Map<any, any>(),
-    ambiguous = new Set<any>(),
-    buckets = new Map<any, any>();
-  const key = p => p.pieceId + ':' + p.index,
-    cell = p => p.position.map(v => Math.floor(v / tolerance));
+    links = new Map<string, Port>(),
+    ambiguous = new Set<string>(),
+    buckets = new Map<string, Port[]>();
+  const key = (p: Port) => p.pieceId + ':' + p.index,
+    cell = (p: Port) => p.position.map(v => Math.floor(v / tolerance));
   for (const p of all) {
     const k = cell(p).join(',');
     if (!buckets.has(k)) buckets.set(k, []);
@@ -123,7 +174,7 @@ function computeConnections(items, defs, tolerance) {
   }
   for (const a of all) {
     const [x, y] = cell(a),
-      matches = [];
+      matches: Port[] = [];
     for (let dx = -1; dx <= 1; dx++)
       for (let dy = -1; dy <= 1; dy++)
         for (const b of buckets.get(x + dx + ',' + (y + dy)) || [])
@@ -144,14 +195,14 @@ function computeConnections(items, defs, tolerance) {
 }
 // Road-side magnets align surfaces only. They never create electrical ports,
 // stretch a radius, or join different connector families.
-function sideSnap(moving, items, defs, threshold = 60) {
+function sideSnap(moving: SF.PlacedPiece, items: SF.PlacedPiece[], defs: SF.Definitions, threshold = 60): Snap | null {
   const def = defs[moving.definitionId],
     p = def.parameters;
   if (p.routed) return null;
   if (!['straight', 'curve'].includes(p.type) || def.geometry.connectors.length !== 2) return null;
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1],
-    sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
-  const probes =
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1],
+    sub = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1]];
+  const probes: number[][] =
     p.type === 'straight'
       ? [
           [0, 0],
@@ -161,13 +212,19 @@ function sideSnap(moving, items, defs, threshold = 60) {
         ]
       : [0, 0.5, 1].flatMap(t => [p.innerRadiusMm, p.innerRadiusMm + p.widthMm].map(r => G.pt(r, rad(p.angleDeg * t))));
   const original = probes.map(q => point(q, moving)),
-    motion = pose => Math.max(...probes.map((q, i) => dist(original[i], point(q, pose))));
-  const edge = (params, side) =>
+    motion = (pose: SF.Pose) => Math.max(...probes.map((q, i) => dist(original[i], point(q, pose))));
+  const edge = (params: SF.PieceParameters, side: number) =>
     params.type === 'straight'
       ? `M 0 ${side * params.widthMm} H ${params.lengthMm}`
       : `M 0 ${-(params.innerRadiusMm + side * params.widthMm)} A ${params.innerRadiusMm + side * params.widthMm} ${params.innerRadiusMm + side * params.widthMm} 0 0 1 ${G.pt(params.innerRadiusMm + side * params.widthMm, rad(params.angleDeg))}`;
-  let best = null;
-  function accept(pose, target, targetDef, side, anchored) {
+  let best: Snap = null;
+  function accept(
+    pose: SF.PlacedPiece,
+    target: SF.PlacedPiece,
+    targetDef: SF.PieceDefinition,
+    side: number,
+    anchored: boolean
+  ): Snap {
     const distance = motion(pose);
     if (distance > threshold + 1e-6) return null;
     return {
@@ -190,12 +247,12 @@ function sideSnap(moving, items, defs, threshold = 60) {
       anchored,
     };
   }
-  function choose(fits) {
+  function choose(fits: Snap[]) {
     const anchored = fits.filter(f => f?.anchored),
       usable = anchored.length ? anchored : fits.filter(Boolean);
     for (const fit of usable) if (!best || fit.score < best.score) best = fit;
   }
-  function overlap(a, b) {
+  function overlap(a: SF.Pose, b: SF.PlacedPiece) {
     const aa = direction(-90, a),
       bb = direction(-90, b),
       as = (a.flip ? -1 : 1) * p.angleDeg,
@@ -217,7 +274,7 @@ function sideSnap(moving, items, defs, threshold = 60) {
           if (ms === ts || Math.abs(p.innerRadiusMm + ms * p.widthMm - q.innerRadiusMm - ts * q.widthMm) > 0.01)
             continue;
           const centered = { ...moving, x: target.x, y: target.y },
-            fits = [];
+            fits: Snap[] = [];
           if (overlap(centered, target) > Math.min(p.angleDeg, q.angleDeg) * 0.05)
             fits.push(accept(centered, target, td, ts, false));
           for (const mi of [0, 1])
@@ -263,10 +320,10 @@ function sideSnap(moving, items, defs, threshold = 60) {
           const projected = { ...rotated, x: rotated.x + normal * tn[0], y: rotated.y + normal * tn[1] },
             start = dot(sub(point([0, ms * p.widthMm], projected), ta), u),
             end = start + forward * p.lengthMm;
-          const hasOverlap = shift =>
+          const hasOverlap = (shift: number) =>
             Math.min(Math.max(start, end) + shift, q.lengthMm) - Math.max(Math.min(start, end) + shift, 0) >
             Math.min(p.lengthMm, q.lengthMm) * 0.05;
-          const fits = [];
+          const fits: Snap[] = [];
           if (hasOverlap(0)) fits.push(accept(projected, target, td, ts, false));
           for (const a of [start, end])
             for (const b of [0, q.lengthMm]) {
@@ -288,7 +345,15 @@ function sideSnap(moving, items, defs, threshold = 60) {
   }
   return best;
 }
-function snap(moving, items, defs, threshold = 60, portIndices = null, openTargets = null) {
+/** The best snap for a moving piece; portIndices limits which of its ends, openTargets which ends it may join. */
+function snap(
+  moving: SF.PlacedPiece,
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  threshold = 60,
+  portIndices: number[] | null = null,
+  openTargets: Port[] | null = null
+): Snap | null {
   const remaining = items.filter(p => p.id !== moving.id),
     targets = openTargets || connections(remaining, defs).open;
   let best = sideSnap(moving, remaining, defs, threshold);
@@ -307,7 +372,8 @@ function snap(moving, items, defs, threshold = 60, portIndices = null, openTarge
     }
   return best;
 }
-function outline(def) {
+/** A piece's footprint as a polygon in its own coordinates. */
+function outline(def: { parameters: SF.PieceParameters; geometry?: SF.PieceGeometry }): number[][] {
   if (def.geometry?.sampledOutline) return def.geometry.sampledOutline;
   if (def.geometry?.planningOutline) return def.geometry.planningOutline;
   const p = def.parameters;
@@ -323,7 +389,8 @@ function outline(def) {
     Array.from({ length: n + 1 }, (_, i) => G.pt(p.innerRadiusMm, rad(p.angleDeg * (1 - i / n))))
   );
 }
-function bounds(items, defs) {
+/** [x, y, width, height] of the pieces, in millimetres. */
+function bounds(items: SF.PlacedPiece[], defs: SF.Definitions): number[] {
   if (!items.length) return [0, 0, 1000, 700];
   const ps = items.flatMap(p => outline(defs[p.definitionId]).map(v => point(v, p)));
   let minX = Infinity,
@@ -339,7 +406,7 @@ function bounds(items, defs) {
   return [minX, minY, maxX - minX, maxY - minY];
 }
 // Apply the same rigid motion (including reflection) to an entire selection.
-function repositionGroup(items, from, to) {
+function repositionGroup(items: SF.PlacedPiece[], from: SF.Pose, to: SF.Pose): SF.PlacedPiece[] {
   const turn = rad(-from.angle),
     reflect = from.flip !== to.flip;
   return items.map(p => {
@@ -358,7 +425,7 @@ function repositionGroup(items, from, to) {
 }
 // Test the actual sampled footprint, so selecting empty space inside a bend
 // does not accidentally select that bend's rectangular bounding box.
-function inSelectionBox(p, def, a, b) {
+function inSelectionBox(p: SF.PlacedPiece, def: SF.PieceDefinition, a: number[], b: number[]): boolean {
   const x0 = Math.min(a[0], b[0]),
     x1 = Math.max(a[0], b[0]),
     y0 = Math.min(a[1], b[1]),
@@ -371,7 +438,7 @@ function inSelectionBox(p, def, a, b) {
       [x0, y1],
     ];
   if (polygon.some(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return true;
-  const inside = ([x, y]) => {
+  const inside = ([x, y]: number[]) => {
     let hit = false;
     for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
       const a = polygon[i],
@@ -381,8 +448,9 @@ function inSelectionBox(p, def, a, b) {
     return hit;
   };
   if (corners.some(inside)) return true;
-  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  const intersects = (a, b, c, d) =>
+  const cross = (a: number[], b: number[], c: number[]) =>
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const intersects = (a: number[], b: number[], c: number[], d: number[]) =>
     Math.max(Math.min(a[0], b[0]), Math.min(c[0], d[0])) <= Math.min(Math.max(a[0], b[0]), Math.max(c[0], d[0])) &&
     Math.max(Math.min(a[1], b[1]), Math.min(c[1], d[1])) <= Math.min(Math.max(a[1], b[1]), Math.max(c[1], d[1])) &&
     cross(a, b, c) * cross(a, b, d) <= 0 &&
@@ -391,10 +459,11 @@ function inSelectionBox(p, def, a, b) {
     corners.some((c, j) => intersects(q, polygon[(i + 1) % polygon.length], c, corners[(j + 1) % 4]))
   );
 }
-function samples(p, def, lane, reverse = false) {
+/** Points along one lane of a placed piece, with distance d and curvature k. */
+function samples(p: SF.PlacedPiece, def: SF.PieceDefinition, lane: number, reverse = false): RouteSample[] {
   const l = def.geometry.lanePaths[lane],
     s = l.segments[0];
-  let list;
+  let list: RouteSample[];
   if (s.type === 'polyline')
     list = s.points.map((q, i) => ({ p: q, d: s.distancesMm[i], k: s.curvaturesPerMm[i] * (p.flip ? -1 : 1) }));
   else if (s.type === 'line')
@@ -417,8 +486,14 @@ function samples(p, def, lane, reverse = false) {
   if (reverse) list = list.reverse().map(q => ({ ...q, d: l.lengthMm - q.d, k: -q.k }));
   return list;
 }
+/** A point along a lane: position p, distance d along it (mm) and curvature k (1/mm). */
+export interface RouteSample {
+  p: number[];
+  d: number;
+  k: number;
+}
 /** One part of a lane route: a lane of one placed piece, in driving order. */
-interface RouteSection {
+export interface RouteSection {
   pieceId: string;
   laneIndex: number;
   reverse: boolean;
@@ -430,8 +505,9 @@ export interface LaneRoute {
   id: string;
   lengthMm: number;
   sections: RouteSection[];
-  points?: any[];
-  segments?: any[];
+  points?: RouteSample[];
+  /** World coordinates, one per section (worldSegments()). */
+  segments?: SF.LaneSegment[];
 }
 /** The racing routes of a layout (routes()); routes is empty unless closed. */
 export interface RouteNetwork {
@@ -440,7 +516,7 @@ export interface RouteNetwork {
   routes: LaneRoute[];
   reason: string;
 }
-function routes(items, defs): RouteNetwork {
+function routes(items: SF.PlacedPiece[], defs: SF.Definitions): RouteNetwork {
   if (items.some(p => defs[p.definitionId].parameters.foldOverride))
     return {
       closed: false,
@@ -486,8 +562,8 @@ function routes(items, defs): RouteNetwork {
     };
   const byId = Object.fromEntries(roads.map(p => [p.id, p])),
     start = roads[0],
-    order = [],
-    seen = new Set<any>();
+    order: { p: SF.PlacedPiece; entry: number }[] = [],
+    seen = new Set<string>();
   let cur = start,
     entry = 0;
   while (!seen.has(cur.id)) {
@@ -506,12 +582,12 @@ function routes(items, defs): RouteNetwork {
       reason: 'Use one connected circuit for preview; separate loops are present.',
     };
   const first = ports(start, defs)[0],
-    result = [];
+    result: LaneRoute[] = [];
   for (let startLane = 0; startLane < first.lanes.length; startLane++) {
     let lane = startLane,
       total = 0,
-      list = [],
-      sections = [];
+      list: RouteSample[] = [],
+      sections: RouteSection[] = [];
     for (let i = 0; i < order.length; i++) {
       const { p, entry } = order[i],
         def = defs[p.definitionId],
@@ -540,7 +616,14 @@ function routes(items, defs): RouteNetwork {
   }
   return { closed: true, openEnds: 0, routes: result, reason: 'One closed circuit' };
 }
-function at(route, d) {
+/** Where a car is at distance d along a route; heading in degrees, curvature in 1/mm. */
+export interface RoutePoint {
+  x: number;
+  y: number;
+  heading: number;
+  curvature: number;
+}
+function at(route: LaneRoute, d: number): RoutePoint {
   d = ((d % route.lengthMm) + route.lengthMm) % route.lengthMm;
   if (route.segments) {
     const sections = route.sections;
@@ -553,7 +636,8 @@ function at(route, d) {
     }
     const segment = route.segments[lo],
       fraction = (d - sections[lo].startMm) / sections[lo].lengthMm;
-    if (segment.type === 'polyline') return R.Spline.at(segment, d - sections[lo].startMm);
+    if (segment.type === 'polyline')
+      return R.Spline.at(segment as Parameters<typeof R.Spline.at>[0], d - sections[lo].startMm);
     if (segment.type === 'line')
       return {
         x: segment.from[0] + (segment.to[0] - segment.from[0]) * fraction,
@@ -593,7 +677,10 @@ const presets = {
   Balanced: { speed: 1200, acceleration: 1300, brake: 2200, corner: 0.57, drift: 10 },
   Aggressive: { speed: 1800, acceleration: 2200, brake: 3200, corner: 0.68, drift: 16 },
 };
-function speedPlan(route, profile) {
+/** How a car drives: top speed (mm/s), acceleration and braking (mm/s²), cornering grip and drift. */
+export type DriveProfile = typeof presets.Balanced;
+/** Speed (mm/s) by distance along the route, for a driving profile. */
+function speedPlan(route: LaneRoute, profile: DriveProfile): (d: number) => number {
   const count = Math.min(20000, Math.max(40, Math.ceil(route.lengthMm / 15))),
     ds = route.lengthMm / count;
   const speeds = Array.from({ length: count }, (_, i) => {
@@ -619,7 +706,11 @@ function speedPlan(route, profile) {
 }
 // Lap time for one lane from a speed plan (mm/s by distance): the sum of distance over speed.
 // It is as realistic as the Tune profile it comes from.
-function lapTime(plan, lengthMm, stepMm = 10) {
+function lapTime(
+  plan: (d: number) => number,
+  lengthMm: number,
+  stepMm = 10
+): { seconds: number; averageMmS: number; topMmS: number; slowestMmS: number } | null {
   if (!(lengthMm > 0) || typeof plan !== 'function') return null;
   const n = Math.min(50000, Math.max(50, Math.ceil(lengthMm / stepMm))),
     ds = lengthMm / n;
@@ -637,7 +728,7 @@ function lapTime(plan, lengthMm, stepMm = 10) {
 }
 // Drawing-only magnets never supply slot routes or measured circuit lengths.
 
-function validatePlanning(raw): SF.PlanningArtwork {
+function validatePlanning(raw: any): SF.PlanningArtwork {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !['straight', 'curve'].includes(raw.type))
     throw Error('Choose a straight or curved visual planning shape.');
   if (raw.reflectX !== undefined && typeof raw.reflectX !== 'boolean') throw Error('Invalid planning reflection.');
@@ -657,14 +748,14 @@ function validatePlanning(raw): SF.PlanningArtwork {
   if (!Number.isFinite(padding) || padding < 0 || padding > 100) throw Error('Invalid artwork padding.');
   return { ...q, reflectX: raw.reflectX === true, artworkPaddingMm: padding };
 }
-function planningSize(raw) {
+function planningSize(raw: any): { lengthMm: number; widthMm: number } {
   const q = validatePlanning(raw),
     g = G.derive({ ...q, laneCount: 1, laneSpacingMm: 0 }),
     pad = q.artworkPaddingMm;
   return { lengthMm: g.boundsMm[2] + pad * 2, widthMm: g.boundsMm[3] + pad * 2 };
 }
 
-function referenceGeometry(p): SF.PieceGeometry {
+function referenceGeometry(p: SF.PieceParameters): SF.PieceGeometry {
   const base: SF.PieceGeometry = G.derive(p);
   if (!p.planning) return base;
   const q = p.planning,
@@ -673,14 +764,17 @@ function referenceGeometry(p): SF.PieceGeometry {
     pad = q.artworkPaddingMm,
     sx = p.lengthMm / (b[2] + 2 * pad),
     sy = p.widthMm / (b[3] + 2 * pad);
-  const map = ([x, y]) => [((q.reflectX ? b[0] * 2 + b[2] - x : x) - b[0] + pad) * sx, (y - b[1] + pad) * sy];
-  const heading = a => {
+  const map = ([x, y]: readonly number[]): SF.Point => [
+    ((q.reflectX ? b[0] * 2 + b[2] - x : x) - b[0] + pad) * sx,
+    (y - b[1] + pad) * sy,
+  ];
+  const heading = (a: number) => {
     const angle = rad(a),
       x = Math.cos(angle) * sx * (q.reflectX ? -1 : 1),
       y = Math.sin(angle) * sy;
     return wrap(deg(Math.atan2(y, x)));
   };
-  base.planningConnectors = g.connectors.map(c => {
+  base.planningConnectors = g.connectors.map((c): SF.Connector => {
     const normal = rad(c.outwardAngleDeg + 90),
       edge: SF.Point = [c.position[0] + Math.cos(normal) * q.widthMm, c.position[1] + Math.sin(normal) * q.widthMm];
     return {
@@ -694,7 +788,7 @@ function referenceGeometry(p): SF.PieceGeometry {
   base.outlineSvgPath = 'M ' + base.planningOutline.map(v => v.join(' ')).join(' L ') + ' Z';
   return base;
 }
-function validateDefinition(raw): SF.PieceDefinition {
+function validateDefinition(raw: any): SF.PieceDefinition {
   if (raw && raw.mirror !== undefined && typeof raw.mirror !== 'boolean')
     throw Error('Piece reflection support must be true or false.');
   if (raw && raw.family !== undefined && (typeof raw.family !== 'string' || !/^[-\w:.]{1,100}$/.test(raw.family)))
@@ -716,7 +810,9 @@ function validateDefinition(raw): SF.PieceDefinition {
       Math.abs(p.widthMm - d.parameters.widthMm) > 1e-6 ||
       !Array.isArray(p.laneOffsetsMm) ||
       p.laneOffsetsMm.length !== d.parameters.laneOffsetsMm.length ||
-      p.laneOffsetsMm.some((v, i) => !Number.isFinite(v) || Math.abs(v - d.parameters.laneOffsetsMm[i]) > 1e-6)
+      p.laneOffsetsMm.some(
+        (v: number, i: number) => !Number.isFinite(v) || Math.abs(v - d.parameters.laneOffsetsMm[i]) > 1e-6
+      )
     )
       throw Error('FreeForm slot offsets disagree with its construction profile.');
     return { ...d, color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : d.color, mirror: raw.mirror !== false };
@@ -821,7 +917,19 @@ function validateDefinition(raw): SF.PieceDefinition {
   };
 }
 // Optional editor-only space reference; it never participates in road geometry.
-function validateSpaceGuide(raw) {
+/** The available-space guide or table outline (validateSpaceGuide()), in millimetres. */
+export interface SpaceGuide {
+  x: number;
+  y: number;
+  lengthMm: number;
+  widthMm: number;
+  /** Always set on a validated guide; guides built in code may leave it out. */
+  locked?: boolean;
+  /** Set for a table; a plain guide leaves it out. */
+  kind?: 'table';
+  shape?: SF.TableShape;
+}
+function validateSpaceGuide(raw: any): SpaceGuide | null {
   if (raw === undefined || raw === null) return null;
   if (typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid available-space guide.');
   for (const k of ['x', 'y'])
@@ -842,7 +950,7 @@ function validateSpaceGuide(raw) {
     ...(raw.shape !== undefined ? { shape: R.Table.shape(raw.shape, raw.lengthMm, raw.widthMm) } : {}),
   };
 }
-function resizeSpaceGuide(raw, dx, dy, proportional = false) {
+function resizeSpaceGuide(raw: any, dx: number, dy: number, proportional = false): SpaceGuide {
   const g = validateSpaceGuide(raw);
   if (!g) throw Error('Add a space guide first.');
   if (g.locked) return g;
@@ -871,7 +979,7 @@ function resizeSpaceGuide(raw, dx, dy, proportional = false) {
     R.Table.resized(g, Math.max(10, Math.min(50000, g.lengthMm + dx)), Math.max(10, Math.min(50000, g.widthMm + dy)))
   );
 }
-function moveSpaceGuide(raw, dx, dy) {
+function moveSpaceGuide(raw: any, dx: number, dy: number): SpaceGuide {
   const g = validateSpaceGuide(raw);
   if (!g) throw Error('Add a space guide first.');
   return g.locked
@@ -886,7 +994,7 @@ function moveSpaceGuide(raw, dx, dy) {
 export interface ValidLayout {
   workspace?: {
     planning?: ReturnType<typeof PD.validate>;
-    spaceGuide?: ReturnType<typeof validateSpaceGuide>;
+    spaceGuide?: SpaceGuide;
     routed?: ReturnType<typeof R.workspace>;
     previewCar?: ReturnType<typeof PC.settings>;
     power?: SF.PowerData;
@@ -894,9 +1002,9 @@ export interface ValidLayout {
   title: string;
   pieces: SF.PlacedPiece[];
   definitions: Record<string, SF.PieceDefinition>;
-  profile: typeof presets.Balanced;
+  profile: DriveProfile;
 }
-function validateLayout(raw): ValidLayout {
+function validateLayout(raw: any): ValidLayout {
   if (raw?.format !== 'slotforge.layout' || raw.version !== 1) throw Error('Choose a SlotForge v1 layout JSON file.');
   if (
     !Array.isArray(raw.definitions) ||
@@ -911,8 +1019,8 @@ function validateLayout(raw): ValidLayout {
     if (defs[def.id]) throw Error('Duplicate definition ID.');
     defs[def.id] = def;
   }
-  const ids = new Set<any>();
-  const pieces: SF.PlacedPiece[] = raw.pieces.map((p): SF.PlacedPiece => {
+  const ids = new Set<string>();
+  const pieces: SF.PlacedPiece[] = raw.pieces.map((p: any): SF.PlacedPiece => {
     if (!p || typeof p !== 'object' || typeof p.definitionId !== 'string') throw Error('Invalid placed piece.');
     if (!defs[p.definitionId]) throw Error('A placed piece has no embedded definition.');
     if (typeof p.id !== 'string' || ids.has(p.id) || !/^[\w-]{1,100}$/.test(p.id))
@@ -941,7 +1049,7 @@ function validateLayout(raw): ValidLayout {
     throw Error('Set FreeForm heights on its anchors.');
   if (pieces.some(p => defs[p.definitionId].parameters.type === 'freeform') && pieces.length !== 1)
     throw Error('A FreeForm design contains one complete circuit. Create a separate design for track pieces.');
-  const profile = { ...presets.Balanced };
+  const profile: DriveProfile = { ...presets.Balanced };
   for (const [k, limits] of Object.entries({
     speed: [200, 3000],
     acceleration: [100, 4000],
@@ -950,7 +1058,7 @@ function validateLayout(raw): ValidLayout {
     drift: [0, 30],
   })) {
     const v = raw.profile?.[k];
-    if (Number.isFinite(v)) profile[k] = Math.max(limits[0], Math.min(limits[1], v));
+    if (Number.isFinite(v)) profile[k as keyof DriveProfile] = Math.max(limits[0], Math.min(limits[1], v));
   }
   if (
     raw.workspace !== undefined &&
@@ -988,10 +1096,15 @@ function validateLayout(raw): ValidLayout {
   };
 }
 
-function mergeDefinitions(incoming: Record<string, SF.PieceDefinition>, pieces, existing) {
-  const additions = Object.create(null),
-    remap = new Map<any, any>();
-  const signature = d =>
+/** Incoming definitions to add to existing ones: ids that clash with a different piece are renamed, and pieces follow. */
+function mergeDefinitions(
+  incoming: SF.Definitions,
+  pieces: SF.PlacedPiece[],
+  existing: SF.Definitions
+): { definitions: SF.Definitions; pieces: SF.PlacedPiece[] } {
+  const additions: SF.Definitions = Object.create(null),
+    remap = new Map<string, string>();
+  const signature = (d: SF.PieceDefinition) =>
     d.parameters.type === 'freeform'
       ? JSON.stringify([d.name, d.parameters, d.color, d.mirror !== false])
       : JSON.stringify([
@@ -1024,18 +1137,21 @@ function mergeDefinitions(incoming: Record<string, SF.PieceDefinition>, pieces, 
 // segments can tile one road edge (for example two 22.5° borders on a 45° road).
 // Keep an edge continuous across connectors. In a closed circuit, winding
 // determines the inside; open chains inherit the side of a connected bend.
-function borderSideMap(items, defs) {
+function borderSideMap(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions
+): { inside: Map<string, boolean>; fallback: boolean } {
   const roads = items
       .filter(p => defs[p.definitionId].geometry.connectors.length === 2)
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     byId = new Map<string, SF.PlacedPiece>(roads.map(p => [p.id, p])),
     net = connections(roads, defs),
-    seen = new Set<any>(),
-    inside = new Map<any, any>();
+    seen = new Set<string>(),
+    inside = new Map<string, boolean>();
   let fallback = false;
   for (const seed of roads) {
     if (seen.has(seed.id)) continue;
-    const component = [],
+    const component: SF.PlacedPiece[] = [],
       queue = [seed];
     while (queue.length) {
       const p = queue.pop();
@@ -1086,14 +1202,31 @@ function borderSideMap(items, defs) {
   }
   return { inside, fallback };
 }
-function planBorders(roads, existing, defs: Record<string, SF.PieceDefinition>, sides = ['inner', 'outer']) {
-  const near = (a, b) => Math.abs(a - b) < 0.01,
-    added = [],
-    missing = [],
+/** Borders planned along road pieces (planBorders()); nothing is placed until the caller adds them. */
+export interface BorderPlan {
+  added: SF.PlacedPiece[];
+  /** Roads with no fitting border in the catalogue; side is the requested side. */
+  missing: { pieceId: string; name: string; side: string }[];
+  /** Borders left out because the same border is already there. */
+  duplicates: number;
+  /** Stopped at the 500-piece limit. */
+  overflow?: boolean;
+  /** 'circuit' when the inside came from a closed circuit, else 'connected-or-local'. */
+  sideMode: string;
+}
+function planBorders(
+  roads: SF.PlacedPiece[],
+  existing: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  sides = ['inner', 'outer']
+): BorderPlan {
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.01,
+    added: SF.PlacedPiece[] = [],
+    missing: BorderPlan['missing'] = [],
     catalogue = Object.values(defs).filter(d => d.parameters.type.endsWith('border'));
   const context = borderSideMap(existing, defs),
     sideMode = context.fallback ? 'connected-or-local' : 'circuit';
-  const signature = p =>
+  const signature = (p: SF.PlacedPiece) =>
     outline(defs[p.definitionId])
       .map(v =>
         point(v, p)
@@ -1174,7 +1307,18 @@ function planBorders(roads, existing, defs: Record<string, SF.PieceDefinition>, 
   }
   return { added, missing, duplicates, sideMode };
 }
-function alternateRoutes(items, defs) {
+/** The lane changers' crossing routes, in world coordinates. */
+function alternateRoutes(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions
+): {
+  pieceId: string;
+  id: string;
+  fromLaneIndex: number;
+  toLaneIndex: number;
+  lengthMm: number;
+  segments: SF.LaneSegment[];
+}[] {
   return items.flatMap(p =>
     (defs[p.definitionId].geometry.alternateLanePaths || []).map(route => ({
       pieceId: p.id,
@@ -1193,14 +1337,14 @@ function alternateRoutes(items, defs) {
 }
 // Trusted, generated markings for buildable starting-grid variants.
 // Reuse these in the canvas, print report and portable picture renderer.
-function surfaceMarkings(def, print = false) {
+function surfaceMarkings(def: SF.PieceDefinition, print = false): string {
   const brand = def.family || '',
     q = def.parameters;
   if (
     ['slotforge.carrera-go', 'slotforge.fleischmann-auto-rallye'].includes(brand) &&
     ['straight', 'curve'].includes(q.type)
   ) {
-    const line = y =>
+    const line = (y: number) =>
       q.type === 'straight'
         ? `M 0 ${y} H ${q.lengthMm}`
         : `M 0 ${-(q.innerRadiusMm + y)} A ${q.innerRadiusMm + y} ${q.innerRadiusMm + y} 0 0 1 ${G.pt(q.innerRadiusMm + y, rad(q.angleDeg))}`;
@@ -1285,7 +1429,8 @@ function surfaceMarkings(def, print = false) {
     body += `<rect x="63" y="77" width="21" height="46" fill="${print ? '#999999' : '#4f8a6d'}"/>`;
   return body + '</g>';
 }
-function drawBody(d, print = false) {
+/** A piece's SVG drawing in its own coordinates; print uses paper colours. */
+function drawBody(d: SF.PieceDefinition, print = false): string {
   const g = d.geometry,
     p = d.parameters;
   if (p.routed) return R.draw(d, print);
@@ -1342,43 +1487,53 @@ function drawBody(d, print = false) {
   return body;
 }
 // SVG paints in array order. Keep the relative order within each group intact.
-function arrange(items, selectedIds, position) {
+function arrange<T extends { id: string }>(items: T[], selectedIds: Iterable<string>, position: string): T[] {
   const selected = new Set(selectedIds),
     chosen = items.filter(p => selected.has(p.id)),
     rest = items.filter(p => !selected.has(p.id));
   return position === 'front' ? [...rest, ...chosen] : position === 'back' ? [...chosen, ...rest] : items.slice();
 }
-function shortcut(e) {
+/** The command for a key press, or null. */
+function shortcut(e: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>): string | null {
   const key = e.key.toLowerCase();
   if (e.altKey) return null;
   if (e.ctrlKey || e.metaKey)
     return (
-      {
-        a: 'selectAll',
-        z: e.shiftKey ? 'redo' : 'undo',
-        y: 'redo',
-        d: 'duplicate',
-        s: 'save',
-        o: 'open',
-        n: 'newTrack',
-      }[key] || null
+      (
+        {
+          a: 'selectAll',
+          z: e.shiftKey ? 'redo' : 'undo',
+          y: 'redo',
+          d: 'duplicate',
+          s: 'save',
+          o: 'open',
+          n: 'newTrack',
+        } as Record<string, string>
+      )[key] || null
     );
   return (
-    {
-      r: e.shiftKey ? 'rotateBack' : 'rotate',
-      m: 'mirror',
-      f: 'fitSelection',
-      h: 'toggleSidebars',
-      delete: 'remove',
-      backspace: 'remove',
-      escape: 'escape',
-    }[key] || null
+    (
+      {
+        r: e.shiftKey ? 'rotateBack' : 'rotate',
+        m: 'mirror',
+        f: 'fitSelection',
+        h: 'toggleSidebars',
+        delete: 'remove',
+        backspace: 'remove',
+        escape: 'escape',
+      } as Record<string, string>
+    )[key] || null
   );
 }
-function animationLoop(request, cancel, render) {
+/** Calls render every frame between start() and stop(); request and cancel are e.g. requestAnimationFrame. */
+function animationLoop<H>(
+  request: (tick: (t: number) => void) => H,
+  cancel: (handle: H) => void,
+  render: (t: number) => void
+): { start(): void; stop(): void } {
   let active = false,
-    handle = null;
-  const tick = t => {
+    handle: H = null;
+  const tick = (t: number) => {
     handle = null;
     if (!active) return;
     render(t);
@@ -1397,7 +1552,12 @@ function animationLoop(request, cancel, render) {
     },
   };
 }
-function worldSegments(route, items, defs) {
+/** The lane segments of a route's sections, in world coordinates and driving direction. */
+function worldSegments(
+  route: { sections: (Pick<RouteSection, 'pieceId' | 'laneIndex' | 'reverse'> & Partial<RouteSection>)[] },
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions
+): SF.LaneSegment[] {
   const byId = new Map<string, SF.PlacedPiece>(items.map(p => [p.id, p]));
   return route.sections.flatMap(section => {
     const placement = byId.get(section.pieceId),

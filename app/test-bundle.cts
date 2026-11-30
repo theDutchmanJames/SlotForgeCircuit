@@ -7,11 +7,11 @@
 // `globals` swaps imported modules for objects the sandbox provides, so a test can stand in for them:
 //   script('local-workspace.ts', 'LocalWorkspace', { './storage-upgrade.ts': 'StorageUpgrade' })
 //   imports storage-upgrade.js as the sandbox's own StorageUpgrade (an empty object when it has none).
-const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const path: typeof import('node:path') = require('node:path');
+const { execFileSync }: typeof import('node:child_process') = require('node:child_process');
 
-const cache = new Map();
-function script(file, globalName, globals = {}) {
+const cache = new Map<string, string>();
+function script(file: string, globalName: string, globals: Record<string, string> = {}) {
   const key = JSON.stringify([file, globalName, globals]);
   if (!cache.has(key)) {
     // Plugins need esbuild's asynchronous API; a short child process keeps this function synchronous.

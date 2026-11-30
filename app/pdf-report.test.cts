@@ -1,11 +1,11 @@
 require('./pdf-node.cts');
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  path = require('node:path'),
-  P = require('./pdf-report.ts'),
-  D = require('./track-drawing.ts'),
-  I = require('./integration.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  P: typeof import('./pdf-report.ts') = require('./pdf-report.ts'),
+  D: typeof import('./track-drawing.ts') = require('./track-drawing.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts');
 const fixture = () =>
   JSON.parse(
     fs.readFileSync(
@@ -31,14 +31,14 @@ test('Routed reports preserve profile and table while rendering all slots regard
   assert.ok(out.pages >= 1);
   assert.deepEqual(raw, before);
 });
-function media(result) {
+function media(result: { bytes: ArrayBuffer }) {
   const text = Buffer.from(result.bytes).toString('latin1'),
     m = text.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);
   assert.ok(m);
   return [Number(m[1]), Number(m[2])];
 }
 test('FreeForm reports render closed circuits and unfinished drafts with the actual table', () => {
-  const F = require('./core.ts'),
+  const F: typeof import('./core.ts') = require('./core.ts'),
     s = F.Routed.settings({ laneCount: 4, constructionMode: 'table' });
   for (const model of [
     F.FreeForm.oval(s),
@@ -69,7 +69,7 @@ test('A short flowing-track inventory and its quantity note fit one portrait pag
       require('../integration/slotforge-timing/routed-examples/closed-flowing-track.slotforge.json')
     ),
     piece = raw.pieces[0],
-    source = raw.definitions.find(d => d.id === piece.definitionId),
+    source = raw.definitions.find((d: SF.PieceDefinition) => d.id === piece.definitionId),
     copy = { ...source, id: 'routed:pdf-copy', name: 'Connecting curve' };
   raw.definitions.push(copy);
   piece.definitionId = copy.id;
@@ -94,7 +94,7 @@ test('PDF export defaults to portrait A4, with an explicit landscape option', ()
 });
 test('Long parts lists paginate instead of shrinking to unreadable text', () => {
   const raw = fixture(),
-    source = raw.definitions.find(d => d.parameters.type === 'straight');
+    source = raw.definitions.find((d: SF.PieceDefinition) => d.parameters.type === 'straight');
   raw.definitions = [];
   raw.pieces = [];
   for (let i = 0; i < 100; i++) {
@@ -163,16 +163,16 @@ test('Height-aware PDF exports preserve the source and paginate bridge notes', (
 });
 
 test('Invalid FreeForm PDF inventory labels unavailable lengths instead of zero millimetres', () => {
-  const F = require('./core.ts'),
+  const F: typeof import('./core.ts') = require('./core.ts'),
     loaded = globalThis.jspdf,
     ActualPDF = loaded.jsPDF,
-    texts = [];
+    texts: unknown[] = [];
   // pdf-report.js reaches the library through window.jspdf; record every text it writes.
   globalThis.jspdf = {
-    jsPDF: function (options) {
+    jsPDF: function (options: Record<string, any>) {
       const doc = new ActualPDF(options),
         write = doc.text;
-      doc.text = function (text, ...args) {
+      doc.text = function (text: string | string[], ...args: unknown[]) {
         texts.push(...[text].flat(Infinity));
         return write.call(this, text, ...args);
       };

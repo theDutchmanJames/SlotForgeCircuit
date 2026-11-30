@@ -1,8 +1,9 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
-  P = require('./power.ts');
-const def = (id, parameters) => F.validateDefinition({ id, name: id, family: 'test', parameters });
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  P: typeof import('./power.ts') = require('./power.ts');
+const def = (id: string, parameters: SF.PieceParameters) =>
+  F.validateDefinition({ id, name: id, family: 'test', parameters });
 const straight = def('test:straight', {
     type: 'straight',
     lengthMm: 345,
@@ -92,7 +93,10 @@ test('the metre rule, routed conductors and custom limits', () => {
   const custom = P.analyse(net, items, defs, { ...power, rules: { maxMetres: 30, maxJoints: null } });
   assert.equal(custom.state, 'ok');
   // Routed Wood: no joint rule; braid about 30 m, copper tape much less.
-  const routed = q => ({ ...q, parameters: { ...q.parameters, routed: { conductor: 'tape' } } });
+  const routed = (q: SF.PieceDefinition) => ({
+    ...q,
+    parameters: { ...q.parameters, routed: { conductor: 'tape' } as SF.RoutedProfile },
+  });
   const tapeDefs = { [straight.id]: routed(straight), [curve.id]: routed(curve) };
   assert.equal(P.kind(items, tapeDefs), 'tape');
   assert.deepEqual(P.analyse(net, items, tapeDefs, power).rules, { maxMetres: 6, maxJoints: null });

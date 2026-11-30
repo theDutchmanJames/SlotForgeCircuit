@@ -1,11 +1,13 @@
-const { parentPort, workerData } = require('node:worker_threads'),
-  store = require('./sqlite-store.cts');
+import type { SqliteStoreModule } from './sqlite-store.cts';
+import type { WorkerRequest, WorkerReply } from './disk-store.cts';
+const { parentPort, workerData }: typeof import('node:worker_threads') = require('node:worker_threads'),
+  store: SqliteStoreModule = require('./sqlite-store.cts');
 let queue = Promise.resolve(),
   waiting = 0;
-parentPort.on('message', message => {
+parentPort.on('message', (message: WorkerRequest) => {
   waiting++;
   queue = queue.then(async () => {
-    let reply;
+    let reply: WorkerReply;
     try {
       reply = { id: message.id, value: await store.run(workerData.directory, message.method, message.args) };
     } catch (e) {

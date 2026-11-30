@@ -1,12 +1,13 @@
 import * as F from './core.ts';
 import * as I from './integration.ts';
 
-function build(raw) {
+/** Everything the exports need from a layout: the prepared layout, pieces, routes, inventory and totals. */
+function build(raw: any) {
   const layout = I.prepare(raw),
     clean = F.validateLayout(layout),
     pieces = clean.pieces,
     definitions = clean.definitions,
-    inventory = new Map<any, any>();
+    inventory = new Map<string, { d: SF.PieceDefinition; count: number }>();
   let roads = 0,
     borders = 0,
     references = 0,
@@ -51,7 +52,14 @@ function build(raw) {
     },
   };
 }
-async function resolveSource(choice, current, getSaved) {
+/** What to export a track from. */
+export type TrackExportModel = ReturnType<typeof build>;
+/** The track to export: 'current' (the open track) or 'saved:<id>' (a Track Library design). */
+async function resolveSource(
+  choice: string,
+  current: () => any,
+  getSaved: (id: string) => Promise<{ layout?: any } | null | undefined>
+): Promise<TrackExportModel> {
   if (choice === 'current') return build(current());
   if (typeof choice === 'string' && choice.startsWith('saved:') && choice.length > 6) {
     const record = await getSaved(choice.slice(6));
@@ -60,10 +68,13 @@ async function resolveSource(choice, current, getSaved) {
   }
   throw Error('Choose a track to export.');
 }
-function filename(title) {
+function filename(title: string): string {
   return (title || 'Track').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').slice(0, 90) || 'Track';
 }
-function portableJSON(raw, maxBytes = 5 * 1024 * 1024) {
+function portableJSON(
+  raw: any,
+  maxBytes = 5 * 1024 * 1024
+): { text: string; bytes: number; geometryIncluded: boolean } {
   if (!Number.isInteger(maxBytes) || maxBytes < 1) throw Error('Invalid JSON export size limit.');
   const layout = I.prepare(raw);
   let text = JSON.stringify(layout, null, 2),
@@ -82,16 +93,17 @@ function portableJSON(raw, maxBytes = 5 * 1024 * 1024) {
     );
   return { text, bytes, geometryIncluded };
 }
-function pieceLength(d) {
+/** Centreline length of one piece, or null where it has no measured slot length. */
+function pieceLength(d: SF.PieceDefinition): number | null {
   return d.parameters.foldOverride ||
     d.parameters.type === 'reference' ||
     (d.parameters.type === 'freeform' && !d.geometry.valid)
     ? null
     : d.geometry.centrelineLengthMm;
 }
-function csv(model) {
-  const quote = s => '"' + String(s).replaceAll('"', '""') + '"',
-    safe = s => (/^(?:\s*[=+@-]|[\t\r\n])/.test(String(s)) ? "'" + s : s);
+function csv(model: Pick<TrackExportModel, 'inventory'>): string {
+  const quote = (s: unknown) => '"' + String(s).replaceAll('"', '""') + '"',
+    safe = (s: unknown) => (/^(?:\s*[=+@-]|[\t\r\n])/.test(String(s)) ? "'" + s : s);
   const rows = [
     ['Piece', 'Product code', 'Pack', 'Quantity', 'Type', 'Centreline mm per piece', 'Measurement basis'],
     ...model.inventory.map(({ d, count }) => [

@@ -1,10 +1,19 @@
 import * as TableBoards from './table-boards.ts';
 import * as TableShape from './table-shape.ts';
 import * as TableStockUI from './table-stock-ui.ts';
+import type { Board, BoardShape } from './table-boards.ts';
+import type { StockSettings } from './table-stock.ts';
+import type { SpaceGuide } from './core.ts';
+
+/** The table the designer starts from: its size, and its shape if it has one. */
+export type TableGuide = { lengthMm: number; widthMm: number; x?: number; y?: number; shape?: SF.TableShape };
+/** Called with the finished board table and its outer size. */
+export type TableCommit = (shape: BoardShape, extent: { lengthMm: number; widthMm: number }) => void;
 
 const B = TableBoards,
   NS = 'http://www.w3.org/2000/svg';
-function open(guide, commit, track = '') {
+/** `track`: the circuit as SVG markup, drawn under the boards for reference. */
+function open(guide: TableGuide, commit: TableCommit, track = '') {
   const dialog = document.createElement('dialog');
   dialog.className = 'table-designer';
   dialog.innerHTML = `<div class="dialog-heading"><div><span class="eyebrow">TABLE DESIGNER</span><h2>Build your table from boards</h2></div><button class="btn" data-action="cancel" type="button">Cancel</button></div><p>Size your boards, drag them together, then split boards into transport panels. The circuit stays in place.</p><div class="table-designer-grid"><section><div class="table-designer-tools"><button class="btn primary" data-action="add" type="button">＋ Board</button><button class="btn" data-action="stock" type="button">Splits &amp; stock sheets…</button><button class="btn" data-action="undo" type="button">Undo</button><label><input type="checkbox" data-field="snap" checked> Snap edges</label><label><input type="checkbox" data-field="track" checked> Show track</label></div><svg class="table-designer-canvas" aria-label="Drag boards to arrange your table" tabindex="0"></svg><p class="fine">Drag an unlocked board. Shift bypasses snapping. Rotate turns a board by 90°. Dimensions are millimetres; the track is only a reference overlay.</p><ul class="table-board-issues" aria-live="polite"></ul></section><section class="table-board-properties"><label class="field">Selected board<select data-field="board"></select></label><label class="field">Board name<input data-field="name" maxlength="80"></label><div class="form-grid">${[
@@ -21,18 +30,19 @@ function open(guide, commit, track = '') {
       ''
     )}</div><label class="table-board-lock"><input type="checkbox" data-field="locked"> Lock this board</label><div class="table-designer-tools"><button type="button" class="btn" data-action="apply">Apply dimensions</button><button type="button" class="btn" data-action="rotate">Rotate 90°</button><button type="button" class="btn" data-action="duplicate">Duplicate</button><button type="button" class="btn danger" data-action="remove">Remove</button></div><details open><summary>Split into transport panels</summary><label class="field">Cut direction<select data-field="axis"><option value="x">Vertical cut · distance from left</option><option value="y">Horizontal cut · distance from top</option></select></label><label class="field">Cut position · mm<input data-field="cut" type="number" min="10" step="any"></label><button class="btn" type="button" data-action="split">Split selected board</button><p class="fine">A straight split makes two panels with an exact shared edge. Cut position is measured inside the selected board. No kerf is subtracted.</p></details></section></div><p class="error" role="alert"></p><div class="dialog-actions"><span class="fine table-board-count"></span><button class="btn primary" type="button" data-action="save">Use this table</button></div>`;
   document.body.append(dialog);
-  const $ = selector => dialog.querySelector(selector),
-    field = id => $('[data-field="' + id + '"]'),
-    canvas = $('svg'),
+  const $ = <E extends Element = HTMLElement>(selector: string) => dialog.querySelector(selector) as E,
+    // The fields are inputs and selects; typed as inputs so .value, .checked and .disabled check.
+    field = (id: string) => $<HTMLInputElement>('[data-field="' + id + '"]'),
+    canvas = $<SVGSVGElement>('svg'),
     error = $('.error'),
     ids = () => globalThis.crypto.randomUUID();
-  let boards = guide.shape?.type === 'boards' ? structuredClone(guide.shape.boards) : seed(guide),
+  let boards: Board[] = guide.shape?.type === 'boards' ? structuredClone(guide.shape.boards) : seed(guide),
     selected = boards[0].id,
-    history = [],
-    drag = null,
-    view = null,
-    planning = guide.shape?.planning ? structuredClone(guide.shape.planning) : undefined;
-  const shape = () => ({ type: 'boards', version: 1, boards, ...(planning ? { planning } : {}) }),
+    history: string[] = [],
+    drag: { id: string; point: number[]; before: string; original: Board } | null = null,
+    view: number[] | null = null,
+    planning: StockSettings | undefined = guide.shape?.planning ? structuredClone(guide.shape.planning) : undefined;
+  const shape = () => ({ type: 'boards' as const, version: 1 as const, boards, ...(planning ? { planning } : {}) }),
     board = () => boards.find(b => b.id === selected),
     validate = () => {
       const size = B.extent(boards);
@@ -40,16 +50,16 @@ function open(guide, commit, track = '') {
         throw Error('The complete table must fit within 50,000 × 50,000 mm.');
       return B.validate(shape(), size.lengthMm, size.widthMm);
     };
-  function seed(g) {
+  function seed(g: TableGuide): Board[] {
     if (!g.shape)
       return [{ id: ids(), name: 'Panel 1', x: 0, y: 0, lengthMm: g.lengthMm, widthMm: g.widthMm, locked: false }];
-    const poly = TableShape.polygon({ ...g, x: 0, y: 0 }),
+    const poly = TableShape.polygon({ ...g, x: 0, y: 0 } as SpaceGuide),
       xs = [...new Set(poly.map(p => p[0]))].sort((a, b) => a - b),
       ys = [...new Set(poly.map(p => p[1]))].sort((a, b) => a - b),
-      list = [];
+      list: Board[] = [];
     for (let i = 1; i < xs.length; i++)
       for (let j = 1; j < ys.length; j++)
-        if (TableShape.contains({ ...g, x: 0, y: 0 }, [(xs[i] + xs[i - 1]) / 2, (ys[j] + ys[j - 1]) / 2]))
+        if (TableShape.contains({ ...g, x: 0, y: 0 } as SpaceGuide, [(xs[i] + xs[i - 1]) / 2, (ys[j] + ys[j - 1]) / 2]))
           list.push({
             id: ids(),
             name: 'Panel ' + (list.length + 1),
@@ -64,12 +74,12 @@ function open(guide, commit, track = '') {
   function snapshot() {
     return JSON.stringify({ boards, planning });
   }
-  function restore(value) {
+  function restore(value: string) {
     const state = JSON.parse(value);
     boards = state.boards;
     planning = state.planning;
   }
-  function mutate(fn) {
+  function mutate(fn: () => void) {
     const before = snapshot();
     try {
       fn();
@@ -89,9 +99,10 @@ function open(guide, commit, track = '') {
       return false;
     }
   }
-  function node(tag, attrs, parent = canvas) {
+  function node(tag: string, attrs: Record<string, string | number>, parent: Element = canvas) {
     const n = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    // setAttribute turns the numbers into text.
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v as string);
     parent.append(n);
     return n;
   }
@@ -104,7 +115,7 @@ function open(guide, commit, track = '') {
     }
     canvas.replaceChildren();
     const u = Math.max(view[2] / Math.max(canvas.clientWidth, 1), view[3] / Math.max(canvas.clientHeight, 1));
-    for (const [b, i] of boards.map((b, i) => [b, i])) {
+    for (const [b, i] of boards.map((b, i) => [b, i] as const)) {
       const group = node('g', { 'data-board': b.id });
       node(
         'rect',
@@ -165,15 +176,17 @@ function open(guide, commit, track = '') {
       field('board').append(option);
     }
     field('board').value = b.id;
-    for (const k of ['name', 'x', 'y', 'lengthMm', 'widthMm']) {
-      field(k).value = b[k];
+    for (const k of ['name', 'x', 'y', 'lengthMm', 'widthMm'] as const) {
+      field(k).value = b[k] as string; // the input shows the number as text
       field(k).disabled = b.locked;
     }
     field('locked').checked = b.locked;
-    for (const a of ['apply', 'rotate', 'split']) $('[data-action="' + a + '"]').disabled = b.locked;
-    $('[data-action="remove"]').disabled = b.locked || boards.length === 1;
-    $('[data-action="undo"]').disabled = !history.length;
-    field('cut').value = Number((b[field('axis').value === 'x' ? 'lengthMm' : 'widthMm'] / 2).toFixed(3));
+    for (const a of ['apply', 'rotate', 'split']) $<HTMLButtonElement>('[data-action="' + a + '"]').disabled = b.locked;
+    $<HTMLButtonElement>('[data-action="remove"]').disabled = b.locked || boards.length === 1;
+    $<HTMLButtonElement>('[data-action="undo"]').disabled = !history.length;
+    field('cut').value = Number(
+      (b[field('axis').value === 'x' ? 'lengthMm' : 'widthMm'] / 2).toFixed(3)
+    ) as unknown as string;
     const notes = B.issues(shape());
     if (planning) {
       const plan = B.Stock.pack(boards, planning);
@@ -198,7 +211,7 @@ function open(guide, commit, track = '') {
       boards.length + ' panels · ' + ex.lengthMm.toFixed(1) + ' × ' + ex.widthMm.toFixed(1) + ' mm';
     drawing();
   }
-  const actions = {
+  const actions: Record<string, () => unknown> = {
     stock: () => {
       try {
         if (!actions.apply()) return;
@@ -253,7 +266,7 @@ function open(guide, commit, track = '') {
         const b = board();
         if (b.locked) return;
         b.name = field('name').value;
-        for (const k of ['x', 'y', 'lengthMm', 'widthMm'])
+        for (const k of ['x', 'y', 'lengthMm', 'widthMm'] as const)
           b[k] = field(k).value.trim() === '' ? NaN : Number(field(k).value);
       }),
     rotate: () =>
@@ -270,7 +283,7 @@ function open(guide, commit, track = '') {
     split: () =>
       mutate(() => {
         const b = board(),
-          pair = B.split(b, field('axis').value, Number(field('cut').value), [ids(), ids()]);
+          pair = B.split(b, field('axis').value as 'x' | 'y', Number(field('cut').value), [ids(), ids()]);
         boards.splice(boards.indexOf(b), 1, ...pair);
         selected = pair[0].id;
       }),
@@ -279,7 +292,7 @@ function open(guide, commit, track = '') {
         let proposed = boards;
         if (!board().locked) {
           const b = { ...board(), name: field('name').value };
-          for (const k of ['x', 'y', 'lengthMm', 'widthMm'])
+          for (const k of ['x', 'y', 'lengthMm', 'widthMm'] as const)
             b[k] = field(k).value.trim() === '' ? NaN : Number(field(k).value);
           proposed = boards.map(q => (q.id === b.id ? b : q));
           const extent = B.extent(proposed);
@@ -311,18 +324,18 @@ function open(guide, commit, track = '') {
       board().locked = field('locked').checked;
     });
   field('axis').onchange = () => {
-    field('cut').value = board()[field('axis').value === 'x' ? 'lengthMm' : 'widthMm'] / 2;
+    field('cut').value = (board()[field('axis').value === 'x' ? 'lengthMm' : 'widthMm'] / 2) as unknown as string;
     drawing(false);
   };
   field('cut').oninput = () => drawing(false);
   field('track').onchange = () => drawing(false);
-  function point(e) {
+  function point(e: PointerEvent) {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(canvas.getScreenCTM().inverse());
     return [p.x, p.y];
   }
   canvas.onpointerdown = e => {
     if (e.button !== 0) return;
-    const id = e.target.closest('[data-board]')?.dataset.board;
+    const id = (e.target as Element).closest<SVGElement>('[data-board]')?.dataset.board;
     if (!id) return;
     selected = id;
     render();
@@ -346,7 +359,7 @@ function open(guide, commit, track = '') {
     boards[boards.findIndex(b => b.id === drag.id)] = next;
     drawing(false);
   };
-  function end(cancel) {
+  function end(cancel: boolean) {
     if (!drag) return;
     if (cancel) restore(drag.before);
     else if (drag.before !== snapshot()) {

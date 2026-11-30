@@ -1,16 +1,17 @@
+import type { Artwork, PackPiece, PieceOptions, Product, ProductComponent, Source } from './pack-types.d.ts';
 // Design catalogue authoring only. No editor or plugin runtime is implemented.
 const fs = require('node:fs'),
   path = require('node:path'),
-  G = require('./geometry.ts');
+  G: typeof import('./geometry.ts') = require('./geometry.ts');
 const root = path.resolve(__dirname, '../policar');
 fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
-const pieces = [],
-  products = [],
-  art = new Map(),
+const pieces: PackPiece[] = [],
+  products: Product[] = [],
+  art = new Map<string, Artwork>(),
   W = 179,
   S = 90,
   B = 60;
-const sources = [
+const sources: Source[] = [
   {
     id: 'geometry-2023',
     title: 'Policar dimensional flyer, March 2023',
@@ -39,17 +40,17 @@ const sources = [
 ];
 const P = G.path,
   E = G.attrs,
-  pt = (r, a) => G.pt(r, (a * Math.PI) / 180),
-  arc = (r, a) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${pt(r, a)}`;
-const rect = (x, y, w, h, fill, stroke = 'none', rx = 0) =>
+  pt = (r: number, a: number) => G.pt(r, (a * Math.PI) / 180),
+  arc = (r: number, a: number) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${pt(r, a)}`;
+const rect = (x: number, y: number, w: number, h: number, fill: string, stroke = 'none', rx = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${rx}"/>`;
-const text = (x, y, s, size = 14, color = '#e8e6e1') =>
+const text = (x: number, y: number, s: string, size = 14, color = '#e8e6e1') =>
   `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-family="Segoe UI,sans-serif">${E(s)}</text>`;
 const grain =
   '<defs><pattern id="pc-grain" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#181a1c"/><path d="M .5 1 l 1 -.4 M 3 4 l 1.2 .6 M 5 1 l -.5 1" stroke="#3a3c3e" stroke-width=".65"/><circle cx="1" cy="5" r=".5" fill="#090a0b"/></pattern></defs>';
-const surface = d => P(d, 'url(#pc-grain)', '#51555a', 0.8);
-const rail = d => P(d, 'none', '#777f84', 10) + P(d, 'none', '#d2d5d7', 7.4) + P(d, 'none', '#050708', 2.8);
-function road(p) {
+const surface = (d: string) => P(d, 'url(#pc-grain)', '#51555a', 0.8);
+const rail = (d: string) => P(d, 'none', '#777f84', 10) + P(d, 'none', '#d2d5d7', 7.4) + P(d, 'none', '#050708', 2.8);
+function road(p: SF.PieceParameters): Artwork {
   const g = G.derive(p);
   let body = surface(g.outlineSvgPath);
   for (const l of g.lanePaths) body += rail(l.d);
@@ -62,7 +63,7 @@ function road(p) {
 }
 const straight = (L = 358, count = 2) =>
   road({ type: 'straight', lengthMm: L, widthMm: count === 1 ? 89.5 : W, laneCount: count, laneSpacingMm: S });
-function border(p) {
+function border(p: SF.PieceParameters): Artwork {
   const g = G.derive(p);
   let body = surface(g.outlineSvgPath);
   const d =
@@ -72,7 +73,7 @@ function border(p) {
   body += P(d, 'none', '#090a0b', 5) + P(d, 'none', '#41464b', 1.4);
   return { body, bounds: g.boundsMm };
 }
-function add(id, name, category, v, opts: Record<string, any> = {}) {
+function add(id: string, name: string, category: string, v: Artwork, opts: PieceOptions = {}) {
   const params = opts.params,
     geometry = params
       ? {
@@ -151,7 +152,7 @@ for (const [id, L, count] of [
   ['P024', 61.4, 2],
   ['P091', 179, 1],
   ['P092', 61.4, 1],
-]) {
+] as [string, number, number][]) {
   const p = { type: 'straight', lengthMm: L, widthMm: count === 1 ? 89.5 : W, laneCount: count, laneSpacingMm: S };
   add(id, `${count === 1 ? 'Single-lane' : 'Two-lane'} straight · ${L} mm`, 'Straights', road(p), {
     params: p,
@@ -189,8 +190,8 @@ for (const [id, r, a, qty] of [
 for (const [id, L] of [
   ['P002', 179],
   ['P061', 61.4],
-]) {
-  const p = { type: 'straight-border', lengthMm: L, widthMm: B, side: 'outer' };
+] as [string, number][]) {
+  const p: SF.PieceParameters = { type: 'straight-border', lengthMm: L, widthMm: B, side: 'outer' };
   add(id, `Straight border · ${L} mm`, 'Straight borders', border(p), {
     params: p,
     qty: 6,
@@ -209,7 +210,7 @@ for (const [r, innerId, outerId] of [
   for (const [id, side] of [
     [innerId, 'inner'],
     [outerId, 'outer'],
-  ]) {
+  ] as [string, 'inner' | 'outer'][]) {
     const roadInner = 89.5 + (r - 1) * W,
       a = r === 5 || id === 'P058' ? 11.25 : 22.5,
       ri = side === 'inner' ? roadInner - B : roadInner + W,
@@ -333,7 +334,7 @@ add('P098', 'Dead-strip straight with cables · 179 mm', 'Timing and power', dea
   dimensions: { roadLengthMm: 179, roadWidthMm: W },
   notes: ['Slot interruptions and cable exits illustrated. Cable envelope and sensing breaks not fully dimensioned.'],
 });
-function device(lanes, counter) {
+function device(lanes: number, counter: boolean) {
   let body = '';
   for (let i = 0; i < lanes / 2; i++)
     body += `<g transform="translate(0 ${i * W})">${(counter ? deadStrip() : straight(179)).body}</g>`;
@@ -350,7 +351,7 @@ for (const [id, lanes, counter, name] of [
   ['P016', 4, false, 'Analogue powerbase · lanes 3–4'],
   ['P096', 2, true, 'Bluetooth lap counter · 2 lanes'],
   ['P097', 4, true, 'Bluetooth lap counter · 4 lanes'],
-])
+] as [string, number, boolean, string][])
   add(id, name, 'Timing and power', device(lanes, counter), {
     qty: 1,
     kind: 'assembly',
@@ -429,7 +430,7 @@ for (const [id, name, qty, shape] of [
   ['P074', 'Straight locking clip', 10, 1],
   ['P075', 'Curve locking clip', 10, 2],
   ['P076', 'Intersection locking clip', 20, 3],
-]) {
+] as [string, string, number, number][]) {
   let d =
     shape === 3
       ? 'M 20 0 H 40 V 20 H 60 V 40 H 40 V 60 H 20 V 40 H 0 V 20 H 20 Z'
@@ -493,8 +494,8 @@ const pack = {
   precisionPolicy: {
     illustrationsAreNotGeometry: true,
     exactFitAllowed: false,
-    unknownLength: null,
-    unknownCount: null,
+    unknownLength: null as null,
+    unknownCount: null as null,
     nominalLengthsMustBeLabelled: true,
   },
   outstanding: [
@@ -526,7 +527,7 @@ fs.copyFileSync(
   path.resolve(__dirname, '../../designs/slotforge-reference.css'),
   path.join(root, 'slotforge-reference.css')
 );
-function fit(v, x, y, w, h) {
+function fit(v: Artwork, x: number, y: number, w: number, h: number) {
   const [bx, by, bw, bh] = v.bounds,
     k = Math.min(w / (bw + 56), h / (bh + 56));
   return `<g transform="translate(${x + (w - bw * k) / 2} ${y + (h - bh * k) / 2}) scale(${k}) translate(${-bx} ${-by})">${v.body}</g>`;
@@ -595,7 +596,7 @@ fs.writeFileSync(
   `<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="${Math.ceil(pieces.length / 5) * 220 + 70}">${grain}${contact}</svg>`
 );
 const groups = [...new Set(pieces.map(p => p.category))];
-const cards = g =>
+const cards = (g: string) =>
   pieces
     .filter(p => p.category === g)
     .map(

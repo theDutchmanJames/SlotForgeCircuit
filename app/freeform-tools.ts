@@ -1,19 +1,42 @@
 import * as F from './core.ts';
 import * as T from './design-tools.ts';
+// worldSegments() falls back to each lane's own length when a section has none.
+import type { RouteSection } from './core.ts';
+import type { FreeformModel } from './freeform.ts';
+import type { Vec } from './routed-spline.ts';
+
+/** An anchor inserted by ramp(): span nodeId was split at t, and newNodeId starts the second part. */
+export interface StretchSplit {
+  nodeId: string;
+  t: number;
+  newNodeId: string;
+}
+/** A cubic fitted to part of a slot (fitPolyline()); start and end are fractions of the slot's length. */
+export interface FittedCurve {
+  c: Vec[];
+  start: number;
+  end: number;
+  error: number;
+}
+/** A position on a FreeForm design: span nodeId at parameter t. */
+export interface FreeformMark {
+  nodeId: string;
+  t: number;
+}
 
 const FF = F.FreeForm,
   S = F.Routed.Spline,
-  clone = v => structuredClone(v),
-  sub = (a, b) => a.map((v, i) => v - b[i]),
-  add = (a, b) => a.map((v, i) => v + b[i]),
-  mul = (a, t) => a.map(v => v * t),
-  len = p => Math.hypot(...p),
-  unit = p => mul(p, 1 / (len(p) || 1));
-function span(model, start, end) {
+  clone = <V>(v: V): V => structuredClone(v),
+  sub = (a: Vec, b: Vec) => a.map((v, i) => v - b[i]),
+  add = (a: Vec, b: Vec) => a.map((v, i) => v + b[i]),
+  mul = (a: Vec, t: number) => a.map(v => v * t),
+  len = (p: Vec) => Math.hypot(...p),
+  unit = (p: Vec) => mul(p, 1 / (len(p) || 1));
+function span(model: FreeformModel, start: string, end: string): number[] {
   const first = model.nodes.findIndex(n => n.id === start),
     last = model.nodes.findIndex(n => n.id === end);
   if (first < 0 || last < 0 || first === last) throw Error('Choose distinct start and finish anchors.');
-  const indices = [];
+  const indices: number[] = [];
   for (let i = first; i !== last; i = (i + 1) % model.nodes.length) {
     if (!model.closed && i === model.nodes.length - 1) throw Error('Finish must follow start on an open drawing.');
     if (model.nodes[i].locked || model.nodes[(i + 1) % model.nodes.length].locked)
@@ -23,7 +46,18 @@ function span(model, start, end) {
   }
   return indices;
 }
-function spacing(model, profile, start, end, { mode, spacingMm, peak = 0.5, transition = 0.5 }) {
+function spacing(
+  model: FreeformModel,
+  profile: SF.RoutedProfile,
+  start: string,
+  end: string,
+  {
+    mode,
+    spacingMm,
+    peak = 0.5,
+    transition = 0.5,
+  }: { mode: string; spacingMm: number; peak?: number; transition?: number }
+) {
   if (model.laneCount < 2) throw Error('Generate at least two lanes before adjusting spacing.');
   const m = clone(model),
     indices = span(m, start, end),
@@ -57,7 +91,7 @@ function spacing(model, profile, start, end, { mode, spacingMm, peak = 0.5, tran
   if (!d.geometry.valid) throw Error(d.geometry.issues.map(i => i.message).join(' '));
   return { model: m, lengthMm: total };
 }
-function smooth(model, ids) {
+function smooth(model: FreeformModel, ids: string[]): FreeformModel {
   const m = clone(model);
   if (!ids.length) throw Error('Select the joins to smooth.');
   for (const id of ids) {
@@ -76,11 +110,11 @@ function smooth(model, ids) {
   }
   return FF.validate(m);
 }
-function ramp(model, profile, start, end, z0, z1) {
+function ramp(model: FreeformModel, profile: SF.RoutedProfile, start: string, end: string, z0: number, z1: number) {
   if (![z0, z1].every(z => Number.isFinite(z) && Math.abs(z) <= 5000)) throw Error('Heights must be within ±5,000 mm.');
   let m = clone(model),
     indices = span(m, start, end);
-  const splits = [];
+  const splits: StretchSplit[] = [];
   const ids = indices.map(i => m.nodes[i].id);
   for (const id of ids) {
     let i = m.nodes.findIndex(n => n.id === id),
@@ -102,7 +136,7 @@ function ramp(model, profile, start, end, z0, z1) {
   const lengths = indices.map(i => S.arcMeasure(FF.controls(m, i)).length),
     total = lengths.reduce((a, b) => a + b, 0);
   let distance = 0;
-  const ease = t => t * t * (3 - 2 * t);
+  const ease = (t: number) => t * t * (3 - 2 * t);
   for (const [j, i] of indices.entries()) {
     m.nodes[i].heightMm = z0 + (z1 - z0) * ease(distance / total);
     distance += lengths[j];
@@ -127,9 +161,9 @@ function ramp(model, profile, start, end, z0, z1) {
   }
   return { model: FF.validate(m), splits, maxGradientPct: max, lengthMm: total };
 }
-function fitPolyline(s, tolerance = 0.1) {
-  const out = [];
-  function fit(lo, hi, depth) {
+function fitPolyline(s: SF.LaneSegment, tolerance = 0.1): FittedCurve[] {
+  const out: FittedCurve[] = [];
+  function fit(lo: number, hi: number, depth: number) {
     const points = s.points,
       a = points[lo],
       b = points[hi],
@@ -176,7 +210,7 @@ function fitPolyline(s, tolerance = 0.1) {
   fit(0, s.points.length - 1, 0);
   return out;
 }
-function convert(items, defs) {
+function convert(items: SF.PlacedPiece[], defs: SF.Definitions) {
   const roads = items.filter(p => defs[p.definitionId].geometry.lanePaths.length);
   if (!roads.length || roads.length !== items.length)
     throw Error(
@@ -202,7 +236,9 @@ function convert(items, defs) {
     throw Error(
       'Conversion supports ordinary routed sections. Reset local spacing and fold overrides before converting.'
     );
-  const keys = Object.keys(base).filter(k => !['constructionMode', 'innerClearanceMm', 'outerClearanceMm'].includes(k));
+  const keys = Object.keys(base).filter(
+    k => !['constructionMode', 'innerClearanceMm', 'outerClearanceMm'].includes(k)
+  ) as (keyof SF.RoutedProfile)[];
   if (order.some(({ d }) => keys.some(k => d.parameters.routed[k] !== base[k])))
     throw Error('Sections must share lane spacing and construction settings before conversion.');
   const elevation = F.Elevation.settings(order[0].p.elevation, base.boardThicknessMm);
@@ -218,23 +254,27 @@ function convert(items, defs) {
   m.elevation = { ...elevation, startMm: 0, endMm: 0 };
   const profile = F.Routed.settings({ ...base, constructionMode: 'table' });
   let lane = 0,
-    lastEnd = null,
-    firstHeight = null,
+    lastEnd: SF.Point = null,
+    firstHeight: number = null,
     maxError = 0,
     oldLengthMm = 0;
-  const curves = [];
+  const curves: (FittedCurve & { z0: number; z1: number })[] = [];
   for (const { p, entry, d } of order) {
     const port = F.ports(p, defs)[entry];
     if (lastEnd) {
       lane = port.lanes.findIndex(q => F.dist(q, lastEnd) < 0.15);
       if (lane < 0) throw Error('Slots do not match at a connection.');
     }
-    const seg = F.worldSegments({ sections: [{ pieceId: p.id, laneIndex: lane, reverse: !!entry }] }, [p], defs)[0],
+    const seg = F.worldSegments(
+        { sections: [{ pieceId: p.id, laneIndex: lane, reverse: !!entry } as RouteSection] },
+        [p],
+        defs
+      )[0],
       e = F.Elevation.settings(p.elevation, profile.boardThicknessMm),
       z0 = entry ? e.endMm : e.startMm,
       z1 = entry ? e.startMm : e.endMm;
     oldLengthMm += seg.lengthMm || d.geometry.lanePaths[lane].lengthMm;
-    let fitted = [];
+    let fitted: FittedCurve[] = [];
     if (seg.type === 'line') {
       const delta = sub(seg.to, seg.from);
       fitted = [
@@ -313,7 +353,7 @@ function convert(items, defs) {
     definition = FF.definition(model, profile);
   return { model, profile, definition, maxErrorMm: maxError, oldLengthMm };
 }
-function remapMark(mark, splits = []) {
+function remapMark(mark: FreeformMark | null, splits: StretchSplit[] = []): FreeformMark | null {
   let result = mark ? clone(mark) : null;
   for (const split of splits)
     if (result?.nodeId === split.nodeId)

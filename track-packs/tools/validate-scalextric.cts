@@ -1,16 +1,17 @@
+import type { CheckResult, TrackPack } from './pack-types.d.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
-  G = require('./geometry.ts');
+  G: typeof import('./geometry.ts') = require('./geometry.ts');
 const root = path.resolve(__dirname, '../scalextric-sport-digital'),
-  pack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
-  checks = [];
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`);
-function check(name, fn) {
+  pack: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
+  checks: CheckResult[] = [];
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`);
+function check(name: string, fn: () => void) {
   fn();
   checks.push({ name, result: 'passed' });
 }
-const find = id => pack.pieces.find(p => p.id === 'scalextric:' + id);
+const find = (id: string) => pack.pieces.find(p => p.id === 'scalextric:' + id);
 check('All catalogue assets and source references resolve', () => {
   const ids = new Set(pack.pieces.map(p => p.id)),
     sources = new Set(pack.sources.map(s => s.id));

@@ -1,12 +1,13 @@
 // Geometry authoring utilities, not an application/editor.
 // Coordinates are mm; +x right, +y down. Curves turn clockwise for positive angles.
-const n = v => Number(v.toFixed(6));
-const pt = (r, t) => [n(r * Math.sin(t)), n(-r * Math.cos(t))];
-const attrs = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
-function positive(v, name) {
+const n = (v: number) => Number(v.toFixed(6));
+const pt = (r: number, t: number): SF.Point => [n(r * Math.sin(t)), n(-r * Math.cos(t))];
+const attrs = (s: unknown) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
+function positive(v: number, name: string) {
   if (!Number.isFinite(v) || v <= 0) throw Error(`${name} must be a positive finite number`);
 }
-function resolve(input) {
+/** The parameters with explicit lane offsets (from laneCount and laneSpacingMm). */
+function resolve(input: SF.PieceParameters): SF.PieceParameters {
   const p = structuredClone(input);
   if (p.type === 'reference') return p;
   if (typeof p.type !== 'string') throw Error('A dimension template type is required');
@@ -26,7 +27,7 @@ function resolve(input) {
   }
   return p;
 }
-function validate(p) {
+function validate(p: SF.PieceParameters): SF.PieceParameters {
   if (p.type === 'reference') {
     positive(p.widthMm, 'widthMm');
     positive(p.lengthMm, 'lengthMm');
@@ -67,9 +68,9 @@ function validate(p) {
   }
   return p;
 }
-function switchingPaths(p) {
+function switchingPaths(p: SF.PieceParameters): SF.AlternateLanePath[] {
   if (!p.laneChange) return [];
-  const pairs =
+  const pairs: [number, number][] =
     p.laneChange === 'both'
       ? [
           [0, 1],
@@ -84,14 +85,24 @@ function switchingPaths(p) {
       x0 = p.switchStartMm,
       x1 = p.switchEndMm,
       mid = (x0 + x1) / 2;
-    const from = [x0, y0],
-      control1 = [mid, y0],
-      control2 = [mid, y1],
-      to = [x1, y1];
+    const from: SF.Point = [x0, y0],
+      control1: SF.Point = [mid, y0],
+      control2: SF.Point = [mid, y1],
+      to: SF.Point = [x1, y1];
     // Adaptive Simpson integration of the cubic derivative gives the route
     // length without substituting the straight-line distance between slots.
-    const speed = t => Math.hypot(3 * (1 - t) ** 2 * (mid - x0) + 3 * t * t * (x1 - mid), 6 * (1 - t) * t * (y1 - y0));
-    const integrate = (a, b, fa, fm, fb, whole, epsilon, depth) => {
+    const speed = (t: number) =>
+      Math.hypot(3 * (1 - t) ** 2 * (mid - x0) + 3 * t * t * (x1 - mid), 6 * (1 - t) * t * (y1 - y0));
+    const integrate = (
+      a: number,
+      b: number,
+      fa: number,
+      fm: number,
+      fb: number,
+      whole: number,
+      epsilon: number,
+      depth: number
+    ): number => {
       const m = (a + b) / 2,
         l = speed((a + m) / 2),
         r = speed((m + b) / 2),
@@ -117,15 +128,17 @@ function switchingPaths(p) {
       switchSvgPath,
       d: `M 0 ${y0} L ${from} C ${control1} ${control2} ${to} L ${p.lengthMm} ${y1}`,
       lengthMm: x0 + switchLength + p.lengthMm - x1,
-      segments: [
-        { type: 'line', from: [0, y0], to: from, lengthMm: x0 },
-        { type: 'cubic', from, control1, control2, to, lengthMm: switchLength },
-        { type: 'line', from: to, to: [p.lengthMm, y1], lengthMm: p.lengthMm - x1 },
-      ].filter(s => s.lengthMm > 0),
+      segments: (
+        [
+          { type: 'line', from: [0, y0], to: from, lengthMm: x0 },
+          { type: 'cubic', from, control1, control2, to, lengthMm: switchLength },
+          { type: 'line', from: to, to: [p.lengthMm, y1], lengthMm: p.lengthMm - x1 },
+        ] satisfies SF.LaneSegment[]
+      ).filter(s => s.lengthMm > 0),
     };
   });
 }
-function derive(input) {
+function derive(input: SF.PieceParameters): SF.PieceGeometry {
   const p = validate(resolve(input));
   if (p.type === 'reference')
     return {
@@ -137,10 +150,10 @@ function derive(input) {
     };
   const isCurve = p.type.startsWith('curve'),
     isBorder = p.type.endsWith('border');
-  let outline,
-    paths = [],
-    bounds,
-    connectors = [];
+  let outline: string,
+    paths: SF.LanePath[] = [],
+    bounds: number[],
+    connectors: SF.Connector[] = [];
   const w = p.widthMm;
   if (!isCurve) {
     outline = `M 0 0 H ${p.lengthMm} V ${w} H 0 Z`;
@@ -157,7 +170,7 @@ function derive(input) {
       connectors = [
         { id: 'a', position: [0, w / 2], outwardAngleDeg: 180 },
         { id: 'b', position: [p.lengthMm, w / 2], outwardAngleDeg: 0 },
-      ];
+      ] as SF.Connector[];
     }
   } else {
     const r = p.innerRadiusMm,
@@ -185,7 +198,7 @@ function derive(input) {
       connectors = [
         { id: 'a', position: pt(r + w / 2, 0), outwardAngleDeg: 180 },
         { id: 'b', position: pt(r + w / 2, a), outwardAngleDeg: p.angleDeg },
-      ];
+      ] as SF.Connector[];
     }
   }
   for (const c of connectors) c.lanes = paths.map(l => ({ pathId: l.id, position: c.id === 'a' ? l.start : l.end }));
@@ -200,10 +213,12 @@ function derive(input) {
 }
 const defs =
   '<defs><pattern id="grain" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#242425"/><circle cx="1" cy="2" r=".5" fill="#363638"/><circle cx="5" cy="6" r=".45" fill="#171719"/></pattern></defs>';
-const path = (d, fill = 'none', stroke = 'none', width = 1, extra = '') =>
+const path = (d: string, fill = 'none', stroke = 'none', width = 1, extra = '') =>
   `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" ${extra}/>`;
-const rail = d => path(d, 'none', '#858b90', 10) + path(d, 'none', '#d9dbdc', 7) + path(d, 'none', '#0b0c0e', 2.8);
-function render(input) {
+const rail = (d: string) =>
+  path(d, 'none', '#858b90', 10) + path(d, 'none', '#d9dbdc', 7) + path(d, 'none', '#0b0c0e', 2.8);
+/** The piece's geometry and its SVG drawing (body). */
+function render(input: SF.PieceParameters): SF.PieceGeometry & { body: string } {
   const p = resolve(input),
     g = derive(p),
     border = p.type.endsWith('border');
@@ -241,7 +256,7 @@ function render(input) {
   for (const route of g.alternateLanePaths || []) body += rail(route.switchSvgPath);
   return { ...g, body };
 }
-function svg(body, bounds, title, description = '') {
+function svg(body: string, bounds: number[], title: string, description = ''): string {
   const [x, y, w, h] = bounds;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x - 6} ${y - 6} ${w + 12} ${h + 12}" role="img"><title>${attrs(title)}</title><desc>${attrs(description)}</desc>${defs}${body}</svg>`;
 }

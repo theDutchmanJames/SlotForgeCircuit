@@ -1,8 +1,8 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  C = require('./custom-packs.ts'),
-  F = require('./core.ts'),
-  I = require('./integration.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  C: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts');
 const base = { innerRadiusMm: 200, widthMm: 200, angleDeg: 45, laneCount: 2, laneSpacingMm: 100 };
 test('R1–R8 family shares touching road edges, equal angular spans and uniform slot spacing', () => {
   let previous;
@@ -67,7 +67,7 @@ test('Reference pieces preserve artwork, transformations and unknown lengths acr
   assert.equal(F.inSelectionBox(p, d, [0, 0], [1000, 1000]), true);
 });
 test('Reference placement cannot supply missing connectors or change existing lane identities', () => {
-  const fs = require('node:fs'),
+  const fs: typeof import('node:fs') = require('node:fs'),
     raw = JSON.parse(
       fs.readFileSync(
         require('node:path').join(__dirname, '../integration/slotforge-timing/v1-fixtures/01-two-lane.slotforge.json'),
@@ -81,7 +81,7 @@ test('Reference placement cannot supply missing connectors or change existing la
   const after = I.prepare(raw);
   assert.deepEqual(after.track.lanes, before.track.lanes);
   assert.equal(after.preparedGeometry.closed, true);
-  raw.pieces = raw.pieces.filter(p => p.id !== before.pieces[0].id);
+  raw.pieces = raw.pieces.filter((p: SF.PlacedPiece) => p.id !== before.pieces[0].id);
   assert.equal(I.prepare(raw).preparedGeometry.closed, false);
 });
 test('Reference imports reject remote or executable artwork and preserve conflicting images independently', () => {

@@ -33,7 +33,7 @@ function oval(lanes = 2) {
     ...Array(3).fill(definitions[0]),
     ...Array(6).fill(definitions[1]),
   ]) {
-    let p = { ...F.pose(d), id: 'piece-' + String(pieces.length).padStart(2, '0') };
+    let p: SF.PlacedPiece = { ...F.pose(d), id: 'piece-' + String(pieces.length).padStart(2, '0') };
     if (pieces.length) p = F.join(p, d, 0, F.ports(pieces.at(-1), defs)[1]);
     pieces.push(p);
   }

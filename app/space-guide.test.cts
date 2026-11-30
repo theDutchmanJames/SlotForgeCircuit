@@ -1,11 +1,11 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  path = require('node:path'),
-  F = require('./core.ts'),
-  I = require('./integration.ts'),
-  D = require('./design-library.ts'),
-  X = require('./track-exports.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  D: typeof import('./design-library.ts') = require('./design-library.ts'),
+  X: typeof import('./track-exports.ts') = require('./track-exports.ts');
 const guide = () => ({ x: -300, y: 250, lengthMm: 3000, widthMm: 1500, locked: false });
 const fixture = () =>
   JSON.parse(
@@ -30,7 +30,7 @@ test('Space guide dimensions and positions are validated without changing the in
     { locked: 'false' },
   ])
     assert.throws(() => F.validateSpaceGuide({ ...raw, ...change }));
-  for (const raw of [[], false, 'guide']) assert.throws(() => F.validateSpaceGuide(raw));
+  for (const raw of [[], false, 'guide'] as unknown[]) assert.throws(() => F.validateSpaceGuide(raw));
 });
 test('Move and resize guide preserve its origin/dimensions as appropriate and clamp limits', () => {
   const g = guide(),
@@ -97,7 +97,7 @@ test('Legacy layouts have no guide; malformed workspace metadata rejects at both
     false,
     { spaceGuide: { ...guide(), widthMm: -5 } },
     { spaceGuide: { ...guide(), locked: 0 } },
-  ]) {
+  ] as any[]) {
     assert.throws(() => I.prepare({ ...raw, workspace }));
     assert.throws(() => I.importLayout({ ...raw, workspace }));
   }

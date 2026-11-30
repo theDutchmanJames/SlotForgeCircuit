@@ -30,6 +30,113 @@ import * as TrackDrawing from './track-drawing.ts';
 import * as TrackExports from './track-exports.ts';
 import * as TrackPDF from './pdf-report.ts';
 import * as TrackTemplates from './templates.ts';
+import type { CustomLibrary, CustomPack } from './custom-packs.ts';
+import type { FreeformModel } from './freeform.ts';
+
+// Shapes used only on the main screen.
+/** The available-space guide or table drawn under the track (core.ts validateSpaceGuide). */
+type SpaceGuide = ReturnType<typeof Forge.validateSpaceGuide>;
+/** The saved design the open track came from: its id and revision (design-library.ts source). */
+type LibrarySource = ReturnType<typeof DesignLibrary.source>;
+/** A reference picture's source: a pack entry or a definition, with its picture and plan (catalogue data). */
+type ReferenceSource = Record<string, any>;
+/** A piece in a pack: a definition, or reference artwork only (no geometry) with its picture and plan. */
+interface CataloguePiece extends SF.PieceDefinition {
+  referencePlan?: any;
+  referenceDimensions?: any;
+  asset?: string;
+}
+/** A track pack: built in (catalogue.js), routed wood, or one of the user's own (custom-packs.ts). */
+interface PackInfo {
+  id: string;
+  name: string;
+  pieces: CataloguePiece[];
+  modelScale?: string;
+  trackSystem?: string;
+  planningNote?: string;
+  inLibrary?: boolean;
+  [key: string]: any;
+}
+/** Which placed piece the lane-spacing dialog is changing (plastic-lanes-ui.ts). */
+interface PlasticLaneToken {
+  pieceId: string;
+  definitionId: string;
+  designId: string;
+}
+/** A form's named fields, looked up by a name known only at run time. */
+type FormFields = Record<string, HTMLInputElement>;
+/** An open piece end on the track (core.ts connections()). */
+type OpenPort = ReturnType<typeof Forge.connections>['open'][number];
+/** A snap found while dragging (core.ts snap()), and the dragged piece it moves. */
+type SnapResult = ReturnType<typeof Forge.snap> & { original: SF.PlacedPiece };
+/** A track file to open: read by the desktop app (SF.DesktopFile), or why it could not be read. */
+type TrackFile = { name?: string; text?: string; path?: string; error?: string };
+/** A saved track's card in the Track Library (design-library.ts summarize()); Bin entries add deletedAt. */
+type DesignSummary = Omit<ReturnType<typeof DesignLibrary.summarize>, 'systems'> & {
+  systems: string[];
+  deletedAt?: string;
+};
+/** A saved track as the Track Library stores it; its layout is read back with importLayout(). */
+interface SavedDesign {
+  id: string;
+  revision?: string;
+  updatedAt?: string;
+  layout: any;
+  favourite?: boolean;
+}
+/** What the Print Shop shows and saves for a track (track-exports.ts build()). */
+type ShopModel = ReturnType<typeof TrackExports.build>;
+/** A change to the layout from an editor or design tool: what it replaces (the rest stays). */
+interface LayoutChange {
+  items?: SF.PlacedPiece[];
+  definitions?: Record<string, SF.PieceDefinition>;
+  routed?: unknown;
+  planning?: unknown;
+  selectId?: string;
+  allowLocks?: boolean;
+}
+/** The lanes found in the layout (integration.ts network()): closed, routes, and why not when open. */
+type LaneNetwork = ReturnType<typeof SlotForgeIntegration.network>;
+/** Where a dragged piece would snap: the outline and the pose it would take. */
+interface SnapGuide {
+  d: string;
+  pose: { x: number; y: number; angle: number; flip?: boolean };
+}
+/** A piece's SVG kept between redraws (renderPieces). */
+interface PieceNode {
+  group: SVGElement;
+  def: SF.PieceDefinition;
+  look: string;
+  tf: string;
+  selected: boolean;
+}
+/** Timing settings saved with a layout (integration.ts newState). */
+interface IntegrationState {
+  designId: string;
+  direction: number;
+  startFinish: { pieceId: string; fraction: number } | null;
+  routeLabels: Record<string, string>;
+  routeMappingRevision: string | null;
+  requiresLaneRemap: boolean;
+}
+/** A pointer drag on the canvas: panning, moving the space guide, moving pieces or a selection box. */
+interface Drag {
+  type: 'pan' | 'guide' | 'piece' | 'select';
+  pointerId?: number;
+  startClient?: number[];
+  view?: { x: number; y: number; w: number; h: number };
+  start?: number[];
+  resize?: boolean;
+  original?: SpaceGuide;
+  id?: string;
+  originals?: SF.PlacedPiece[];
+  snapshot?: string;
+  base?: string[];
+  previous?: string[];
+  previousPrimary?: string;
+  moved?: boolean;
+  [key: string]: any;
+}
 
 (async () => {
   'use strict';
@@ -58,12 +165,12 @@ import * as TrackTemplates from './templates.ts';
   if (DS.startupFailed) return;
   DL.setBackend(DS.disk ? DS : null);
   const defs: Record<string, SF.PieceDefinition> = Object.create(null),
-    packs = window.TRACK_PACKS;
+    packs: PackInfo[] = window.TRACK_PACKS;
   for (const pack of packs)
     for (const d of pack.pieces) if (d.parameters) defs[d.id] = { ...d, geometry: G.derive(d.parameters) };
   // Track sheet and piece-list tabs (declared early: the first catalogue() runs during start-up).
   const LANE_COLOURS = ['#e5484d', '#3b82f6', '#f5a524', '#30a46c', '#8e4ec6', '#12a594', '#e93d82', '#8d8d8d'],
-    TAB_NAMES = { 'Digital pieces': 'Digital' };
+    TAB_NAMES: Record<string, string> = { 'Digital pieces': 'Digital' };
   let trackSheetTab = 'overview',
     trackSheetDirty = true,
     catalogueTab = 'Straights';
@@ -77,7 +184,7 @@ import * as TrackTemplates from './templates.ts';
   } catch {}
   // Pit Board saved state: green tick when saved, yellow dot while saving, amber when it failed.
   // state: 'clean' (saved), 'busy' (saving) or 'error' (not saved); the caller says which.
-  function saveState(state, text) {
+  function saveState(state: 'clean' | 'busy' | 'error', text: string) {
     const el = document.getElementById('save-state');
     el.textContent = text;
     el.dataset.state = state;
@@ -86,77 +193,74 @@ import * as TrackTemplates from './templates.ts';
     exportMenuGeneration = 0,
     exportSourceGeneration = 0;
   let planning = F.Planning.validate(),
-    designToolsUI = null;
+    designToolsUI: ReturnType<typeof DesignToolsUI.init> = null;
   // Power base and feed wires on this track (power.js), and the latest check of them.
   let power = F.Power.empty(),
-    powerCheck = null,
-    powerUI = null;
+    powerCheck: SF.PowerAnalysis = null,
+    powerUI: ReturnType<typeof PowerUI.init> = null;
   let previewCar = F.PreviewCar.settings(),
     routedState = F.Routed.workspace(),
-    routedUI = null;
+    routedUI: ReturnType<typeof RoutedEditor.init> = null;
   const routedPack = F.Routed.pack(routedState.settings);
   packs.push(routedPack);
-  let cadUI = null,
-    freeformUI = null,
-    elevationUI = null,
+  let cadUI: ReturnType<typeof CADExportUI.init> = null,
+    freeformUI: ReturnType<typeof FreeFormEditor.init> = null,
+    elevationUI: ReturnType<typeof ElevationEditor.init> = null,
     exportCadAvailable = false,
     exportTrackAvailable = false;
-  let guideOrigin = null,
-    spaceGuide = null,
-    librarySource = null,
-    deleteDesignRevision = null;
+  let guideOrigin: { x: number; y: number } = null,
+    spaceGuide: SpaceGuide = null,
+    librarySource: LibrarySource = null,
+    deleteDesignRevision: string = null;
   const referenceRequests = RA.requestGuard();
-  let referenceChoice = null,
-    referenceEditingId = null,
+  let referenceChoice: ReferenceSource = null,
+    referenceEditingId: string = null,
     referenceQueue = Promise.resolve(),
     libraryRender = 0,
     designSaveGeneration = 0,
     designSaveBusy = false,
-    deleteDesignId = null;
-  const folderState = {};
+    deleteDesignId: string = null;
+  const folderState: Record<string, boolean> = {};
   try {
     Object.assign(folderState, JSON.parse(localStorage.getItem('slotforge.catalogue-folders.v1') || '{}'));
   } catch {}
-  let selectedIds = new Set<any>(),
+  let selectedIds = new Set<string>(),
     mirrorNew = false,
-    integrationState = I.newState();
-  let customPieceSelection = new Set<any>(),
-    customSelectionPack = null,
-    deletePackPieces = null,
+    integrationState: IntegrationState = I.newState();
+  let customPieceSelection = new Set<string>(),
+    customSelectionPack: string = null,
+    deletePackPieces: { packId: string; ids: string[] } = null,
     deletePackBusy = false,
-    browserPackBaseline;
+    browserPackBaseline: string;
   let customLibrary = CP.empty(),
-    customs = [],
-    items = [],
-    selected = null,
+    customs: SF.PieceDefinition[] = [],
+    items: SF.PlacedPiece[] = [],
+    selected: string = null,
     title = 'Club circuit',
     profile = { ...F.presets.Balanced },
-    history = [],
-    future = [],
+    history: string[] = [],
+    future: string[] = [],
     view = { x: -300, y: -600, w: 3500, h: 2300 },
     // The lanes found in the layout (Integration.network): closed, routes, and why not when open.
-    network: { closed: boolean; routes: any[]; openEnds?: number; reason?: string; [key: string]: any } = {
-      closed: false,
-      routes: [],
-    },
+    network = { closed: false, routes: [] } as LaneNetwork,
     snapEnabled = true,
     playing = false,
-    carDistances = [],
-    speedPlans = [],
+    carDistances: number[] = [],
+    speedPlans: ReturnType<typeof I.travelPlan>[] = [],
     lastTime = 0,
-    drag = null,
+    drag: Drag = null,
     space = false,
     storageAvailable = true,
     browserPackUnsaved = false,
-    toastTimer,
-    confirmAction = null;
-  const svg = (tag, attrs = {}, parent?) => {
+    toastTimer: ReturnType<typeof setTimeout>,
+    confirmAction: () => void = null;
+  const svg = (tag: string, attrs: Record<string, string | number> = {}, parent?: ParentNode) => {
     const el = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v as string); // numbers become text
     if (parent) parent.append(el);
     return el;
   };
-  const say = (message, error = false) => {
+  const say = (message: string, error = false) => {
     $('toast').textContent = message;
     $('toast').hidden = false;
     $('toast').style.borderColor = error ? '#e5484d' : '#657184';
@@ -165,15 +269,15 @@ import * as TrackTemplates from './templates.ts';
     $('status').textContent = message;
   };
   const current = () => items.find(p => p.id === selected),
-    defOf = p => defs[p.definitionId],
-    meters = n => (n / 1000).toFixed(2) + ' m';
+    defOf = (p: SF.PlacedPiece) => defs[p.definitionId],
+    meters = (n: number) => (n / 1000).toFixed(2) + ' m';
   const selection = () => items.filter(p => selectedIds.has(p.id));
-  function setSelection(ids, primary?) {
+  function setSelection(ids: Iterable<string>, primary?: string) {
     selectedIds = new Set(DesignTools.expanded(items, [...ids]));
     selected = selectedIds.has(primary) ? primary : [...selectedIds].at(-1) || null;
     $('status').textContent = selectedIds.size ? selectedIds.size + ' pieces selected' : 'Ready';
   }
-  function rememberMirror(value) {
+  function rememberMirror(value: unknown) {
     mirrorNew = !!value;
     $('mirror-new').checked = mirrorNew;
     try {
@@ -202,7 +306,7 @@ import * as TrackTemplates from './templates.ts';
     if (history.length > 80) history.shift();
     future = [];
   }
-  function restore(s) {
+  function restore(s: string) {
     const p = F.Planning.snapshotValue(s);
     librarySource = librarySource?.id === p.integrationState?.designId ? librarySource : p.librarySource || null;
     items = p.items;
@@ -273,7 +377,7 @@ import * as TrackTemplates from './templates.ts';
       say(e.message, true);
     }
   }
-  function backupStorage(key) {
+  function backupStorage(key: string) {
     try {
       const raw = localStorage.getItem(key);
       if (raw !== null) localStorage.setItem(key + '.recovery', raw);
@@ -282,15 +386,15 @@ import * as TrackTemplates from './templates.ts';
   function activePack() {
     return customLibrary.packs.find(p => p.id === customLibrary.activePackId) || customLibrary.packs[0];
   }
-  function allPacks() {
+  function allPacks(): PackInfo[] {
     return [...packs, ...customLibrary.packs];
   }
-  function writeBrowserPacks(data) {
+  function writeBrowserPacks(data: ReturnType<typeof CP.serialize>) {
     const value = JSON.stringify(data);
     localStorage.setItem(CP.STORAGE, value);
     browserPackBaseline = value;
   }
-  async function saveRoutedDefinition(d, flip, packId, packName) {
+  async function saveRoutedDefinition(d: SF.PieceDefinition, flip: boolean, packId: string, packName: string) {
     const saved = CP.addRouted(customLibrary, d, { packId, packName, flip }),
       data = CP.serialize(saved.library);
     if (DS.disk) await DS.putPacks(data);
@@ -305,11 +409,11 @@ import * as TrackTemplates from './templates.ts';
     catalogue();
     return { definition: saved.definition, packId: saved.pack.id, packName: saved.pack.name };
   }
-  function paletteBounds(d) {
+  function paletteBounds(d: SF.PieceDefinition) {
     const b = d.geometry.boundsMm;
     return d.catalogueFlip ? [b[0], -b[1] - b[3], b[2], b[3]] : b;
   }
-  function paletteBody(d) {
+  function paletteBody(d: SF.PieceDefinition) {
     const body = drawBody(d);
     return d.catalogueFlip ? '<g transform="scale(1,-1)">' + body + '</g>' : body;
   }
@@ -339,7 +443,7 @@ import * as TrackTemplates from './templates.ts';
     }
   }
 
-  function exportDefinition(d) {
+  function exportDefinition(d: SF.PieceDefinition) {
     return {
       id: d.id,
       name: d.name,
@@ -353,7 +457,8 @@ import * as TrackTemplates from './templates.ts';
       ...(d.referenceImage ? { referenceImage: d.referenceImage } : {}),
     };
   }
-  function layout(withRoutes = true) {
+  // withRoutes: include the prepared geometry (the default), which pictures and PDFs need.
+  function layout<G extends boolean = true>(withRoutes: G = true as G) {
     const used = [...new Set(items.map(p => p.definitionId))];
     return I.prepare(
       {
@@ -376,8 +481,12 @@ import * as TrackTemplates from './templates.ts';
     );
   }
 
-  function timingOffset(id) {
-    return I.offsets(network, integrationState.startFinish).find(s => s.routeId === id)?.offsetMm || 0;
+  function timingOffset(id: string) {
+    return (
+      I.offsets(network, integrationState.startFinish).find(
+        (s: { routeId: string; offsetMm: number }) => s.routeId === id
+      )?.offsetMm || 0
+    );
   }
   function renderTimingLine() {
     const layer = $('timing-line');
@@ -436,7 +545,7 @@ import * as TrackTemplates from './templates.ts';
     $('timing-position').value = String(ref ? ref.fraction * 100 : 50);
     $('travel-direction').value = String(integrationState.direction);
     $('timing-lanes').replaceChildren();
-    for (const [r, i] of network.routes.map((r, i) => [r, i])) {
+    for (const [r, i] of network.routes.map((r, i) => [r, i] as const)) {
       const label = document.createElement('label');
       label.className = 'field';
       label.textContent = 'Lane ' + (i + 1) + ' display name';
@@ -458,21 +567,21 @@ import * as TrackTemplates from './templates.ts';
     if (document.body.dataset.section !== 'export' && $('timing-compatibility'))
       $('timing-compatibility').textContent = messages.join(' ');
   }
-  function editTiming(fn) {
+  function editTiming(fn: () => void) {
     checkpoint();
     stop();
     fn();
     carDistances = [];
     refresh();
   }
-  async function pictureBlob(raw) {
+  async function pictureBlob(raw: ReturnType<typeof layout>) {
     const view = typeof shopView === 'object' ? shopView : { borders: true, size: 'large', background: 'transparent' },
       picture = I.picture(raw, {
         borders: view.borders,
-        maxDimension: { small: 800, poster: 2048 }[view.size] || 1600,
+        maxDimension: ({ small: 800, poster: 2048 } as Record<string, number>)[view.size] || 1600,
       }),
       url = URL.createObjectURL(new Blob([picture.svg], { type: 'image/svg+xml' }));
-    let blob;
+    let blob: Blob;
     try {
       const image = new Image();
       image.src = url;
@@ -486,7 +595,7 @@ import * as TrackTemplates from './templates.ts';
         context.fillRect(0, 0, canvas.width, canvas.height);
       }
       context.drawImage(image, 0, 0);
-      blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      blob = await new Promise<Blob>(resolve => canvas.toBlob(resolve, 'image/png'));
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -498,7 +607,7 @@ import * as TrackTemplates from './templates.ts';
     download(XM.filename(raw.title) + '.png', blob, 'image/png');
     say('Track picture saved.');
   }
-  function download(name, text, type = 'application/json') {
+  function download(name: string, text: BlobPart, type = 'application/json') {
     const a = document.createElement('a'),
       url = URL.createObjectURL(new Blob([text], { type }));
     a.href = url;
@@ -508,7 +617,7 @@ import * as TrackTemplates from './templates.ts';
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  function downloadTrack(raw) {
+  function downloadTrack(raw: ReturnType<typeof layout>) {
     const file = XM.portableJSON(raw);
     download(XM.filename(raw.title) + '.slotforge.json', file.text);
     say(
@@ -525,7 +634,7 @@ import * as TrackTemplates from './templates.ts';
       say(e.message, true);
     }
   }
-  function confirmReplace(fn) {
+  function confirmReplace(fn: () => void) {
     if (!items.length) {
       fn();
       return;
@@ -533,7 +642,7 @@ import * as TrackTemplates from './templates.ts';
     confirmAction = fn;
     $('confirm-dialog').showModal();
   }
-  function applyImport(raw, source = null) {
+  function applyImport(raw: any, source: LibrarySource = null) {
     const result = I.importLayout(raw);
     const merged = F.mergeDefinitions(result.definitions, result.pieces, defs);
     Object.assign(defs, merged.definitions);
@@ -561,7 +670,7 @@ import * as TrackTemplates from './templates.ts';
     routeSection();
     say(source ? 'Saved track opened.' : 'Track imported. Choose Save to Library to keep a named copy.');
   }
-  const drawBody = (d, print = false) =>
+  const drawBody = (d: SF.PieceDefinition, print = false) =>
     d.parameters.routed
       ? F.Routed.draw(d, print, routedState.display)
       : TrackDrawing.body(
@@ -569,8 +678,8 @@ import * as TrackTemplates from './templates.ts';
           print
         );
   // The colour model and its legend only change when the pieces, packs or setting change.
-  let colourInputs = [],
-    colourLegendKey = null;
+  let colourInputs: SF.PieceDefinition[] = [],
+    colourLegendKey: string = null;
   function updatePieceColours() {
     const inputs = [...allPacks().flatMap(p => p.pieces), ...items.map(defOf)];
     if (inputs.length !== colourInputs.length || inputs.some((d, i) => d !== colourInputs[i])) {
@@ -608,10 +717,10 @@ import * as TrackTemplates from './templates.ts';
     catalogue();
     renderCanvas();
   };
-  function transform(p) {
+  function transform(p: { x: number; y: number; angle: number; flip?: boolean }) {
     return `translate(${p.x} ${p.y}) rotate(${p.angle}) scale(1 ${p.flip ? -1 : 1})`;
   }
-  function guideSize(g) {
+  function guideSize(g: { lengthMm: number; widthMm: number }) {
     return Number(g.lengthMm.toFixed(1)) + ' × ' + Number(g.widthMm.toFixed(1)) + ' mm';
   }
   function renderSpaceGuide() {
@@ -679,13 +788,17 @@ import * as TrackTemplates from './templates.ts';
   }
   function openSpaceGuide() {
     finishDrag(true);
-    const g = spaceGuide || { lengthMm: 3000, widthMm: 1500, locked: false };
+    const g: { lengthMm: number; widthMm: number; locked?: boolean; kind?: string } = spaceGuide || {
+      lengthMm: 3000,
+      widthMm: 1500,
+      locked: false,
+    };
     guideOrigin = {
       x: spaceGuide?.x ?? view.x + view.w / 2 - g.lengthMm / 2,
       y: spaceGuide?.y ?? view.y + view.h / 2 - g.widthMm / 2,
     };
-    $('guide-length').value = g.lengthMm;
-    $('guide-width').value = g.widthMm;
+    $('guide-length').value = g.lengthMm as unknown as string; // inputs show numbers as text
+    $('guide-width').value = g.widthMm as unknown as string;
     $('guide-lock').checked = g.locked;
     $('guide-kind').value = g.kind || 'guide';
     $('guide-scale').value = '100';
@@ -745,8 +858,8 @@ import * as TrackTemplates from './templates.ts';
         widthMm: Number($('guide-width').value) * factor,
         locked: false,
       });
-      $('guide-length').value = g.lengthMm;
-      $('guide-width').value = g.widthMm;
+      $('guide-length').value = g.lengthMm as unknown as string;
+      $('guide-width').value = g.widthMm as unknown as string;
       guideShape.scale(factor);
       $('guide-scale').value = '100';
       $('guide-error').textContent = '';
@@ -787,7 +900,7 @@ import * as TrackTemplates from './templates.ts';
     $('space-guide-dialog').close();
     say('Space guide removed. Undo restores it.');
   };
-  function renderSnapGuide(guide) {
+  function renderSnapGuide(guide: SnapGuide) {
     const layer = $('snap-guide');
     layer.replaceChildren();
     if (guide)
@@ -807,11 +920,11 @@ import * as TrackTemplates from './templates.ts';
   }
   // Pieces keep their SVG between redraws. A piece is drawn again only when its definition or
   // look changes; a move just updates its transform, and selection adds or removes the outline.
-  const pieceNodes = new Map<any, any>();
+  const pieceNodes = new Map<string, PieceNode>();
   function renderPieces() {
     const routedLook = JSON.stringify(routedState?.display ?? null),
-      nodes = [],
-      seen = new Set<any>();
+      nodes: SVGElement[] = [],
+      seen = new Set<string>();
     for (const p of items) {
       const d = defOf(p),
         tf = transform(p),
@@ -846,7 +959,7 @@ import * as TrackTemplates from './templates.ts';
       current = layer.children;
     if (current.length !== nodes.length || nodes.some((g, i) => current[i] !== g)) layer.replaceChildren(...nodes);
   }
-  function renderCanvas(guide = null) {
+  function renderCanvas(guide: SnapGuide = null) {
     updatePieceColours();
     renderSnapGuide(guide);
     renderSpaceGuide();
@@ -904,7 +1017,7 @@ import * as TrackTemplates from './templates.ts';
     fitTo(b);
   }
   // Shows the box b = [x, y, width, height] in the canvas with a margin.
-  function fitTo(b) {
+  function fitTo(b: number[]) {
     const r = $('canvas').getBoundingClientRect(),
       ratio = (r.width || 1000) / (r.height || 650);
     view.w = Math.max(b[2] + 300, (b[3] + 340) * ratio, 500);
@@ -920,7 +1033,7 @@ import * as TrackTemplates from './templates.ts';
     if (!group.length) return fit();
     fitTo(F.bounds(group, defs));
   }
-  function zoom(factor, atPoint?) {
+  function zoom(factor: number, atPoint?: number[]) {
     const center = atPoint || [view.x + view.w / 2, view.y + view.h / 2],
       u = (center[0] - view.x) / view.w,
       v = (center[1] - view.y) / view.h,
@@ -931,7 +1044,7 @@ import * as TrackTemplates from './templates.ts';
     view.y = center[1] - view.h * v;
     updateView();
   }
-  function world(event) {
+  function world(event: { clientX: number; clientY: number }) {
     const r = $('canvas').getBoundingClientRect();
     return [
       view.x + ((event.clientX - r.left) / r.width) * view.w,
@@ -947,9 +1060,9 @@ import * as TrackTemplates from './templates.ts';
     }
     return [...map.values()];
   }
-  function routedCatalogueDefinition(d) {
+  function routedCatalogueDefinition(d: SF.PieceDefinition) {
     const clone = F.validateDefinition({ ...d, id: 'routed:' + F.uid() }),
-      signature = v => JSON.stringify({ ...exportDefinition(v), id: '' }),
+      signature = (v: SF.PieceDefinition) => JSON.stringify({ ...exportDefinition(v), id: '' }),
       key = signature(clone),
       existing = Object.values(defs).find(v => v.parameters.routed && signature(v) === key);
     if (existing) return existing;
@@ -997,7 +1110,7 @@ import * as TrackTemplates from './templates.ts';
       : '—';
     $('lane-lengths').replaceChildren();
     if (network.closed)
-      for (const [r, i] of network.routes.map((r, i) => [r, i])) {
+      for (const [r, i] of network.routes.map((r, i) => [r, i] as const)) {
         const row = document.createElement('div');
         row.className = 'lane-row';
         row.innerHTML = `<span><i class="lane-dot"></i>${E(integrationState.routeLabels[r.id] || 'Lane ' + (i + 1))}</span><strong>${meters(r.lengthMm)}</strong>`;
@@ -1162,14 +1275,14 @@ import * as TrackTemplates from './templates.ts';
     if (saveLocal) persist();
   }
   // Lap time per lane from the Tune profile (same speed plan as Live Preview).
-  let lapTimer = null;
+  let lapTimer: ReturnType<typeof setTimeout> = null;
   function renderLapTimes() {
     clearTimeout(lapTimer);
     lapTimer = setTimeout(() => {
       const box = $('lap-times');
       if (!box) return;
       box.replaceChildren();
-      const note = text => {
+      const note = (text: string) => {
         const p = document.createElement('p');
         p.className = 'fine';
         p.textContent = text;
@@ -1241,7 +1354,7 @@ import * as TrackTemplates from './templates.ts';
       const diff = longest - shortest;
       if (lengths.length > 1 && diff > Math.max(20, longest * 0.01)) {
         const a = lengths.indexOf(longest),
-          label = i => integrationState.routeLabels[network.routes[i].id] || 'Lane ' + (i + 1);
+          label = (i: number) => integrationState.routeLabels[network.routes[i].id] || 'Lane ' + (i + 1);
         note.textContent =
           label(a) +
           ' is ' +
@@ -1320,7 +1433,7 @@ import * as TrackTemplates from './templates.ts';
         name.className = 'ts-part-name';
         name.textContent = row.name;
         if (row.sku) name.append(Object.assign(document.createElement('small'), { textContent: row.sku }));
-        need.textContent = row.used;
+        need.textContent = String(row.used);
         own.type = 'number';
         own.min = '0';
         own.max = '100000';
@@ -1372,7 +1485,11 @@ import * as TrackTemplates from './templates.ts';
     $('pack-card-name').textContent = p.name;
     const n = p.pieces.filter(d => d.geometry || d.referencePlan).length;
     $('pack-card-facts').textContent = [
-      p.id === F.Routed.ID ? 'Routed wood' : customLibrary.packs.includes(p) ? 'Your pack' : p.modelScale,
+      p.id === F.Routed.ID
+        ? 'Routed wood'
+        : (customLibrary.packs as PackInfo[]).includes(p)
+          ? 'Your pack'
+          : p.modelScale,
       n + (n === 1 ? ' piece' : ' pieces'),
     ]
       .filter(Boolean)
@@ -1384,7 +1501,7 @@ import * as TrackTemplates from './templates.ts';
     for (const [label, list] of [
       ['Built-in', packs],
       ['Your packs', customLibrary.packs],
-    ]) {
+    ] as [string, PackInfo[]][]) {
       if (!list.length) continue;
       const heading = document.createElement('p');
       heading.className = 'menu-label';
@@ -1415,7 +1532,7 @@ import * as TrackTemplates from './templates.ts';
     badge.textContent = String(n);
     badge.hidden = !n;
   }
-  function renderCatalogueTabs(list, active) {
+  function renderCatalogueTabs(list: { name: string; pieces: unknown[] }[], active: string) {
     const host = $('catalogue-tabs');
     host.replaceChildren(
       ...list.map(f => {
@@ -1463,12 +1580,12 @@ import * as TrackTemplates from './templates.ts';
     }</p>`;
     box.classList.toggle('steep', steep);
   }
-  function select(id) {
+  function select(id: string) {
     setSelection(id ? [id] : []);
     renderCanvas();
     updateInspector();
   }
-  function add(def, reflected = CP.preferredFlip(def, mirrorNew)) {
+  function add(def: SF.PieceDefinition, reflected = CP.preferredFlip(def, mirrorNew)) {
     if (items.some(p => defOf(p).parameters.type === 'freeform')) {
       say('FreeForm is one complete circuit. Use New track to begin a piece-based design.', true);
       return false;
@@ -1569,14 +1686,14 @@ import * as TrackTemplates from './templates.ts';
     $('pack-info').title = p.planningNote || '';
   }
   // Recently used pieces, per pack: the Recent row above the catalogue.
-  let recentPieces = {};
+  let recentPieces: Record<string, string[]> = {};
   try {
     const saved = JSON.parse(localStorage.getItem('slotforge.recent-pieces.v1'));
     if (saved && typeof saved === 'object')
       for (const [k, v] of Object.entries(saved))
         if (Array.isArray(v)) recentPieces[k] = v.filter(x => typeof x === 'string').slice(0, 6);
   } catch {}
-  function rememberPiece(packId, id) {
+  function rememberPiece(packId: string, id: string) {
     recentPieces = {
       ...recentPieces,
       [packId]: [id, ...(recentPieces[packId] || []).filter(x => x !== id)].slice(0, 6),
@@ -1586,7 +1703,7 @@ import * as TrackTemplates from './templates.ts';
     } catch {}
   }
   // A click on a piece in the catalogue (or the Recent row): add it, or plan with its artwork.
-  function place(d, pack) {
+  function place(d: CataloguePiece, pack: PackInfo) {
     if (d.geometry) {
       if (d.parameters.routed && pack.id === F.Routed.ID) {
         if (items.length >= 500) {
@@ -1604,7 +1721,7 @@ import * as TrackTemplates from './templates.ts';
     rememberPiece(pack.id, d.id);
     if (!$('search').value.trim()) catalogue();
   }
-  function pieceThumb(d) {
+  function pieceThumb(d: CataloguePiece) {
     if (d.asset && !(colourByPiece && PieceColours.eligible(d))) {
       const img = document.createElement('img');
       img.src = d.asset;
@@ -1629,7 +1746,7 @@ import * as TrackTemplates from './templates.ts';
     const pack = allPacks().find(p => p.id === $('pack').value) || packs[0],
       query = $('search').value.trim().toLowerCase(),
       only = $('buildable').checked;
-    const matches = d =>
+    const matches = (d: CataloguePiece) =>
       (!only || d.geometry || d.referencePlan) && (!query || (d.name + ' ' + d.sku).toLowerCase().includes(query));
     const list = pack.pieces.filter(matches);
     // All packs: the search looks through every pack (not the routed templates), one folder per pack.
@@ -1687,7 +1804,7 @@ import * as TrackTemplates from './templates.ts';
       const heading = document.createElement('summary');
       heading.textContent = folder.name;
       const count = document.createElement('span');
-      count.textContent = folder.pieces.length;
+      count.textContent = String(folder.pieces.length);
       heading.append(count);
       details.append(heading);
       details.ontoggle = () => {
@@ -1751,7 +1868,7 @@ import * as TrackTemplates from './templates.ts';
       $('catalogue').append(n);
     }
   }
-  function openReference(source, piece = null) {
+  function openReference(source: ReferenceSource, piece: SF.PlacedPiece = null) {
     referenceRequests.cancel();
     const preset = source.parameters
       ? packs
@@ -1804,7 +1921,7 @@ import * as TrackTemplates from './templates.ts';
     $('reference-radius-field').hidden = !curve;
     $('reference-angle-field').hidden = !curve;
   }
-  function referenceFormPlan(source) {
+  function referenceFormPlan(source: ReferenceSource) {
     if (!$('reference-snap').checked) return null;
     const previous = source.parameters?.planning || source.referencePlan;
     return F.validatePlanning({
@@ -1817,7 +1934,7 @@ import * as TrackTemplates from './templates.ts';
       artworkPaddingMm: previous?.artworkPaddingMm || 0,
     });
   }
-  function referenceCanvas(image) {
+  function referenceCanvas(image: HTMLImageElement) {
     const canvas = document.createElement('canvas'),
       ratio = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
     canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
@@ -1826,18 +1943,18 @@ import * as TrackTemplates from './templates.ts';
     return canvas;
   }
   const referenceImageAdapter = {
-    load: async source => {
+    load: async (source: string) => {
       const image = new Image();
       image.src = source;
       await image.decode();
       return image;
     },
-    capture: image => referenceCanvas(image).toDataURL('image/png'),
-    pixels: image => {
+    capture: (image: HTMLImageElement) => referenceCanvas(image).toDataURL('image/png'),
+    pixels: (image: HTMLImageElement) => {
       const canvas = referenceCanvas(image);
       return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
     },
-    encode: image => {
+    encode: (image: { width: number; height: number; data: ArrayLike<number> }) => {
       const canvas = document.createElement('canvas');
       canvas.width = image.width;
       canvas.height = image.height;
@@ -1848,7 +1965,7 @@ import * as TrackTemplates from './templates.ts';
       return canvas.toDataURL('image/png');
     },
   };
-  async function placeReference(source = referenceChoice, { automatic = false } = {}) {
+  async function placeReference(source: ReferenceSource = referenceChoice, { automatic = false } = {}) {
     if (!source) return;
     const editingId = automatic ? null : referenceEditingId,
       designId = integrationState.designId,
@@ -1925,7 +2042,7 @@ import * as TrackTemplates from './templates.ts';
     }
     return false;
   }
-  function modify(fn) {
+  function modify(fn: (p: SF.PlacedPiece) => void) {
     const p = current();
     if (!p || selectionLocked()) return;
     checkpoint();
@@ -1933,13 +2050,13 @@ import * as TrackTemplates from './templates.ts';
     fn(p);
     refresh();
   }
-  function replaceGroup(group) {
+  function replaceGroup(group: SF.PlacedPiece[]) {
     const changed = new Map(group.map(p => [p.id, p]));
     items = items.map(p => changed.get(p.id) || p);
   }
-  function arrangeSelection(position) {
+  function arrangeSelection(position: string) {
     if (!selectedIds.size || !['front', 'back'].includes(position) || selectionLocked()) return;
-    const ordered = F.arrange(items, selectedIds, position);
+    const ordered: SF.PlacedPiece[] = F.arrange(items, selectedIds, position);
     if (ordered.every((p, i) => p === items[i])) {
       say(position === 'front' ? 'Selection is already at the front.' : 'Selection is already at the back.');
       return;
@@ -2016,7 +2133,7 @@ import * as TrackTemplates from './templates.ts';
         y: p.y + 120,
       };
     });
-    items.push(...copies);
+    items.push(...(copies as SF.PlacedPiece[])); // copies carry locked: false; SF.PlacedPiece only allows true
     setSelection(copies.map(p => p.id));
     refresh();
   }
@@ -2045,7 +2162,7 @@ import * as TrackTemplates from './templates.ts';
       ...Array(3).fill('carrera:20509'),
       ...Array(6).fill('carrera:20572'),
     ];
-    let last;
+    let last: SF.PlacedPiece;
     for (const id of seq) {
       const d = defs[id];
       let p = F.pose(d, 0, 0);
@@ -2080,7 +2197,7 @@ import * as TrackTemplates from './templates.ts';
     fit();
   }
   // ---------------------------------------------------------------- templates
-  function loadTemplate(template, pack) {
+  function loadTemplate(template: ReturnType<typeof TrackTemplates.forPack>[number], pack: PackInfo) {
     newTrack();
     items = TrackTemplates.place(template.definitionIds, defs, F);
     title = template.name + ' · ' + pack.name;
@@ -2089,7 +2206,7 @@ import * as TrackTemplates from './templates.ts';
     fit();
     say(`${template.name} loaded from ${pack.name}. Change it as you like, then Save to Library.`);
   }
-  function templatePreview(definitionIds) {
+  function templatePreview(definitionIds: string[]) {
     const placed = TrackTemplates.place(definitionIds, defs, F),
       b = F.bounds(placed, defs),
       pad = Math.max(b[2], b[3]) * 0.06;
@@ -2178,12 +2295,12 @@ import * as TrackTemplates from './templates.ts';
     lastTime = 0;
     motion.start();
   }
-  function frame(t) {
+  function frame(t: number) {
     if (!playing) return;
     const dt = lastTime ? Math.min(0.05, (t - lastTime) / 1000) : 0;
     lastTime = t;
     const factor = Number($('playback').value);
-    const body = [];
+    const body: string[] = [];
     for (const [i, r] of network.routes.entries()) {
       if (!speedPlans[i]) continue; // Lanes changed while playing: the next start picks them up.
       carDistances[i] = ((carDistances[i] || 0) + speedPlans[i](carDistances[i] || 0) * dt * factor) % r.lengthMm;
@@ -2197,7 +2314,7 @@ import * as TrackTemplates from './templates.ts';
   }
 
   const sliderSpecs: [
-    key: string,
+    key: keyof typeof F.presets.Balanced,
     name: string,
     min: number,
     max: number,
@@ -2226,7 +2343,7 @@ import * as TrackTemplates from './templates.ts';
     $('preview-car-error').textContent = '';
     $('preview-car-size').textContent = d.lengthMm.toFixed(2) + ' × ' + d.widthMm.toFixed(2) + ' mm · length × width';
   }
-  function setCarSize(raw) {
+  function setCarSize(raw: any) {
     try {
       const next = F.PreviewCar.settings(raw);
       if (JSON.stringify(next) !== JSON.stringify(previewCar)) {
@@ -2269,7 +2386,9 @@ import * as TrackTemplates from './templates.ts';
       }
     }
     $('preset').value =
-      Object.keys(F.presets).find(k => JSON.stringify(F.presets[k]) === JSON.stringify(profile)) || 'Custom';
+      Object.keys(F.presets).find(
+        k => JSON.stringify(F.presets[k as keyof typeof F.presets]) === JSON.stringify(profile)
+      ) || 'Custom';
     renderLapTimes();
   }
   function initSliders() {
@@ -2298,22 +2417,22 @@ import * as TrackTemplates from './templates.ts';
     }
     updateSliders();
   }
-  let customDraft = null,
+  let customDraft: SF.PieceDefinition = null,
     customToBuilder = false,
-    customSlotOffsets = null;
+    customSlotOffsets: number[] = null;
   const plasticCustomHost = document.createElement('div');
   $('piece-form').querySelector('[name=family]').closest('label').after(plasticCustomHost);
   const plasticCustomFields = PlasticLanesUI.fields(plasticCustomHost, updateCustom);
   const plasticUI = PlasticLanesUI.init({
     packs: () => customLibrary.packs,
-    apply: async (draft, packId, token) => {
+    apply: async (draft: SF.PieceDefinition, packId: string, token: PlasticLaneToken) => {
       const placement = items.find(p => p.id === token.pieceId);
       DesignTools.editable(items, [token.pieceId]);
       if (integrationState.designId !== token.designId || placement?.definitionId !== token.definitionId)
         throw Error('The selected piece has changed. Reopen Lane spacing.');
       let d = F.validateDefinition({ ...draft, id: 'custom:' + F.uid() });
       if (packId) {
-        const next = CP.read(CP.serialize(customLibrary)),
+        const next: CustomLibrary = CP.read(CP.serialize(customLibrary)),
           pack = next.packs.find(p => p.id === packId);
         if (!pack) throw Error('Choose an existing custom pack.');
         if (next.packs.reduce((n, p) => n + p.pieces.length, 0) >= 500)
@@ -2416,7 +2535,7 @@ import * as TrackTemplates from './templates.ts';
       isSwitch = f.type.value.startsWith('lane-'),
       p: SF.PieceParameters = { type: isSwitch ? 'straight' : f.type.value, widthMm: Number(f.widthMm.value) };
     if (isSwitch) {
-      p.laneChange = f.type.value.slice(5);
+      p.laneChange = f.type.value.slice(5) as SF.PieceParameters['laneChange'];
       p.switchStartMm = Number(f.switchStartMm.value);
       p.switchEndMm = Number(f.switchEndMm.value);
     }
@@ -2425,14 +2544,14 @@ import * as TrackTemplates from './templates.ts';
       p.innerRadiusMm = Number(f.innerRadiusMm.value);
       p.angleDeg = Number(f.angleDeg.value);
     }
-    if (p.type.endsWith('border')) p.side = f.side.value;
+    if (p.type.endsWith('border')) p.side = f.side.value as SF.PieceParameters['side'];
     else if (customSlotOffsets) p.laneOffsetsMm = [...customSlotOffsets];
     else {
       p.laneCount = isSwitch ? 2 : Number(f.laneCount.value);
       p.laneSpacingMm = Number(f.laneSpacingMm.value);
     }
     const laneAdjustment = plasticCustomFields.read(p);
-    if (laneAdjustment) p.laneAdjustment = laneAdjustment;
+    if (laneAdjustment) p.laneAdjustment = laneAdjustment as SF.PlasticLaneAdjustment;
     return F.validateDefinition({
       id: 'custom:preview',
       name: f.name.value,
@@ -2493,7 +2612,7 @@ import * as TrackTemplates from './templates.ts';
       $('create-piece').disabled = true;
     }
   }
-  function openCustom(from?) {
+  function openCustom(from?: SF.PieceDefinition) {
     customSlotOffsets = from?.parameters.laneOffsetsMm ? [...from.parameters.laneOffsetsMm] : null;
     customToBuilder = document.body.dataset.section === 'builder';
     $('create-piece').textContent = customToBuilder ? 'Create & add to track' : 'Add piece to pack';
@@ -2504,13 +2623,15 @@ import * as TrackTemplates from './templates.ts';
     const f = form.elements;
     if (!from && activePack().curveFamily) {
       const base = activePack().curveFamily;
-      for (const key of ['widthMm', 'angleDeg', 'laneCount', 'laneSpacingMm']) f[key].value = base[key];
-      f.baseRadiusMm.value = base.innerRadiusMm;
+      for (const key of ['widthMm', 'angleDeg', 'laneCount', 'laneSpacingMm'] as const)
+        f[key].value = String(base[key]);
+      f.baseRadiusMm.value = String(base.innerRadiusMm);
     }
     if (from) {
       f.curveMode.value = 'independent';
       f.name.value = from.name.slice(0, 91) + ' — custom';
-      for (const [k, v] of Object.entries(from.parameters)) if (f[k]) f[k].value = v;
+      for (const [k, v] of Object.entries(from.parameters))
+        if ((f as unknown as FormFields)[k]) (f as unknown as FormFields)[k].value = v;
       if (from.parameters.laneChange) f.type.value = 'lane-' + from.parameters.laneChange;
       if (customSlotOffsets) {
         f.laneCount.value = String(customSlotOffsets.length);
@@ -2533,7 +2654,7 @@ import * as TrackTemplates from './templates.ts';
     else $('piece-dialog').showModal();
     updateCustom();
   }
-  function createCustom(e) {
+  function createCustom(e: Event) {
     e.preventDefault();
     updateCustom();
     if (!customDraft) return;
@@ -2565,7 +2686,7 @@ import * as TrackTemplates from './templates.ts';
       say(d.name + ' added to ' + activePack().name + '.');
     }
   }
-  async function importPack(raw) {
+  async function importPack(raw: any) {
     if (raw?.format === 'slotforge.layout')
       throw Error('This is a complete track. Use Import track JSON under Import & Export → Tracks.');
     const p = CP.importPack(raw, customLibrary);
@@ -2587,7 +2708,7 @@ import * as TrackTemplates from './templates.ts';
         p.name + ' imported as one pack with ' + p.pieces.length + ' ' + (p.pieces.length === 1 ? 'piece.' : 'pieces.')
       );
   }
-  function populateExportSelect(id, preferred) {
+  function populateExportSelect(id: 'pack-export-choice', preferred: string) {
     const el = $(id),
       old = preferred || el.value || activePack().id;
     el.replaceChildren();
@@ -2607,7 +2728,7 @@ import * as TrackTemplates from './templates.ts';
     }
     el.value = allPacks().some(p => p.id === old) ? old : activePack().id;
   }
-  function updateExportNote(id, note, button) {
+  function updateExportNote(id: 'pack-export-choice', note: 'pack-export-note', button: 'pack-export-download') {
     const p = allPacks().find(p => p.id === $(id).value),
       count = p?.pieces.filter(d => d.parameters).length || 0,
       excluded = (p?.pieces.length || 0) - count;
@@ -2618,7 +2739,7 @@ import * as TrackTemplates from './templates.ts';
       (excluded ? ' ' + excluded + ' reference-only items have no parametric geometry and are excluded.' : '');
     $(button).disabled = !count;
   }
-  function exportPack(preferred) {
+  function exportPack(preferred?: unknown) {
     const id =
       typeof preferred === 'string'
         ? preferred
@@ -2629,7 +2750,7 @@ import * as TrackTemplates from './templates.ts';
     updateExportNote('pack-export-choice', 'pack-export-note', 'pack-export-download');
     $('pack-export-dialog').showModal();
   }
-  function downloadPack(id) {
+  function downloadPack(id: string) {
     try {
       const p = allPacks().find(p => p.id === id);
       if (!p) throw Error('Choose a pack to export.');
@@ -2648,7 +2769,7 @@ import * as TrackTemplates from './templates.ts';
     }
   }
 
-  function readFile(input, fn) {
+  function readFile(input: HTMLInputElement, fn: (raw: any) => unknown) {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
@@ -2665,7 +2786,7 @@ import * as TrackTemplates from './templates.ts';
     const model = XM.build(raw);
     download(XM.filename(model.title) + '-parts.csv', XM.csv(model), 'text/csv;charset=utf-8');
   }
-  let pdfSnapshot = null,
+  let pdfSnapshot: ReturnType<typeof XM.build>['layout'] = null,
     pdfBusy = false;
   const pdfDiagram = TrackDrawing.pdfDiagram;
   function openPdfReport(raw = layout()) {
@@ -2723,10 +2844,10 @@ import * as TrackTemplates from './templates.ts';
     if (drag) return;
     const mod = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl',
       id = nearest(e, '[data-id]')?.getAttribute('data-id');
-    const openFolder = folderId => {
+    const openFolder = (folderId: 'height-folder') => {
       $('tab-layout').click();
       BuilderLayout?.reveal(folderId); // the inspector rail shows that folder's section
-      const folder = $(folderId);
+      const folder = $(folderId) as HTMLDetailsElement;
       if (!folder) return;
       folder.open = true;
       folder.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -2827,8 +2948,8 @@ import * as TrackTemplates from './templates.ts';
       if (e.shiftKey) {
         const ids = new Set(selectedIds);
         const related = DesignTools.expanded(items, [id]);
-        if (ids.has(id)) related.forEach(k => ids.delete(k));
-        else related.forEach(k => ids.add(k));
+        if (ids.has(id)) related.forEach((k: string) => ids.delete(k));
+        else related.forEach((k: string) => ids.add(k));
         setSelection(ids, id);
         renderCanvas();
         updateInspector();
@@ -2868,7 +2989,7 @@ import * as TrackTemplates from './templates.ts';
     e.preventDefault();
   });
   // Pointer moves are handled at most once per screen frame; the latest position wins.
-  let pendingMove = null,
+  let pendingMove: PointerEvent = null,
     moveFrame = 0;
   $('canvas').addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.pointerId) return;
@@ -2884,7 +3005,7 @@ import * as TrackTemplates from './templates.ts';
   }
   // While pieces are dragged only they are redrawn; the connector dots show the open ends of
   // the pieces standing still plus those of the moving selection. Drop redraws everything.
-  function renderDragFrame(guide, openPorts) {
+  function renderDragFrame(guide: SnapGuide, openPorts: OpenPort[]) {
     renderSnapGuide(guide);
     renderPieces();
     renderTimingLine();
@@ -2907,7 +3028,7 @@ import * as TrackTemplates from './templates.ts';
       );
     $('ports').replaceChildren(fragment);
   }
-  function dragMove(e) {
+  function dragMove(e: PointerEvent) {
     if (drag.type === 'pan') {
       const r = $('canvas').getBoundingClientRect();
       view.x = drag.view.x - ((e.clientX - drag.startClient[0]) / r.width) * view.w;
@@ -2957,7 +3078,7 @@ import * as TrackTemplates from './templates.ts';
     if (Math.hypot(dx, dy) < 1 && !drag.moved) return;
     drag.moved = true;
     let moved = drag.originals.map(p => ({ ...p, x: p.x + dx, y: p.y + dy })),
-      snapped = null;
+      snapped: SnapResult = null;
     if (snapEnabled && !e.shiftKey) {
       const remaining = items.filter(p => !selectedIds.has(p.id)),
         open = F.connections(moved, defs).open,
@@ -3073,7 +3194,7 @@ import * as TrackTemplates from './templates.ts';
       if (action === 'escape') finishDrag(true);
       return;
     }
-    const actions = {
+    const actions: Record<string, () => void> = {
       selectAll: () => {
         setSelection(items.map(p => p.id));
         renderCanvas();
@@ -3110,8 +3231,8 @@ import * as TrackTemplates from './templates.ts';
   $('undo').onclick = undo;
   $('redo').onclick = redo;
   // Undo history: the last steps in words; choosing one undoes back to before it.
-  function describeStep(a, b) {
-    let x, y;
+  function describeStep(a: string, b: string) {
+    let x: { items: SF.PlacedPiece[]; title: string }, y: { items: SF.PlacedPiece[]; title: string };
     try {
       x = JSON.parse(a);
       y = JSON.parse(b);
@@ -3120,7 +3241,7 @@ import * as TrackTemplates from './templates.ts';
     }
     const was = new Map<string, SF.PlacedPiece>(x.items.map(p => [p.id, p])),
       now = new Set(y.items.map(p => p.id));
-    const pieces = k => `${k} ${k === 1 ? 'piece' : 'pieces'}`;
+    const pieces = (k: number) => `${k} ${k === 1 ? 'piece' : 'pieces'}`;
     const added = y.items.filter(p => !was.has(p.id)).length,
       removed = x.items.filter(p => !now.has(p.id)).length;
     if (added && removed) return `Replaced ${pieces(removed)}`;
@@ -3211,7 +3332,7 @@ import * as TrackTemplates from './templates.ts';
   $('fit').onclick = fit;
   // Follow canvas size changes (window resize, panels opening, first layout):
   // keep the view centred, and re-fit when the track is no longer on screen.
-  let canvasSize = null;
+  let canvasSize: number[] = null;
   new ResizeObserver(() => {
     const r = $('canvas').getBoundingClientRect();
     if (!r.width || !r.height) {
@@ -3266,7 +3387,7 @@ import * as TrackTemplates from './templates.ts';
   {
     const button = $('catalogue-filter'),
       menu = $('catalogue-filter-menu'),
-      close = focus => {
+      close = (focus: boolean) => {
         menu.hidden = true;
         button.setAttribute('aria-expanded', 'false');
         if (focus) button.focus();
@@ -3370,7 +3491,7 @@ import * as TrackTemplates from './templates.ts';
   // ---------------------------------------------------------------- opening track files
   // One path for every way a track file arrives: Open buttons, Ctrl+O, recent files,
   // and (desktop) files double-clicked in the operating system.
-  function importTrack(raw) {
+  function importTrack(raw: any) {
     if (raw?.format === 'slotforge.custom-pack')
       throw Error('This is a track pack. Use Import pack JSON under Import & Export → Track Packs.');
     I.importLayout(raw);
@@ -3382,7 +3503,7 @@ import * as TrackTemplates from './templates.ts';
       }
     });
   }
-  function importTrackFile(file) {
+  function importTrackFile(file: TrackFile) {
     if (!file) return;
     if (file.error) return say(file.error, true);
     try {
@@ -3474,8 +3595,8 @@ import * as TrackTemplates from './templates.ts';
     $('tab-' + id).focus();
   });
   $('preset').onchange = () => {
-    if (F.presets[$('preset').value]) {
-      profile = { ...F.presets[$('preset').value] };
+    if (F.presets[$('preset').value as keyof typeof F.presets]) {
+      profile = { ...F.presets[$('preset').value as keyof typeof F.presets] };
       updateSliders();
       if (playing) rebuildMotion();
       persist();
@@ -3577,7 +3698,7 @@ import * as TrackTemplates from './templates.ts';
     updateInspector();
   }
 
-  let borderPlan = null;
+  let borderPlan: ReturnType<typeof F.planBorders> = null;
   function previewBorders() {
     const roads = selection().filter(p => ['straight', 'curve'].includes(defOf(p).parameters.type)),
       side = $('border-sides').value;
@@ -3626,7 +3747,7 @@ import * as TrackTemplates from './templates.ts';
   };
 
   function renderPackControls() {}
-  async function saveToLibrary(p = activePack()) {
+  async function saveToLibrary(p: PackInfo = activePack()) {
     try {
       p.name = CP.name(p.name);
       p.pieces = p.pieces.map(d => ({ ...d, pack: p.name }));
@@ -3654,20 +3775,20 @@ import * as TrackTemplates from './templates.ts';
       localStorage.setItem(WB_VIEW, JSON.stringify(wbView));
     } catch {}
   }
-  function wbEl(tag, className, text?) {
+  function wbEl<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) {
     const e = document.createElement(tag);
     if (className) e.className = className;
     if (text != null) e.textContent = text;
     return e;
   }
-  function wbOwn(p) {
-    return customLibrary.packs.includes(p);
+  function wbOwn(p: PackInfo) {
+    return (customLibrary.packs as PackInfo[]).includes(p);
   }
   function wbPack() {
     const all = allPacks();
     return all.find(p => p.id === wbView.pack) || all.find(p => p.id === $('pack').value) || all[0];
   }
-  function wbMark(p) {
+  function wbMark(p: PackInfo) {
     const mark = wbEl('span', 'wb-mark');
     if (wbOwn(p)) mark.textContent = '✎';
     else if (p.id === F.Routed.ID) mark.textContent = 'RW';
@@ -3687,7 +3808,7 @@ import * as TrackTemplates from './templates.ts';
     return mark;
   }
   // Build with this pack: the builder's piece list shows it.
-  function useInBuilder(p) {
+  function useInBuilder(p: PackInfo) {
     $('pack').value = p.id;
     $('search').value = '';
     if (!p.pieces.some(d => d.geometry || d.referencePlan)) $('buildable').checked = false;
@@ -3696,7 +3817,7 @@ import * as TrackTemplates from './templates.ts';
     routeSection();
     say(p.name + ' selected. Choose a piece to add to your track.');
   }
-  function wbKind(d) {
+  function wbKind(d: CataloguePiece) {
     const t = d.parameters?.type || '';
     if (d.parameters?.foldOverride) return 'Planning fold';
     if (d.parameters?.laneChange) return 'Lane changer';
@@ -3705,10 +3826,10 @@ import * as TrackTemplates from './templates.ts';
     if (t === 'routed-spline' || d.parameters?.routed) return 'Routed section';
     return t ? t[0].toUpperCase() + t.slice(1) : 'Piece';
   }
-  function wbFacts(d) {
-    const q = d.parameters || {},
-      mm = v => (Number.isFinite(+v) ? Math.round(+v * 10) / 10 + ' mm' : ''),
-      facts = [];
+  function wbFacts(d: CataloguePiece) {
+    const q: Partial<SF.PieceParameters> = d.parameters || {},
+      mm = (v: number) => (Number.isFinite(+v) ? Math.round(+v * 10) / 10 + ' mm' : ''),
+      facts: [string, string][] = [];
     if (d.geometry?.centrelineLengthMm) facts.push(['Length', mm(d.geometry.centrelineLengthMm)]);
     else if (q.lengthMm) facts.push(['Length', mm(q.lengthMm)]);
     if (q.widthMm) facts.push(['Width', mm(q.widthMm)]);
@@ -3731,7 +3852,7 @@ import * as TrackTemplates from './templates.ts';
     facts.push(['In this track', placed ? placed + (placed === 1 ? ' placed' : ' placed') : 'not used']);
     return facts;
   }
-  function wbDrawing(d) {
+  function wbDrawing(d: CataloguePiece) {
     if (!d.geometry) {
       if (d.asset || d.referenceImage) {
         const img = wbEl('img', 'wb-reference');
@@ -3759,10 +3880,10 @@ import * as TrackTemplates from './templates.ts';
       `<text x="${b[0] + b[2] + gap + text * 0.5}" y="${b[1] + b[3] / 2}" dominant-baseline="middle">${h} mm</text></g>`;
     return image;
   }
-  function renderWbPacks(current) {
+  function renderWbPacks(current: PackInfo) {
     const host = $('wb-packs'),
       inBuilder = $('pack').value;
-    const tab = p => {
+    const tab = (p: PackInfo) => {
       const b = wbEl('button', 'wb-pack');
       b.type = 'button';
       b.dataset.pack = p.id;
@@ -3785,7 +3906,7 @@ import * as TrackTemplates from './templates.ts';
       else if (right > host.scrollLeft + host.clientWidth) host.scrollLeft = right - host.clientWidth + 8;
     }
   }
-  function renderWbPackBar(p) {
+  function renderWbPackBar(p: PackInfo) {
     const bar = $('wb-pack-bar'),
       own = wbOwn(p),
       routed = p.id === F.Routed.ID,
@@ -3823,7 +3944,7 @@ import * as TrackTemplates from './templates.ts';
       $('pack').value === p.id ? 'in the builder now' : '',
     ].filter(Boolean);
     left.append(wbEl('p', 'wb-pack-facts', facts.join(' · ')));
-    const button = (label, run, cls = 'btn') => {
+    const button = (label: string, run: () => unknown, cls = 'btn') => {
       const b = wbEl('button', cls, label);
       b.type = 'button';
       b.onclick = run;
@@ -3849,12 +3970,12 @@ import * as TrackTemplates from './templates.ts';
     actions.append(use);
     bar.replaceChildren(left, actions);
   }
-  function renderWbBin(p) {
+  function renderWbBin(p: PackInfo) {
     const host = $('wb-bin'),
       query = $('packs-search').value.trim().toLowerCase(),
       list = p.pieces.filter(d => !query || (d.name + ' ' + (d.sku || '')).toLowerCase().includes(query)),
       groups = CF.group(list).filter(g => g.pieces.length),
-      parts = [];
+      parts: HTMLElement[] = [];
     for (const g of groups) {
       parts.push(wbEl('p', 'wb-label', g.name + ' · ' + g.pieces.length));
       for (const d of g.pieces) {
@@ -3889,7 +4010,7 @@ import * as TrackTemplates from './templates.ts';
     $('wb-new-piece').hidden = !wbOwn(p) || (p.pieces.every(d => d.parameters?.routed) && p.pieces.length > 0);
     return list;
   }
-  function renderWbPiece(p, d) {
+  function renderWbPiece(p: PackInfo, d: CataloguePiece) {
     const stage = $('wb-stage'),
       ins = $('wb-inspector');
     if (!d) {
@@ -3932,7 +4053,7 @@ import * as TrackTemplates from './templates.ts';
         ? 'Your piece. Copy & adjust makes a new version; tracks keep the version they use.'
         : 'Built-in pieces keep their measurements. To change one, copy it into one of your packs.'
     );
-    const button = (label, cls, run) => {
+    const button = (label: string, cls: string, run: () => unknown) => {
       const b = wbEl('button', cls, label);
       b.type = 'button';
       b.onclick = run;
@@ -3999,7 +4120,7 @@ import * as TrackTemplates from './templates.ts';
   }
 
   function updateCustomSelection() {}
-  function askDeletePackPieces(ids) {
+  function askDeletePackPieces(ids: string[]) {
     const pack = activePack(),
       chosen = new Set(ids),
       pieces = pack.pieces.filter(d => chosen.has(d.id));
@@ -4023,7 +4144,7 @@ import * as TrackTemplates from './templates.ts';
         throw Error(
           'Another browser tab changed the saved packs. Reload before deleting, or export your current pack to keep unsaved changes.'
         );
-      const next = CP.removePieces(customLibrary, request.packId, request.ids),
+      const next: CustomLibrary = CP.removePieces(customLibrary, request.packId, request.ids),
         data = CP.serialize(next);
       if (DS.disk) await DS.putPacks(data);
       else writeBrowserPacks(data);
@@ -4063,7 +4184,7 @@ import * as TrackTemplates from './templates.ts';
   let customPage = 0;
   // The old "Edit your pack" page is now part of the Track Packs workbench.
   function renderCustomLibrary() {}
-  function syncSaveChoices(existing?) {
+  function syncSaveChoices(existing?: DesignSummary) {
     const show = !$('design-copy-label').hidden && !$('design-copy').disabled,
       copy = $('design-copy').checked;
     $('design-save-choices').hidden = !show;
@@ -4077,7 +4198,7 @@ import * as TrackTemplates from './templates.ts';
   function showSavePreview() {
     try {
       const current = layout(false),
-        facts = DL.summarize({ layout: current });
+        facts = DL.summarize({ layout: current }) as DesignSummary;
       $('design-save-facts').textContent = [garageKind(facts), garageNumbers(facts)].filter(Boolean).join(' · ');
       $('design-save-picture').innerHTML = items.length ? I.picture(current, { maxDimension: 360 }).svg : '';
     } catch {
@@ -4096,7 +4217,7 @@ import * as TrackTemplates from './templates.ts';
     showSavePreview();
     $('save-design-dialog').showModal();
     try {
-      const records = await DL.summaries();
+      const records: DesignSummary[] = await DL.summaries();
       if (generation !== designSaveGeneration || !$('save-design-dialog').open) return;
       const existing = records.find(r => r.id === integrationState.designId);
       // Its saved copy was deleted (or moved to the Bin): this save starts a new one.
@@ -4124,7 +4245,7 @@ import * as TrackTemplates from './templates.ts';
         $('design-save-error').textContent = e.message;
     }
   }
-  async function saveDesign(e) {
+  async function saveDesign(e: Event) {
     e.preventDefault();
     if (designSaveBusy) return;
     designSaveBusy = true;
@@ -4147,7 +4268,7 @@ import * as TrackTemplates from './templates.ts';
       buttons.forEach(b => (b.disabled = false));
     }
   }
-  function afterLibrarySave(record) {
+  function afterLibrarySave(record: SavedDesign) {
     const imported = I.importLayout(record.layout);
     checkpoint();
     librarySource = DL.source(record);
@@ -4158,10 +4279,16 @@ import * as TrackTemplates from './templates.ts';
     say('“' + title + '” saved to your Track Library.');
     if (document.body.dataset.section === 'library') renderDesignLibrary();
   }
-  function designDownload(record) {
+  function designDownload(record: SavedDesign) {
     downloadTrack(record.layout);
   }
-  function pageControls(host, offset, total, limit, change) {
+  function pageControls(
+    host: HTMLElement,
+    offset: number,
+    total: number,
+    limit: number,
+    change: (offset: number) => void
+  ) {
     host.replaceChildren();
     host.hidden = total <= limit;
     if (host.hidden) return;
@@ -4190,12 +4317,12 @@ import * as TrackTemplates from './templates.ts';
   // filtered by kind, system or star and sorted by date, name, lap or footprint.
   const GARAGE_VIEW = 'slotforge.library-view.v1',
     GARAGE_PAGE = 48;
-  let garageAll = [],
+  let garageAll: DesignSummary[] = [],
     garageShown = GARAGE_PAGE,
-    garageBin = [],
+    garageBin: DesignSummary[] = [],
     garageBinOpen = false,
-    renameDesign = null,
-    garagePending = null;
+    renameDesign: DesignSummary = null,
+    garagePending: () => Promise<unknown> = null;
   const garageView = (() => {
     try {
       const v = JSON.parse(localStorage.getItem(GARAGE_VIEW) || '{}');
@@ -4209,16 +4336,16 @@ import * as TrackTemplates from './templates.ts';
       localStorage.setItem(GARAGE_VIEW, JSON.stringify(garageView));
     } catch {}
   }
-  function garageLength(mm) {
+  function garageLength(mm: number) {
     return Units.system() === 'imperial' ? Units.inches(mm) : (mm / 1000).toFixed(1) + ' m';
   }
-  function garageKind(r) {
+  function garageKind(r: DesignSummary) {
     if (r.kind === 'routed') return 'Routed wood';
     if (r.kind === 'freeform') return 'FreeForm';
     const systems = r.systems || [];
     return systems.length ? systems[0] + (systems.length > 1 ? ' +' + (systems.length - 1) : '') : 'Sectional';
   }
-  function garageFacts(r) {
+  function garageFacts(r: DesignSummary) {
     return [
       garageKind(r),
       r.laneCount ? r.laneCount + (r.laneCount === 1 ? ' lane' : ' lanes') : r.pieceCount ? 'open layout' : 'empty',
@@ -4227,7 +4354,7 @@ import * as TrackTemplates from './templates.ts';
       .filter(Boolean)
       .join(' · ');
   }
-  function garageNumbers(r) {
+  function garageNumbers(r: DesignSummary) {
     return [
       r.laneCount ? r.laneCount + (r.laneCount === 1 ? ' lane' : ' lanes') : r.pieceCount ? 'open layout' : 'empty',
       r.lapMm ? garageLength(r.lapMm) + ' lap' : '',
@@ -4236,10 +4363,10 @@ import * as TrackTemplates from './templates.ts';
       .filter(Boolean)
       .join(' · ');
   }
-  function garageSize(r) {
+  function garageSize(r: DesignSummary) {
     return r.sizeMm ? garageLength(r.sizeMm[0]) + ' × ' + garageLength(r.sizeMm[1]) : '';
   }
-  function garageAgo(iso) {
+  function garageAgo(iso: string) {
     const t = new Date(iso).getTime();
     if (!Number.isFinite(t)) return '';
     const s = Math.max(0, (Date.now() - t) / 1000);
@@ -4251,13 +4378,13 @@ import * as TrackTemplates from './templates.ts';
     if (days < 7) return days + ' days ago';
     return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   }
-  function garageMatches(r, filter) {
+  function garageMatches(r: DesignSummary, filter: string) {
     if (filter === 'all') return true;
     if (filter === 'fav') return !!r.favourite;
     if (filter.startsWith('sys:')) return (r.systems || []).includes(filter.slice(4));
     return r.kind === filter;
   }
-  const garageSorts = {
+  const garageSorts: Record<string, (a: DesignSummary, b: DesignSummary) => number> = {
     recent: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
     name: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }),
     long: (a, b) => (b.lapMm || 0) - (a.lapMm || 0),
@@ -4278,7 +4405,7 @@ import * as TrackTemplates from './templates.ts';
       const n = garageAll.filter(r => r.kind === kind).length;
       if (n && n < garageAll.length) chips.push([kind, label, n]);
     }
-    const systems = new Map<any, any>();
+    const systems = new Map<string, number>();
     for (const r of garageAll) for (const s of r.systems || []) systems.set(s, (systems.get(s) || 0) + 1);
     if (systems.size > 1)
       for (const [name, n] of [...systems].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])))
@@ -4301,7 +4428,7 @@ import * as TrackTemplates from './templates.ts';
     );
     host.hidden = chips.length < 2;
   }
-  async function garageOpen(id) {
+  async function garageOpen(id: string) {
     try {
       const fresh = await DL.get(id);
       confirmReplace(() => {
@@ -4317,7 +4444,7 @@ import * as TrackTemplates from './templates.ts';
       say(e.message, true);
     }
   }
-  function garageMenu(r, x, y) {
+  function garageMenu(r: DesignSummary, x: number, y: number) {
     Menus.context(
       x,
       y,
@@ -4357,7 +4484,7 @@ import * as TrackTemplates from './templates.ts';
       'Actions for ' + r.title
     );
   }
-  async function garageStar(r) {
+  async function garageStar(r: DesignSummary) {
     try {
       await DL.favourite(r.id, !r.favourite);
       say(r.favourite ? '“' + r.title + '” no longer starred.' : '“' + r.title + '” starred.');
@@ -4368,7 +4495,7 @@ import * as TrackTemplates from './templates.ts';
       say(e.message, true);
     }
   }
-  async function garageDuplicate(r) {
+  async function garageDuplicate(r: DesignSummary) {
     try {
       const fresh = await DL.get(r.id),
         name = (r.title.length > 93 ? r.title.slice(0, 93) : r.title) + ' copy',
@@ -4379,14 +4506,14 @@ import * as TrackTemplates from './templates.ts';
       say(e.message, true);
     }
   }
-  function garageRename(r) {
+  function garageRename(r: DesignSummary) {
     renameDesign = r;
     $('rename-design-name').value = r.title;
     $('rename-design-error').textContent = '';
     $('rename-design-dialog').showModal();
     $('rename-design-name').select();
   }
-  function garageDelete(r) {
+  function garageDelete(r: DesignSummary) {
     garagePending = null;
     deleteDesignId = r.id;
     deleteDesignRevision = r.revision;
@@ -4399,13 +4526,13 @@ import * as TrackTemplates from './templates.ts';
     $('delete-design-confirm').textContent = bin ? 'Move to the Bin' : 'Delete saved track';
     $('delete-design-dialog').showModal();
   }
-  function garagePicture(host, r, generation) {
+  function garagePicture(host: HTMLElement, r: DesignSummary, generation: number) {
     host.textContent = r.pieceCount ? '' : 'Empty design';
     if (!r.pieceCount) return null;
     host.classList.add('loading');
     return { record: r, picture: host, generation };
   }
-  function garageCard(r) {
+  function garageCard(r: DesignSummary) {
     const card = document.createElement('article');
     card.className = 'garage-card';
     card.dataset.id = r.id;
@@ -4500,10 +4627,10 @@ import * as TrackTemplates from './templates.ts';
       bench.hidden = true;
       return;
     }
-    let current, summary;
+    let current: ReturnType<typeof layout>, summary: DesignSummary;
     try {
       current = layout(false);
-      summary = DL.summarize({ layout: current });
+      summary = DL.summarize({ layout: current }) as DesignSummary;
     } catch {
       bench.hidden = true;
       return;
@@ -4612,7 +4739,7 @@ import * as TrackTemplates from './templates.ts';
     }
     $('garage-empty-bin').hidden = !garageBin.length;
   }
-  function garageConfirm(heading, note, label, run) {
+  function garageConfirm(heading: string, note: string, label: string, run: () => Promise<unknown>) {
     deleteDesignId = null;
     garagePending = run;
     $('delete-design-heading').textContent = heading;
@@ -4623,10 +4750,10 @@ import * as TrackTemplates from './templates.ts';
   }
   // Saved-track pictures by revision, shared by the Track Library and the Print Shop, so a page
   // drawn again does not ask the workspace for the same pictures again.
-  var previewMemo; // var: start-up may draw the library before this line runs
-  async function cachedPreview(r) {
+  var previewMemo: Map<string, Awaited<ReturnType<typeof DL.preview>>>; // var: start-up may draw the library before this line runs
+  async function cachedPreview(r: { id: string; revision: string }) {
     const key = r.id + ':' + r.revision;
-    previewMemo ||= new Map<any, any>();
+    previewMemo ||= new Map();
     if (previewMemo.has(key)) return previewMemo.get(key);
     const result = await DL.preview(r.id);
     if (result.revision === r.revision) {
@@ -4679,8 +4806,8 @@ import * as TrackTemplates from './templates.ts';
       host.hidden = garageBinOpen;
       $('garage-more').hidden = garageBinOpen || shown.length <= garageShown;
       $('garage-more').textContent = 'Show ' + Math.min(GARAGE_PAGE, shown.length - garageShown) + ' more';
-      const cards = [],
-        previews = [];
+      const cards: HTMLElement[] = [],
+        previews: ReturnType<typeof garagePicture>[] = [];
       for (const r of shown.slice(0, garageShown)) {
         const { card, frame } = garageCard(r);
         cards.push(card);
@@ -4728,8 +4855,8 @@ import * as TrackTemplates from './templates.ts';
   // Import at the bottom. Middle: the output itself. Right: the format's options and its Save button.
   const SHOP_VIEW = 'slotforge.print-shop.v1',
     TRACK_FORMATS = ['slotforge', 'pdf', 'png', 'csv', 'cad'],
-    PICTURE_SIZES = { small: 800, large: 1600, poster: 2048 },
-    SHOP_FORMATS = {
+    PICTURE_SIZES: Record<string, number> = { small: 800, large: 1600, poster: 2048 },
+    SHOP_FORMATS: Record<string, { tab: string; title: string; save: string; note: string }> = {
       slotforge: {
         tab: 'Track file',
         title: 'Track file',
@@ -4774,7 +4901,8 @@ import * as TrackTemplates from './templates.ts';
       },
     };
   const shopView = (() => {
-    const pick = (value, list, fallback) => (list.includes(value) ? value : fallback);
+    const pick = (value: any, list: readonly string[], fallback: string): string =>
+      list.includes(value) ? value : fallback;
     let v: Record<string, any> = {};
     try {
       v = JSON.parse(localStorage.getItem(SHOP_VIEW) || '{}') || {};
@@ -4787,7 +4915,7 @@ import * as TrackTemplates from './templates.ts';
       borders: v.borders !== false,
     };
   })();
-  let shopModel = null;
+  let shopModel: ShopModel = null;
   function keepShopView() {
     try {
       localStorage.setItem(SHOP_VIEW, JSON.stringify(shopView));
@@ -4795,18 +4923,18 @@ import * as TrackTemplates from './templates.ts';
   }
   const shopKind = () => (exportChoice === 'backup' ? 'backup' : exportChoice.startsWith('pack:') ? 'pack' : 'track');
   const shopFormat = () => (shopKind() === 'track' ? shopView.format : shopKind());
-  const shopEl = (tag, className?, text?) => {
+  const shopEl = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
     const e = document.createElement(tag);
     if (className) e.className = className;
     if (text != null) e.textContent = text;
     return e;
   };
-  const shopMessage = text => shopEl('p', 'shop-message', text);
+  const shopMessage = (text: string) => shopEl('p', 'shop-message', text);
   // Other pages send people here for a track (Library → Export…).
-  function setTransferKind(kind) {
+  function setTransferKind(kind: string) {
     if (kind === 'tracks' && shopKind() !== 'track') exportChoice = 'current';
   }
-  function exportButtons(disabled) {
+  function exportButtons(disabled: boolean) {
     (document.querySelectorAll('[data-track-export]') as NodeListOf<HTMLButtonElement>).forEach(
       b =>
         (b.disabled = disabled || !exportTrackAvailable || (b.hasAttribute('data-cad-export') && !exportCadAvailable))
@@ -4845,7 +4973,7 @@ import * as TrackTemplates from './templates.ts';
       })
     );
   }
-  function shopChoice(label, key, options) {
+  function shopChoice(label: string, key: 'orientation' | 'size' | 'background', options: [string, string][]) {
     const group = shopEl('div', 'shop-group'),
       bar = shopEl('div', 'pack-hub-filters');
     bar.setAttribute('role', 'group');
@@ -4908,7 +5036,7 @@ import * as TrackTemplates from './templates.ts';
       );
     }
   }
-  function shopTable(head, rows) {
+  function shopTable(head: string[], rows: unknown[][]) {
     const table = shopEl('table', 'shop-table'),
       tr = document.createElement('tr');
     for (const h of head) tr.append(shopEl('th', '', h));
@@ -4920,8 +5048,8 @@ import * as TrackTemplates from './templates.ts';
     }
     return table;
   }
-  const shopMetres = mm => (mm / 1000).toFixed(2) + ' m';
-  function shopPdfPage(model) {
+  const shopMetres = (mm: number) => (mm / 1000).toFixed(2) + ' m';
+  function shopPdfPage(model: ShopModel) {
     const wrap = shopEl('div', 'shop-paper-wrap'),
       page = shopEl('div', 'shop-paper ' + shopView.orientation);
     page.dataset.units = 'raw';
@@ -4964,7 +5092,7 @@ import * as TrackTemplates from './templates.ts';
     $('shop-meta').textContent = 'A4 ' + shopView.orientation + ' · ' + model.inventory.length + ' kinds of parts';
     return wrap;
   }
-  function shopPicture(model) {
+  function shopPicture(model: ShopModel) {
     const picture = I.picture(model.layout, {
         borders: shopView.borders,
         maxDimension: PICTURE_SIZES[shopView.size],
@@ -4979,7 +5107,7 @@ import * as TrackTemplates from './templates.ts';
       picture.width + ' × ' + picture.height + ' px · ' + shopView.background + ' background';
     return box;
   }
-  function shopParts(model) {
+  function shopParts(model: ShopModel) {
     const box = shopEl('div', 'shop-sheet');
     box.dataset.units = 'raw';
     box.append(
@@ -4995,7 +5123,7 @@ import * as TrackTemplates from './templates.ts';
     $('shop-meta').textContent = model.inventory.length + ' rows · ' + total + ' pieces in all';
     return box;
   }
-  function shopDrawing(model) {
+  function shopDrawing(model: ShopModel) {
     if (!exportCadAvailable) {
       $('shop-meta').textContent = '';
       return shopMessage(
@@ -5016,7 +5144,7 @@ import * as TrackTemplates from './templates.ts';
       ' · layers and panels in the next step';
     return box;
   }
-  function shopTrackFile(model) {
+  function shopTrackFile(model: ShopModel) {
     const box = shopEl('div', 'shop-file'),
       file = XM.portableJSON(model.layout),
       head = shopEl('div', 'shop-file-head');
@@ -5065,7 +5193,7 @@ import * as TrackTemplates from './templates.ts';
       (excluded ? ' · ' + excluded + ' reference-only items are left out' : '');
     return pieces.length ? box : shopMessage('This pack has no pieces to share yet.');
   }
-  async function shopBackupPreview(stage) {
+  async function shopBackupPreview(stage: HTMLElement) {
     const generation = exportSourceGeneration,
       box = shopEl('div', 'shop-file'),
       list = shopEl('ul', 'shop-file-list');
@@ -5128,7 +5256,7 @@ import * as TrackTemplates from './templates.ts';
       stage.replaceChildren(shopMessage(e.message));
     }
   }
-  function shopSource(value, name, facts, art?) {
+  function shopSource(value: string, name: string, facts: string, art?: Node) {
     const b = shopEl('button', 'shop-source');
     b.type = 'button';
     b.dataset.choice = value;
@@ -5138,30 +5266,30 @@ import * as TrackTemplates from './templates.ts';
     if (art) pic.append(art);
     const text = shopEl('span', 'shop-source-text');
     text.append(shopEl('strong', '', name), shopEl('span', '', facts));
-    text.lastChild.dataset.units = 'raw';
+    (text.lastChild as HTMLElement).dataset.units = 'raw';
     b.append(pic, text);
     return { button: b, pic };
   }
-  function shopIcon(path) {
+  function shopIcon(path: string) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 24 24');
     s.setAttribute('class', 'shop-icon');
     s.innerHTML = path;
     return s;
   }
-  function shopImage(svg) {
+  function shopImage(svg: string) {
     const img = document.createElement('img');
     img.alt = '';
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     return img;
   }
-  var shopPreviewObserver = null;
-  function renderShopSources(records) {
+  var shopPreviewObserver: IntersectionObserver = null;
+  function renderShopSources(records: DesignSummary[]) {
     const host = $('shop-sources'),
-      parts = [],
-      previews = [],
+      parts: HTMLElement[] = [],
+      previews: { r: DesignSummary; pic: Element }[] = [],
       generation = exportMenuGeneration;
-    const group = (label, list) => {
+    const group = (label: string, list: HTMLElement[]) => {
       if (!list.length) return;
       const g = shopEl('div', 'shop-group-list');
       g.setAttribute('role', 'group');
@@ -5169,7 +5297,7 @@ import * as TrackTemplates from './templates.ts';
       g.append(shopEl('p', 'shop-label', label), ...list);
       parts.push(g);
     };
-    let bench = null;
+    let bench: HTMLImageElement = null;
     try {
       bench = items.length ? shopImage(I.picture(layout(false), { maxDimension: 240 }).svg) : null;
     } catch {}
@@ -5218,7 +5346,7 @@ import * as TrackTemplates from './templates.ts';
     host.setAttribute('aria-label', 'What to export');
     host.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
     shopPreviewObserver?.disconnect();
-    const queue = [],
+    const queue: typeof previews = [],
       byPic = new Map(previews.map(p => [p.pic, p]));
     let running = false;
     const drain = async () => {
@@ -5233,7 +5361,7 @@ import * as TrackTemplates from './templates.ts';
       }
       running = false;
     };
-    const take = pic => {
+    const take = (pic: Element) => {
       const job = byPic.get(pic);
       if (!job) return;
       byPic.delete(pic);
@@ -5281,7 +5409,7 @@ import * as TrackTemplates from './templates.ts';
       $('export-source-error').textContent = e.message;
     }
   }
-  function showExportTrack(model) {
+  function showExportTrack(model: ShopModel) {
     exportTrackAvailable = !!model.pieces.length;
     exportCadAvailable = model.routed.sections > 0;
     shopModel = model;
@@ -5293,7 +5421,7 @@ import * as TrackTemplates from './templates.ts';
     ++exportSourceGeneration;
     exportTrackAvailable = false;
     exportButtons(true);
-    let records = [],
+    let records: DesignSummary[] = [],
       libraryError = '';
     try {
       records = await DL.summaries();
@@ -5312,10 +5440,10 @@ import * as TrackTemplates from './templates.ts';
     if (generation === exportMenuGeneration && (libraryError || missing))
       $('export-source-error').textContent = libraryError || missing;
   }
-  async function makePdf(raw, orientation) {
+  async function makePdf(raw: ShopModel['layout'], orientation: string) {
     const picture = pdfDiagram(raw),
       url = URL.createObjectURL(new Blob([picture.svg], { type: 'image/svg+xml' }));
-    let data;
+    let data: string;
     try {
       const image = new Image();
       image.src = url;
@@ -5334,7 +5462,7 @@ import * as TrackTemplates from './templates.ts';
     await PdfLibrary.load();
     return TrackPDF.create(raw, { data, width: picture.width, height: picture.height }, { orientation });
   }
-  async function savePdf(raw) {
+  async function savePdf(raw: ShopModel['layout']) {
     const save = $('shop-save');
     save.textContent = 'Making the PDF…';
     try {
@@ -5359,7 +5487,7 @@ import * as TrackTemplates from './templates.ts';
       exportButtons(false);
     }
   }
-  async function saveBackup(errorTarget = null) {
+  async function saveBackup(errorTarget: HTMLElement = null) {
     try {
       const bundle = DS.disk
         ? await DS.exportBundle()
@@ -5378,10 +5506,10 @@ import * as TrackTemplates from './templates.ts';
     }
   }
   // ---- Import: one way in for every SlotForge file, reviewed before anything changes.
-  async function shopImportFile(file) {
+  async function shopImportFile(file: File) {
     if (!file) return;
     if (file.size > 256 * 1024 * 1024) return say('That file is larger than 256 MB.', true);
-    let raw;
+    let raw: any;
     try {
       raw = JSON.parse(await file.text());
     } catch {
@@ -5389,14 +5517,14 @@ import * as TrackTemplates from './templates.ts';
     }
     reviewImport(raw, file.name, file.size);
   }
-  function reviewImport(raw, name, size) {
+  function reviewImport(raw: any, name: string, size: number) {
     const dialog = $('import-review'),
       actions = $('import-review-actions'),
       picture = $('import-review-picture'),
       small = size <= 5 * 1024 * 1024;
     $('import-review-error').textContent = '';
     picture.replaceChildren();
-    const button = (label, primary, run) => {
+    const button = (label: string, primary: boolean, run: () => Promise<unknown>) => {
       const b = shopEl('button', primary ? 'btn primary' : 'btn', label);
       b.type = 'button';
       b.onclick = async () => {
@@ -5414,7 +5542,7 @@ import * as TrackTemplates from './templates.ts';
     const cancel = shopEl('button', 'btn', 'Cancel');
     cancel.type = 'button';
     cancel.onclick = () => dialog.close();
-    const show = (kind, heading, facts, note, art, buttons) => {
+    const show = (kind: string, heading: string, facts: string, note: string, art: Element, buttons: HTMLElement[]) => {
       $('import-review-kind').textContent = kind;
       $('import-review-title').textContent = heading;
       $('import-review-facts').textContent = facts;
@@ -5428,7 +5556,7 @@ import * as TrackTemplates from './templates.ts';
       if (raw?.format === 'slotforge.layout') {
         if (!small) throw Error('Track files must be smaller than 5 MB.');
         const prepared = I.prepare(raw),
-          facts = DL.summarize({ layout: prepared }),
+          facts = DL.summarize({ layout: prepared }) as DesignSummary,
           art = prepared.pieces.length ? shopImage(I.picture(raw, { maxDimension: 600 }).svg) : null;
         return show(
           'TRACK',
@@ -5510,7 +5638,7 @@ import * as TrackTemplates from './templates.ts';
       say('Could not import ' + name + ': ' + e.message, true);
     }
   }
-  async function exportSelectedTrack(format) {
+  async function exportSelectedTrack(format: string) {
     const choice = exportChoice,
       generation = exportSourceGeneration,
       isCurrent = () => choice === exportChoice && generation === exportSourceGeneration;
@@ -5692,7 +5820,7 @@ import * as TrackTemplates from './templates.ts';
   // Drop a SlotForge file anywhere in Circuit: it is reviewed before anything changes.
   {
     const overlay = $('shop-drop-overlay'),
-      hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+      hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types || [])].includes('Files');
     document.body.append(overlay);
     addEventListener('dragover', e => {
       if (!hasFiles(e)) return;
@@ -5740,7 +5868,12 @@ import * as TrackTemplates from './templates.ts';
     e.preventDefault();
     try {
       if (customLibrary.packs.length >= 100) throw Error('The custom library supports up to 100 packs.');
-      const p = { id: 'custom-pack-' + F.uid(), name: CP.name($('new-pack-name').value), inLibrary: false, pieces: [] };
+      const p: CustomPack = {
+        id: 'custom-pack-' + F.uid(),
+        name: CP.name($('new-pack-name').value),
+        inLibrary: false,
+        pieces: [],
+      };
       customLibrary.packs.push(p);
       customLibrary.activePackId = p.id;
       const saving = persistCustom();
@@ -5771,7 +5904,7 @@ import * as TrackTemplates from './templates.ts';
     else if (action === 'open') openTrackFile();
     else if (action === 'template') $('open-template').click();
   };
-  let designSearchTimer;
+  let designSearchTimer: ReturnType<typeof setTimeout>;
   $('design-search').oninput = () => {
     garageShown = GARAGE_PAGE;
     clearTimeout(designSearchTimer);
@@ -5927,7 +6060,7 @@ import * as TrackTemplates from './templates.ts';
       createdAt: new Date().toISOString(),
       current: raw ? JSON.parse(raw) : null,
       customLibrary: CP.serialize(CP.read(saved ? JSON.parse(saved) : legacy ? JSON.parse(legacy) : null)),
-      designs: (await DL.browserList()).map(r => r.layout),
+      designs: (await DL.browserList()).map((r: SavedDesign) => r.layout),
     };
   }
   $('storage-previous').onclick = async () => {
@@ -5941,7 +6074,7 @@ import * as TrackTemplates from './templates.ts';
     }
   };
   $('storage-export').onclick = () => saveBackup($('storage-error'));
-  async function importWorkspace(value) {
+  async function importWorkspace(value: any) {
     $('storage-error').textContent = '';
     const controls = [...$('storage-dialog').querySelectorAll('button')];
     controls.forEach(b => (b.disabled = true));
@@ -6019,7 +6152,7 @@ import * as TrackTemplates from './templates.ts';
     },
     packs: () => customLibrary.packs,
     saveDefinition: saveRoutedDefinition,
-    showSavedPack: id => {
+    showSavedPack: (id: string) => {
       customLibrary.activePackId = id;
       persistCustom();
       $('pack').value = id;
@@ -6033,12 +6166,12 @@ import * as TrackTemplates from './templates.ts';
       openSpaceGuide();
       $('guide-kind').value = 'table';
     },
-    add: (d, flip) => {
+    add: (d: SF.PieceDefinition, flip: boolean) => {
       if (items.length >= 500) return false;
       defs[d.id] = d;
       return add(d, flip);
     },
-    commit: next => {
+    commit: (next: LayoutChange) => {
       const ni = next.items || items,
         nd = next.definitions || defs,
         nr = F.Routed.workspace(next.routed || routedState);
@@ -6062,7 +6195,7 @@ import * as TrackTemplates from './templates.ts';
       routedUI.fill();
       refresh();
     },
-    newLayout: exampleTrack => {
+    newLayout: (exampleTrack: 'flowing' | boolean) => {
       const config = structuredClone(routedState);
       confirmReplace(() => {
         checkpoint();
@@ -6094,7 +6227,7 @@ import * as TrackTemplates from './templates.ts';
             );
           defs[straight.id] = straight;
           defs[corner.id] = corner;
-          let last;
+          let last: SF.PlacedPiece;
           for (const d of [straight, corner, corner, straight, corner, corner]) {
             let p = F.pose(d);
             if (last) p = F.join(p, d, 0, F.ports(last, defs)[1]);
@@ -6142,9 +6275,18 @@ import * as TrackTemplates from './templates.ts';
       state: integrationState,
     }),
     message: say,
-    start: fn => confirmReplace(fn),
-    reference: access => designToolsUI.referenceFor(access),
-    apply: (model, settings, table, name, source, mark, offset = [0, 0], newPlanning = planning) => {
+    start: (fn: () => void) => confirmReplace(fn),
+    reference: (access: Parameters<typeof designToolsUI.referenceFor>[0]) => designToolsUI.referenceFor(access),
+    apply: (
+      model: FreeformModel,
+      settings: SF.RoutedProfile,
+      table: any,
+      name: string,
+      source: SF.PlacedPiece,
+      mark: Parameters<typeof F.FreeForm.fraction>[1],
+      offset = [0, 0],
+      newPlanning = planning
+    ) => {
       if (source?.locked) throw Error('Unlock this circuit before applying edits.');
       const d = F.validateDefinition(F.FreeForm.definition(model, settings, 'freeform:' + F.uid(), name)),
         p = source
@@ -6187,7 +6329,7 @@ import * as TrackTemplates from './templates.ts';
   elevationUI = ElevationEditor.init({
     get: () => ({ pieces: items, defs, selected: selectedIds }),
     focus: focusIssue,
-    apply: e => {
+    apply: (e: SF.Elevation) => {
       if (!selection().length || selectionLocked()) return;
       finishDrag(true);
       checkpoint();
@@ -6264,7 +6406,7 @@ import * as TrackTemplates from './templates.ts';
   function toolsToken() {
     return I.canonical([integrationState.designId, items, items.map(p => defOf(p).parameters)]);
   }
-  function assertLockedUnchanged(next, nextDefs = defs) {
+  function assertLockedUnchanged(next: SF.PlacedPiece[], nextDefs = defs) {
     for (const p of items.filter(p => p.locked)) {
       const q = next.find(q => q.id === p.id);
       if (
@@ -6275,7 +6417,7 @@ import * as TrackTemplates from './templates.ts';
         throw Error('A locked piece would change. Unlock it first.');
     }
   }
-  function focusIssue(issue) {
+  function focusIssue(issue: { pieceIds?: string[]; point?: number[] }) {
     const chosen = items.filter(p => (issue.pieceIds || []).includes(p.id));
     if (chosen.length) setSelection(chosen.map(p => p.id));
     const b = chosen.length ? F.bounds(chosen, defs) : null;
@@ -6292,7 +6434,7 @@ import * as TrackTemplates from './templates.ts';
     renderCanvas();
     updateInspector();
   }
-  function markPower(id, role) {
+  function markPower(id: string, role: SF.PowerRole) {
     checkpoint();
     power = F.Power.mark(power, id, role);
     refresh();
@@ -6309,7 +6451,7 @@ import * as TrackTemplates from './templates.ts';
     analysis: () => powerCheck || F.Power.analyse(network, items, defs, power),
     selected: () => (selectedIds.size === 1 ? current()?.id || null : null),
     // Readings (quiet) don't change the check: save them and redraw only the panel.
-    update: (next, message, quiet = false) => {
+    update: (next: SF.PowerData, message: string, quiet = false) => {
       checkpoint();
       power = F.Power.settings(next);
       if (quiet) {
@@ -6318,7 +6460,7 @@ import * as TrackTemplates from './templates.ts';
       } else refresh();
       if (message) say(message);
     },
-    focus: ids => focusIssue({ pieceIds: ids }),
+    focus: (ids: string[]) => focusIssue({ pieceIds: ids }),
     print: () => savePowerPdf().catch(e => say(e.message)),
   });
   // The saved track was restored before this panel existed: show its power marks now.
@@ -6342,7 +6484,7 @@ import * as TrackTemplates from './templates.ts';
     render: renderCanvas,
     download,
     convert: () => convertRoutedToFreeform(),
-    commit: (next, token) => {
+    commit: (next: LayoutChange, token: string) => {
       if (token && token !== toolsToken()) throw Error('The layout changed. Reopen this tool and preview again.');
       const ni = next.items || items,
         nd = next.definitions || defs;
@@ -6392,13 +6534,13 @@ import * as TrackTemplates from './templates.ts';
   // saved work, Updates, Building, Shortcuts and About. The theme presets, the colour editor and
   // the update card are the existing parts, moved into their cards.
   const LAST_BACKUP = 'slotforge.last-backup.v1';
-  const sdEl = (tag, className?, text?) => {
+  const sdEl = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => {
     const e = document.createElement(tag);
     if (className) e.className = className;
     if (text != null) e.textContent = text;
     return e;
   };
-  const SD_ICONS = {
+  const SD_ICONS: Record<string, string> = {
     look: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z"/>',
     units: '<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>',
     work: '<rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/>',
@@ -6407,7 +6549,11 @@ import * as TrackTemplates from './templates.ts';
     keys: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>',
     about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
   };
-  function sdCard(key, title, { wide = false, link = null } = {}) {
+  function sdCard(
+    key: string,
+    title: string,
+    { wide = false, link = null }: { wide?: boolean; link?: { text: string; id?: string; run: () => void } } = {}
+  ) {
     const card = sdEl('section', 'sd-card' + (wide ? ' sd-wide' : ''));
     card.id = 'sd-' + key;
     const head = sdEl('div', 'sd-top'),
@@ -6426,7 +6572,7 @@ import * as TrackTemplates from './templates.ts';
     card.append(head);
     return card;
   }
-  function sdSwitch(id, label, on, change) {
+  function sdSwitch(id: string, label: string, on: boolean, change: (on: boolean) => void) {
     const row = sdEl('label', 'sd-toggle'),
       box = document.createElement('input');
     box.type = 'checkbox';
@@ -6437,7 +6583,7 @@ import * as TrackTemplates from './templates.ts';
     row.append(sdEl('span', '', label), box);
     return row;
   }
-  function sdSeg(label, options, value, change) {
+  function sdSeg(label: string, options: [number, string][], value: number, change: (v: number) => void) {
     const row = sdEl('div', 'sd-toggle'),
       bar = sdEl('div', 'pack-hub-filters');
     bar.setAttribute('role', 'group');
@@ -6473,7 +6619,7 @@ import * as TrackTemplates from './templates.ts';
       .forEach(b => b.setAttribute('aria-pressed', String(parseFloat(b.textContent) === rotateStep)));
     renderSdWork();
   }
-  function sdWhen(iso) {
+  function sdWhen(iso: string) {
     if (!iso) return 'never';
     const t = new Date(iso).getTime();
     return Number.isFinite(t) ? garageAgo(iso).toLowerCase() : 'never';
@@ -6489,7 +6635,7 @@ import * as TrackTemplates from './templates.ts';
     } catch {}
     const own = customLibrary.packs.length,
       pieces = customLibrary.packs.reduce((n, p) => n + p.pieces.length, 0);
-    let last = null;
+    let last: string = null;
     try {
       last = localStorage.getItem(LAST_BACKUP);
     } catch {}
@@ -6499,7 +6645,7 @@ import * as TrackTemplates from './templates.ts';
       [tracks, tracks === 1 ? 'track' : 'tracks'],
       [own, own === 1 ? 'pack' : 'packs'],
       [pieces, pieces === 1 ? 'own piece' : 'own pieces'],
-    ]) {
+    ] as [number, string][]) {
       const part = sdEl('span', 'sd-stat');
       part.append(sdEl('b', '', String(n)), sdEl('span', '', word));
       big.append(part);

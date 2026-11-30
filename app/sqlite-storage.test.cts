@@ -1,20 +1,22 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs/promises'),
-  path = require('node:path'),
-  os = require('node:os'),
+type TestContext = import('node:test').TestContext;
+type CurveFamily = import('./custom-packs.ts').CurveFamily;
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
   { DatabaseSync } = require('node:sqlite'),
   { spawnSync } = require('node:child_process');
 const { DiskStore } = require('./disk-store.cts'),
   Legacy = require('./legacy-disk-store.cts').DiskStore,
-  I = require('./integration.ts'),
-  CP = require('./custom-packs.ts'),
-  DL = require('./design-library.ts');
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
+  DL: typeof import('./design-library.ts') = require('./design-library.ts');
 const base = () =>
   I.prepare(require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json'), undefined, false);
-async function setup(t) {
+async function setup(t: TestContext) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-sqlite-test-')),
-    stores = [];
+    stores: { close(): Promise<unknown> }[] = [];
   t.after(async () => {
     for (const s of stores) await s.close();
     assert.ok(path.resolve(dir).startsWith(path.join(os.tmpdir(), 'circuit-sqlite-test-')));
@@ -29,7 +31,7 @@ async function setup(t) {
     },
   };
 }
-function query(file, sql) {
+function query(file: string, sql: string) {
   const db = new DatabaseSync(file);
   try {
     return db.prepare(sql).all();
@@ -53,7 +55,15 @@ test('Legacy migration preserves every record, revision, empty pack, current bas
     name: 'Empty future set',
     inLibrary: false,
     pieces: [],
-    curveFamily: { type: 'curve', innerRadiusMm: 200, widthMm: 200, angleDeg: 45, laneCount: 2, laneSpacingMm: 100 },
+    // Saved curve families carry the curve type as well (custom-packs.ts curveParameters()).
+    curveFamily: {
+      type: 'curve',
+      innerRadiusMm: 200,
+      widthMm: 200,
+      angleDeg: 45,
+      laneCount: 2,
+      laneSpacingMm: 100,
+    } as CurveFamily,
   });
   packs.packs[0].pieces.push({
     id: 'custom:mirror',
@@ -61,7 +71,7 @@ test('Legacy migration preserves every record, revision, empty pack, current bas
     family: 'custom',
     parameters: { type: 'curve', innerRadiusMm: 200, widthMm: 200, angleDeg: 45, laneCount: 2, laneSpacingMm: 100 },
     catalogueFlip: true,
-  });
+  } as SF.PieceDefinition); // a raw piece: CP.read() validates it and builds its geometry
   await old.putPacks(CP.serialize(CP.read(CP.serialize(packs))), null);
   const before = await old.read(),
     bytes = await fs.readFile(old.file),
@@ -80,7 +90,7 @@ test('Invalid legacy data cannot publish a database and concurrent migrations pu
   const { dir, open } = await setup(t);
   await fs.writeFile(path.join(dir, 'workspace.json'), '{ broken original');
   await assert.rejects(open(), /retained/i);
-  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), e => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), (e: any) => e.code === 'ENOENT');
   assert.equal(await fs.readFile(path.join(dir, 'workspace.json'), 'utf8'), '{ broken original');
   await fs.unlink(path.join(dir, 'workspace.json'));
   const old = await new Legacy(dir).init();
@@ -156,7 +166,10 @@ test('Autosave writes no library rows; pack updates write only changed definitio
   await s.putDesign(raw, null);
   const before = query(s.file, "SELECT json FROM records WHERE kind='design'");
   await s.putCurrent(raw, null);
-  let h = JSON.parse(query(s.file, 'SELECT changes FROM history ORDER BY seq DESC LIMIT 1')[0].changes);
+  // One saved change in the history table: the rows it wrote.
+  let h: { rows: { kind: string; id: string }[] } = JSON.parse(
+    query(s.file, 'SELECT changes FROM history ORDER BY seq DESC LIMIT 1')[0].changes
+  );
   assert.deepEqual(
     h.rows.map(r => r.kind),
     ['current']
@@ -168,7 +181,7 @@ test('Autosave writes no library rows; pack updates write only changed definitio
       id: 'custom:p' + i,
       name: 'Straight ' + i,
       parameters: { type: 'straight', lengthMm: 300, widthMm: 200, laneCount: 2, laneSpacingMm: 100 },
-    });
+    } as SF.PieceDefinition); // a raw piece: CP.read() validates it and builds its geometry
   const saved = await s.putPacks(CP.serialize(CP.read(CP.serialize(p))), null);
   const changed = structuredClone(saved.data);
   changed.packs[0].pieces[0].name = 'Edited';
@@ -234,7 +247,7 @@ test('Failed migration publication leaves JSON intact and a later retry succeeds
   ]);
   assert.equal(result.status, 7);
   assert.deepEqual(await fs.readFile(old.file), bytes);
-  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), e => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), (e: any) => e.code === 'ENOENT');
   assert.equal(
     (await fs.readdir(dir)).some(n => n.startsWith('.sqlite-migration-')),
     false

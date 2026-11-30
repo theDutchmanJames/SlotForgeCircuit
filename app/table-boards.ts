@@ -1,9 +1,26 @@
 import * as S from './table-stock.ts';
 
-const EPS = 1e-7,
-  cache = new WeakMap();
+/** One board of a board-built table; x, y from the table corner, in millimetres. */
+export interface Board {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  lengthMm: number;
+  widthMm: number;
+  locked: boolean;
+}
+/** A board-built table shape (SF.TableShape with type 'boards'). */
+export interface BoardShape extends SF.TableShape {
+  boards: Board[];
+  planning?: S.StockSettings;
+}
+type Pt = number[];
 
-function validate(raw, l, w): SF.TableShape {
+const EPS = 1e-7,
+  cache = new WeakMap<BoardShape, Pt[][]>();
+
+function validate(raw: any, l: number, w: number): BoardShape {
   if (
     !raw ||
     raw.type !== 'boards' ||
@@ -15,7 +32,7 @@ function validate(raw, l, w): SF.TableShape {
   )
     throw Error('A table needs 1–128 boards in the supported table format.');
   const ids = new Set<any>();
-  const boards = raw.boards.map(b => {
+  const boards: Board[] = raw.boards.map((b: any) => {
     if (
       !b ||
       typeof b !== 'object' ||
@@ -57,26 +74,26 @@ function validate(raw, l, w): SF.TableShape {
     ...(raw.planning !== undefined ? { planning: S.settings(raw.planning) } : {}),
   };
 }
-const rectangle = b => [
+const rectangle = (b: { x: number; y: number; lengthMm: number; widthMm: number }) => [
   [b.x, b.y],
   [b.x + b.lengthMm, b.y],
   [b.x + b.lengthMm, b.y + b.widthMm],
   [b.x, b.y + b.widthMm],
 ];
-function extent(boards) {
+function extent(boards: Board[]) {
   return {
     lengthMm: Math.max(10, ...boards.map(b => b.x + b.lengthMm)),
     widthMm: Math.max(10, ...boards.map(b => b.y + b.widthMm)),
   };
 }
-function contains(shape, p, tol = EPS) {
+function contains(shape: BoardShape, p: Pt, tol = EPS) {
   return shape.boards.some(
     b => p[0] >= b.x - tol && p[1] >= b.y - tol && p[0] <= b.x + b.lengthMm + tol && p[1] <= b.y + b.widthMm + tol
   );
 }
 // Union of axis-aligned boards. Only exposed edges enter clearance checks;
 // touching board seams are construction joins, not outside table boundaries.
-function contours(shape) {
+function contours(shape: BoardShape): Pt[][] {
   if (cache.has(shape)) return cache.get(shape);
   const xs = [...new Set<number>(shape.boards.flatMap(b => [b.x, b.x + b.lengthMm]))].sort((a, b) => a - b),
     ys = [...new Set<number>(shape.boards.flatMap(b => [b.y, b.y + b.widthMm]))].sort((a, b) => a - b),
@@ -86,11 +103,11 @@ function contours(shape) {
   for (const b of shape.boards)
     for (let y = ys.indexOf(b.y); y < ys.indexOf(b.y + b.widthMm); y++)
       for (let x = xs.indexOf(b.x); x < xs.indexOf(b.x + b.lengthMm); x++) cells[y * nx + x] = 1;
-  const filled = (x, y) => x >= 0 && y >= 0 && x < nx && y < ny && cells[y * nx + x],
-    edges = [],
-    at = new Map<any, any>(),
-    key = p => p.join(',');
-  function edge(a, b) {
+  const filled = (x: number, y: number) => x >= 0 && y >= 0 && x < nx && y < ny && cells[y * nx + x],
+    edges: { a: Pt; b: Pt }[] = [],
+    at = new Map<string, number[]>(),
+    key = (p: Pt) => p.join(',');
+  function edge(a: Pt, b: Pt) {
     const i = edges.length;
     edges.push({ a, b });
     const k = key(a);
@@ -105,11 +122,11 @@ function contours(shape) {
         if (!filled(x, y + 1)) edge([xs[x + 1], ys[y + 1]], [xs[x], ys[y + 1]]);
         if (!filled(x - 1, y)) edge([xs[x], ys[y + 1]], [xs[x], ys[y]]);
       }
-  const used = new Set<any>(),
-    out = [];
+  const used = new Set<number>(),
+    out: Pt[][] = [];
   for (let i = 0; i < edges.length; i++)
     if (!used.has(i)) {
-      const points = [];
+      const points: Pt[] = [];
       let j = i;
       while (!used.has(j)) {
         used.add(j);
@@ -120,7 +137,7 @@ function contours(shape) {
         if (!candidates.length) throw Error('Table boundary could not be traced.');
         const angle = Math.atan2(e.b[1] - e.a[1], e.b[0] - e.a[0]);
         candidates.sort((a, b) => {
-          const rank = k => {
+          const rank = (k: number) => {
             const q = edges[k],
               turn = (Math.atan2(q.b[1] - q.a[1], q.b[0] - q.a[0]) - angle + Math.PI * 2) % (Math.PI * 2);
             return Math.abs(turn - Math.PI / 2) < EPS ? 0 : turn < EPS ? 1 : 2;
@@ -140,8 +157,8 @@ function contours(shape) {
   cache.set(shape, out);
   return out;
 }
-function issues(shape, limit?) {
-  const out = [];
+function issues(shape: BoardShape, limit?: { lengthMm: number; widthMm: number }) {
+  const out: string[] = [];
   for (let i = 0; i < shape.boards.length; i++) {
     const a = shape.boards[i];
     if (
@@ -161,9 +178,9 @@ function issues(shape, limit?) {
   }
   return out;
 }
-function snap(board, others, tolerance = 15) {
+function snap(board: Board, others: Board[], tolerance = 15): Board {
   const result = { ...board };
-  for (const axis of ['x', 'y']) {
+  for (const axis of ['x', 'y'] as const) {
     const size = axis === 'x' ? 'lengthMm' : 'widthMm',
       other = axis === 'x' ? 'y' : 'x',
       otherSize = axis === 'x' ? 'widthMm' : 'lengthMm';
@@ -189,7 +206,7 @@ function snap(board, others, tolerance = 15) {
   }
   return result;
 }
-function split(board, axis, position, ids) {
+function split(board: Board, axis: 'x' | 'y', position: number, ids: string[]): Board[] {
   if (board.locked) throw Error('Unlock the board before splitting it.');
   if (!['x', 'y'].includes(axis) || !Array.isArray(ids) || ids.length !== 2)
     throw Error('Choose a horizontal or vertical split.');

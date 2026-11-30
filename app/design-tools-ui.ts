@@ -1,16 +1,58 @@
 import * as DesignTools from './design-tools.ts';
 import * as Forge from './core.ts';
+import type { DesignIssue } from './design-tools.ts';
+import type { PlanningData } from './planning-data.ts';
+import type { SpaceGuide } from './core.ts';
+
+/** A change the planning tools make to the layout; the editor checks it before keeping it. */
+export interface DesignChange {
+  items?: SF.PlacedPiece[];
+  definitions?: SF.Definitions;
+  planning?: PlanningData;
+  /** The change may lock or unlock pieces. */
+  allowLocks?: boolean;
+}
+/** What the reference-image window reads and changes (the builder, or the FreeForm editor). */
+export interface ReferenceAccess {
+  get(): { planning: PlanningData };
+  commit(change: { planning: PlanningData }): void;
+}
+/** What the planning tools need from the Track Builder (app.ts). */
+export interface DesignToolsHost {
+  /** get(true) is for drawing only and leaves out the change token. */
+  get(drawing?: boolean): {
+    items: SF.PlacedPiece[];
+    defs: SF.Definitions;
+    selected: string[];
+    planning: PlanningData;
+    table: SpaceGuide | null;
+    /** The Tune profile's car (PreviewCar.dimensions reads it). */
+    car: unknown;
+    packs: { pieces: SF.PieceDefinition[] }[];
+    /** Identifies the layout a preview was made from. */
+    token?: string;
+  };
+  /** Keeps a change; with a token, only if the layout has not changed since. */
+  commit(change: DesignChange, token?: string): void;
+  message(text: string, error?: boolean): void;
+  focus(target: { point?: number[]; pieceIds?: string[] }): void;
+  render(): void;
+  convert(): void;
+  download(name: string, text: string): void;
+  /** The drawing point under the pointer. */
+  world(e: MouseEvent): number[];
+}
 
 const F = Forge,
   T = DesignTools,
-  $ = id => document.getElementById(id),
-  node = (tag, text?, cls?) => {
+  $ = <K extends string>(id: K) => document.getElementById(id) as SF.ById<K>,
+  node = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string | null, cls?: string) => {
     const e = document.createElement(tag);
     if (text) e.textContent = text;
     if (cls) e.className = cls;
     return e;
   };
-function init(h) {
+function init(h: DesignToolsHost) {
   const section = node('section', null, 'inspector-section');
   const folder = node('details', null, 'inspector-folder');
   folder.id = 'planning-tools';
@@ -19,7 +61,7 @@ function init(h) {
   folder.append(content);
   section.append(folder);
   $('inspector-selection').after(section);
-  const action = (name, fn, host = content) => {
+  const action = (name: string, fn: () => void, host: Element = content) => {
     const b = node('button', name, 'btn small');
     // The confirming action of a planning window is its main button; the tool list itself has none.
     if (host !== content && /^(Apply|Save|Add this|Download)/.test(name)) b.classList.add('primary');
@@ -44,8 +86,8 @@ function init(h) {
     return b;
   };
   let measuring = false,
-    first = null,
-    focusPoint = null,
+    first: number[] | null = null,
+    focusPoint: number[] | null = null,
     curvature = false,
     envelope = false,
     driftMm = 0;
@@ -108,7 +150,11 @@ function init(h) {
       const s = h.get(),
         ids = T.expanded(s.items, s.selected),
         lock = !s.items.filter(p => ids.includes(p.id)).every(p => p.locked);
-      h.commit({ items: s.items.map(p => (ids.includes(p.id) ? { ...p, locked: lock } : p)), allowLocks: true });
+      // Unlocking writes locked: false; the editor's check (validateLayout) leaves it out.
+      h.commit({
+        items: s.items.map(p => (ids.includes(p.id) ? ({ ...p, locked: lock } as SF.PlacedPiece) : p)),
+        allowLocks: true,
+      });
     },
     selectionHost
   ).id = 'lock-pieces';
@@ -118,7 +164,7 @@ function init(h) {
   dialog.id = 'design-tool-dialog';
   dialog.className = 'design-tool-dialog';
   document.body.append(dialog);
-  function open(title) {
+  function open(title: string) {
     dialog.replaceChildren();
     const top = node('div', null, 'dialog-heading');
     top.append(node('h2', title));
@@ -130,29 +176,30 @@ function init(h) {
     return body;
   }
 
-  function field(host, label, type = 'number', value: string | number = '') {
+  // An input of `type`, or a select; both are typed as inputs (a select has a value too).
+  function field(host: Element, label: string, type = 'number', value: string | number = '') {
     const lab = node('label', label, 'field'),
-      input = node(type === 'select' ? 'select' : 'input');
+      input = node(type === 'select' ? 'select' : 'input') as HTMLInputElement;
     if (type !== 'select') input.type = type;
-    input.value = value;
+    input.value = value as string; // the field shows a number as text
     lab.append(input);
     host.append(lab);
     return input;
   }
-  function options(select, values) {
+  function options(select: Element, values: (readonly [value: string | number, label: string])[]) {
     for (const [value, label] of values) {
       const o = node('option', label);
-      o.value = value;
+      o.value = value as string; // an option's value is text
       select.append(o);
     }
   }
-  function result(body) {
+  function result(body: Element) {
     const p = node('p', '', 'fine');
     p.setAttribute('role', 'status');
     body.append(p);
     return p;
   }
-  function savePlanning(next) {
+  function savePlanning(next: PlanningData) {
     h.commit({ planning: F.Planning.validate(next) });
   }
   function measurements() {
@@ -203,10 +250,10 @@ function init(h) {
     if (!s.planning.measurements.length)
       body.append(node('p', 'Choose Measure distance / angle, then click two points.'));
   }
-  async function reference(access = h) {
+  async function reference(access: ReferenceAccess = h) {
     const body = open('Calibrated reference image'),
       s = access.get();
-    const saveReference = next => access.commit({ planning: F.Planning.validate(next) });
+    const saveReference = (next: PlanningData) => access.commit({ planning: F.Planning.validate(next) });
     let loading = 0;
     let image = s.planning.reference?.image,
       ratio = s.planning.reference ? s.planning.reference.heightMm / s.planning.reference.widthMm : 1;
@@ -228,7 +275,7 @@ function init(h) {
     preview.style.maxHeight = '280px';
     preview.style.alignSelf = 'center';
     body.append(preview);
-    let pixels = null,
+    let pixels: HTMLCanvasElement | null = null,
       pick: SF.Point[] = [];
     const note = result(body),
       known = field(body, 'Known distance between two clicked image points · mm', 'number', 1000),
@@ -237,8 +284,8 @@ function init(h) {
       y = field(body, 'Y · mm', 'number', s.planning.reference?.y || 0),
       angle = field(body, 'Rotation · degrees', 'number', s.planning.reference?.angle || 0),
       opacity = field(body, 'Opacity · 0.05–1', 'number', s.planning.reference?.opacity || 0.35);
-    opacity.step = 0.05;
-    async function load(data) {
+    opacity.step = 0.05 as unknown as string; // the step attribute is text
+    async function load(data: string) {
       const token = ++loading,
         img = new Image();
       img.src = data;
@@ -347,7 +394,7 @@ function init(h) {
       body
     );
   }
-  function locate(issue) {
+  function locate(issue: DesignIssue) {
     focusPoint = issue.point || null;
     dialog.close();
     h.focus(issue);
@@ -380,8 +427,9 @@ function init(h) {
       );
       line.append(node('span', 'Used: ' + row.used));
       const owned = field(line, 'Owned', 'number', row.owned);
-      owned.min = 0;
-      owned.step = 1;
+      // The attributes are text.
+      owned.min = 0 as unknown as string;
+      owned.step = 1 as unknown as string;
       const missing = node('span', 'Missing: ' + row.missing);
       line.append(missing);
       owned.onchange = () => {
@@ -405,7 +453,7 @@ function init(h) {
       body
     );
   }
-  function preview(body, proposal) {
+  function preview(body: Element, proposal: { items: SF.PlacedPiece[]; definitions: SF.Definitions }) {
     let svg = body.querySelector('.tool-preview');
     if (!svg) {
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -435,9 +483,9 @@ function init(h) {
     const candidates = s.packs.flatMap(p => p.pieces).filter(d => d.geometry?.connectors.length === 2);
     options(
       choice,
-      candidates.map(d => [d.id, d.pack + ' — ' + d.name])
+      candidates.map(d => [d.id, d.pack + ' — ' + d.name] as const)
     );
-    let proposed = null;
+    let proposed: ReturnType<typeof T.replace> | null = null;
     const message = result(body),
       run = () => {
         try {
@@ -482,14 +530,17 @@ function init(h) {
     }
     const a = field(body, 'From open end', 'select'),
       b = field(body, 'To open end', 'select'),
-      choices = ports.map((p, i) => [
-        i,
-        s.defs[s.items.find(q => q.id === p.pieceId).definitionId].name +
-          ' · ' +
-          p.pieceId.slice(0, 6) +
-          ' ' +
-          (p.index ? 'B' : 'A'),
-      ]);
+      choices = ports.map(
+        (p, i) =>
+          [
+            i,
+            s.defs[s.items.find(q => q.id === p.pieceId).definitionId].name +
+              ' · ' +
+              p.pieceId.slice(0, 6) +
+              ' ' +
+              (p.index ? 'B' : 'A'),
+          ] as const
+      );
     options(a, choices);
     options(b, choices);
     b.value = '1';
@@ -576,7 +627,7 @@ function init(h) {
     const start = field(body, 'Starting height · mm', 'number', 0),
       end = field(body, 'Finishing height · mm', 'number', 100),
       note = result(body);
-    let proposed;
+    let proposed: ReturnType<typeof T.ramp>;
     action(
       'Preview ramp',
       () => {
@@ -665,7 +716,7 @@ function init(h) {
         h.message('Choose the second measurement point.');
       } else {
         const next = clone(h.get().planning);
-        next.measurements.push({ id: F.uid(), a: first, b: p, label: '', print: false });
+        next.measurements.push({ id: F.uid(), a: first as SF.Point, b: p as SF.Point, label: '', print: false });
         try {
           savePlanning(next);
         } catch (err) {
@@ -687,12 +738,12 @@ function init(h) {
       h.message('Measurement cancelled.');
     }
   });
-  const drawn = {};
+  const drawn: Record<string, string> = {};
   return {
     render() {
       const s = h.get(true);
       // Rewrite the layers only when their content changed (the reference image can be large).
-      const setLayer = (id, html) => {
+      const setLayer = (id: string, html: string) => {
         if (drawn[id] !== html) $(id).innerHTML = drawn[id] = html;
       };
       setLayer('reference-layer', F.Planning.image(s.planning));
@@ -714,5 +765,5 @@ function init(h) {
     referenceFor: reference,
   };
 }
-const clone = v => structuredClone(v);
+const clone = <T>(v: T) => structuredClone(v);
 export { init };

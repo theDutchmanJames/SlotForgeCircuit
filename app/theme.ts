@@ -1,6 +1,16 @@
 // Apply before drawing. Appearance belongs to this browser, not a track layout.
 // Bundled on its own (theme.bundle.js) and loaded in <head>, before the page is drawn.
 import * as AppThemeModel from './theme-model.ts';
+import type { ThemeColors } from './theme-model.ts';
+
+/** The Settings controls for the theme, once they are on the page. */
+interface ThemeControls {
+  customTile: HTMLElement;
+  inputs: { key: keyof ThemeColors; input: HTMLInputElement; output: HTMLOutputElement }[];
+  warning: HTMLElement;
+  status: HTMLElement;
+  current: HTMLElement;
+}
 
 (function () {
   'use strict';
@@ -13,7 +23,7 @@ import * as AppThemeModel from './theme-model.ts';
   let state = T.read(null),
     ready = false,
     storageOK = true,
-    ui = null;
+    ui: ThemeControls | null = null;
   try {
     state = T.read(localStorage.getItem(key) || localStorage.getItem(legacyKey));
   } catch {
@@ -50,18 +60,20 @@ import * as AppThemeModel from './theme-model.ts';
         link.href = T.toURL(url, state).href;
     });
   }
-  function palette(theme) {
+  function palette(theme: string) {
     // Read the actual CSS, also on gallery pages without the settings controls.
     const sample = document.createElement('span');
     sample.dataset.theme = theme;
     sample.hidden = true;
     document.body.append(sample);
     const css = getComputedStyle(sample),
-      result = Object.fromEntries(T.COLORS.map(([k]) => [k, T.hex(css.getPropertyValue('--' + k)) || T.DEFAULT[k]]));
+      result = Object.fromEntries(
+        T.COLORS.map(([k]) => [k, T.hex(css.getPropertyValue('--' + k)) || T.DEFAULT[k]])
+      ) as ThemeColors;
     sample.remove();
     return result;
   }
-  function customStyle(element, colors) {
+  function customStyle(element: HTMLElement, colors: ThemeColors) {
     for (const [k] of T.COLORS) element.style.setProperty('--' + k, colors[k]);
     element.style.setProperty('--on-accent', T.onAccent(colors.accent));
   }
@@ -96,7 +108,7 @@ import * as AppThemeModel from './theme-model.ts';
       updateLinks();
     }
   }
-  function choose(theme) {
+  function choose(theme: string) {
     if (!T.validTheme(theme)) return;
     if (theme === 'custom' && !state.customColors)
       state.customColors = palette(state.theme === 'custom' ? 'dark' : state.theme);

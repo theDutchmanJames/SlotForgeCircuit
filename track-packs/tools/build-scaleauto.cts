@@ -1,18 +1,19 @@
+import type { Artwork, PackPiece, PieceOptions, Product, ProductComponent, Source } from './pack-types.d.ts';
 // Catalogue and vector-artwork authoring. Not the track editor or a runtime plugin.
 const fs = require('node:fs'),
   path = require('node:path'),
-  G = require('./geometry.ts');
+  G: typeof import('./geometry.ts') = require('./geometry.ts');
 const root = path.resolve(__dirname, '../scaleauto-pro-track');
 fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
-const pieces = [],
-  products = [],
-  art = new Map(),
+const pieces: PackPiece[] = [],
+  products: Product[] = [],
+  art = new Map<string, Artwork>(),
   W = 200,
   S = 100,
   B = 48;
-const sourceUrl = n =>
+const sourceUrl = (n: string) =>
   `https://scaleauto-slot.com/wp-content/uploads/2025/12/Cata%CC%80leg-SC-2025-pro-track-${n}${Number(n) >= 7 ? '-1125x800' : ''}.jpg`;
-const sources = [
+const sources: Source[] = [
   {
     id: 'manufacturer',
     title: 'ScaleAuto Pro Track — official catalogue page',
@@ -39,17 +40,17 @@ const sources = [
 ];
 const E = G.attrs,
   P = G.path,
-  pt = (r, a) => G.pt(r, (a * Math.PI) / 180),
-  arc = (r, a) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${pt(r, a)}`;
-const rect = (x, y, w, h, fill, stroke = 'none', rx = 0) =>
+  pt = (r: number, a: number) => G.pt(r, (a * Math.PI) / 180),
+  arc = (r: number, a: number) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${pt(r, a)}`;
+const rect = (x: number, y: number, w: number, h: number, fill: string, stroke = 'none', rx = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${rx}"/>`;
-const text = (x, y, s, size = 14, color = '#e8e6e1') =>
+const text = (x: number, y: number, s: string, size = 14, color = '#e8e6e1') =>
   `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-family="Segoe UI,sans-serif">${E(s)}</text>`;
 const grain =
   '<defs><pattern id="sa-grain" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#727b79"/><circle cx="1.5" cy="2.5" r=".25" fill="#929a97"/><circle cx="5" cy="6" r=".3" fill="#606966"/></pattern></defs>';
-const surface = d => P(d, 'url(#sa-grain)', '#a0a7a4', 0.8);
-const rail = d => P(d, 'none', '#525b59', 9.8) + P(d, 'none', '#d5d9d6', 7.2) + P(d, 'none', '#242a28', 2.6);
-function tabs(g, width) {
+const surface = (d: string) => P(d, 'url(#sa-grain)', '#a0a7a4', 0.8);
+const rail = (d: string) => P(d, 'none', '#525b59', 9.8) + P(d, 'none', '#d5d9d6', 7.2) + P(d, 'none', '#242a28', 2.6);
+function tabs(g: SF.PieceGeometry, width: number) {
   let body = '';
   for (const [i, c] of g.connectors.entries()) {
     body += `<g transform="translate(${c.position}) rotate(${c.outwardAngleDeg})">`;
@@ -59,7 +60,7 @@ function tabs(g, width) {
   }
   return body;
 }
-function road(p, grid = false, custom = false) {
+function road(p: SF.PieceParameters, grid = false, custom = false): Artwork {
   const g = G.derive(p);
   let body = surface(g.outlineSvgPath) + tabs(g, p.widthMm);
   if (grid) {
@@ -82,7 +83,7 @@ function road(p, grid = false, custom = false) {
 }
 const straight = (L = 400, width = W) =>
   road({ type: 'straight', lengthMm: L, widthMm: width, laneCount: width === 100 ? 1 : 2, laneSpacingMm: S });
-function border(p, custom = false) {
+function border(p: SF.PieceParameters, custom = false): Artwork {
   const g = G.derive(p);
   let body = surface(g.outlineSvgPath);
   const d =
@@ -93,7 +94,7 @@ function border(p, custom = false) {
   if (custom) body += rect(8, 7, p.lengthMm - 16, 30, '#29485a') + text(23, 28, 'CUSTOM GRAPHIC', 12);
   return { body, bounds: g.boundsMm };
 }
-function add(id, name, category, v, opts: Record<string, any> = {}) {
+function add(id: string, name: string, category: string, v: Artwork, opts: PieceOptions = {}) {
   const params = opts.params,
     isBorder = category.includes('border'),
     isRoad = opts.road ?? (!isBorder && category !== 'Accessories'),
@@ -173,10 +174,10 @@ function add(id, name, category, v, opts: Record<string, any> = {}) {
     );
   return p;
 }
-function product(sku, name, contents, sourceIds, notes = []) {
+function product(sku: string, name: string, contents: ProductComponent[], sourceIds: string[], notes: string[] = []) {
   products.push({ sku, name, contents, sourceIds, notes });
 }
-const component = (id, q) => ({ pieceId: 'scaleauto:' + id, quantity: q });
+const component = (id: string, q: number): ProductComponent => ({ pieceId: 'scaleauto:' + id, quantity: q });
 for (const [id, L, width, name, grid, custom] of [
   ['SC-10001', 400, W, 'Standard straight'],
   ['SC-10005', 200, W, 'Half straight'],
@@ -240,7 +241,7 @@ for (const [id, r, a, side] of [
   ['SC-10113', 5, 11.25, 'outer'],
   ['SC-10114', 6, 11.25, 'inner'],
   ['SC-10115', 6, 11.25, 'outer'],
-] as [string, number, number, string][]) {
+] as [string, number, number, 'inner' | 'outer'][]) {
   const roadInner = 50 + (r - 1) * W,
     ri = side === 'inner' ? roadInner - B : roadInner + W,
     p = { type: 'curve-border', innerRadiusMm: ri, widthMm: B, angleDeg: a, side };
@@ -268,7 +269,7 @@ for (const [id, custom] of [
   ['SC-10116', false],
   ['SC-10116C', true],
 ] as [string, boolean][]) {
-  const p = { type: 'straight-border', lengthMm: 200, widthMm: B, side: 'outer' };
+  const p: SF.PieceParameters = { type: 'straight-border', lengthMm: 200, widthMm: B, side: 'outer' };
   add(
     id,
     custom ? 'Personalised straight border · 200 mm' : 'Straight border · 200 mm',
@@ -340,7 +341,7 @@ add('SC-10011', 'German-system adapter · 200 mm', 'Power and special track', ad
 for (const [id, digital] of [
   ['SC-10017', true],
   ['SC-10018', false],
-]) {
+] as [string, boolean][]) {
   const g = G.derive({ type: 'straight', lengthMm: 800, widthMm: W, laneCount: 2, laneSpacingMm: S });
   let body = surface(g.outlineSvgPath) + tabs(g, W);
   if (digital) for (const y of [50, 150]) body += rail(`M 0 ${y} H 800`);
@@ -583,8 +584,8 @@ const pack = {
   precisionPolicy: {
     illustrationsAreNotGeometry: true,
     exactFitAllowed: false,
-    unknownLength: null,
-    unknownCount: null,
+    unknownLength: null as null,
+    unknownCount: null as null,
     nominalLengthsMustBeLabelled: true,
   },
   outstanding: [
@@ -614,7 +615,7 @@ fs.copyFileSync(
   path.resolve(__dirname, '../../designs/slotforge-reference.css'),
   path.join(root, 'slotforge-reference.css')
 );
-function fit(v, x, y, w, h) {
+function fit(v: Artwork, x: number, y: number, w: number, h: number) {
   const [bx, by, bw, bh] = v.bounds,
     k = Math.min(w / (bw + 44), h / (bh + 44));
   return `<g transform="translate(${x + (w - bw * k) / 2} ${y + (h - bh * k) / 2}) scale(${k}) translate(${-bx} ${-by})">${v.body}</g>`;
@@ -695,7 +696,7 @@ fs.writeFileSync(
   `<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="${ch}">${grain}${contact}</svg>`
 );
 const groups = [...new Set(pieces.map(p => p.category))];
-const cards = g =>
+const cards = (g: string) =>
   pieces
     .filter(p => p.category === g)
     .map(

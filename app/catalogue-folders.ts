@@ -1,7 +1,11 @@
 const names = ['Straights', 'Corners', 'Digital pieces', 'Extras'],
   collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
-function category(d) {
-  const p = d.parameters || {},
+/** A catalogue piece as the folders see it; catalogue entries may carry a category. */
+type CataloguePiece = Pick<SF.PieceDefinition, 'id' | 'name'> &
+  Partial<Pick<SF.PieceDefinition, 'parameters' | 'sku'>> & { category?: string };
+/** Which folder a piece goes in: one of names. */
+function category(d: CataloguePiece): string {
+  const p = d.parameters || ({} as Partial<SF.PieceParameters>),
     name = d.name || '',
     cat = d.category || '',
     text = cat + ' ' + name;
@@ -29,10 +33,10 @@ function category(d) {
   if (p.type === 'straight' || /straight/i.test(name) || cat === 'Straights') return 'Straights';
   return 'Extras';
 }
-function length(d) {
+function length(d: CataloguePiece): number {
   return d.parameters?.lengthMm ?? Number(d.name?.match(/(\d+(?:\.\d+)?)\s*mm\b/i)?.[1] || 0);
 }
-function compare(group, a, b) {
+function compare(group: string, a: CataloguePiece, b: CataloguePiece): number {
   if (group === 'Straights') {
     const delta = length(b) - length(a);
     if (delta) return delta;
@@ -50,7 +54,8 @@ function compare(group, a, b) {
   }
   return collator.compare(a.name, b.name) || collator.compare(a.sku || '', b.sku || '') || collator.compare(a.id, b.id);
 }
-function group(pieces) {
+/** The pieces in folders, in the order of names, each sorted for browsing. */
+function group<T extends CataloguePiece>(pieces: T[]): { name: string; pieces: T[] }[] {
   return names.map(name => ({
     name,
     pieces: pieces

@@ -1,15 +1,17 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs/promises'),
-  path = require('node:path'),
-  os = require('node:os'),
-  http = require('node:http');
+type TestContext = import('node:test').TestContext;
+type AddressInfo = import('node:net').AddressInfo;
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
+  http: typeof import('node:http') = require('node:http');
 const { DiskStore } = require('./disk-store.cts'),
   { DiskStore: Legacy } = require('./legacy-disk-store.cts'),
   { createStorageStartup } = require('./storage-startup.cts'),
   { createHandler } = require('./serve.cts'),
-  I = require('./integration.ts');
-async function fixture(t, { invalid = false } = {}) {
+  I: typeof import('./integration.ts') = require('./integration.ts');
+async function fixture(t: TestContext, { invalid = false } = {}) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-visible-upgrade-'));
   let server;
   const legacy = new Legacy(dir);
@@ -25,11 +27,11 @@ async function fixture(t, { invalid = false } = {}) {
     startup = createStorageStartup(store),
     options = { store, startup, port: 0 };
   server = http.createServer(createHandler(path.resolve(__dirname, '..'), options));
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  options.port = server.address().port;
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  options.port = (server.address() as AddressInfo).port;
   const base = 'http://127.0.0.1:' + options.port;
   const session = await (await fetch(base + '/api/session', { headers: { 'X-SlotForge-Client': '1' } })).json();
-  const request = async (endpoint, method = 'GET', body?) => {
+  const request = async (endpoint: string, method = 'GET', body?: unknown) => {
     const response = await fetch(base + '/api/' + endpoint, {
       method,
       headers: { 'X-SlotForge-Token': session.token, Origin: base, 'Content-Type': 'application/json' },
@@ -46,7 +48,8 @@ async function fixture(t, { invalid = false } = {}) {
   });
   return { dir, legacy, original, store, startup, options, session, request };
 }
-async function finish(startup) {
+// storage-startup.cts is untyped: the startup object only needs status() here.
+async function finish(startup: { status(): Record<string, any> }) {
   for (let i = 0; i < 100 && ['waiting', 'running'].includes(startup.status().phase); i++)
     await new Promise(r => setTimeout(r, 20));
   return startup.status();
@@ -54,7 +57,7 @@ async function finish(startup) {
 test('Visible migration waits for startup request, blocks editing, runs once and retains originals', async t => {
   const f = await fixture(t);
   assert.equal(f.session.startup.phase, 'waiting');
-  await assert.rejects(fs.stat(f.store.file), e => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(f.store.file), (e: any) => e.code === 'ENOENT');
   assert.equal((await f.request('current')).status, 503);
   assert.equal((await f.request('current', 'PUT', { data: {} })).status, 503);
   const starts = await Promise.all([
@@ -80,7 +83,7 @@ test('Failed visible migration keeps JSON, publishes no SQLite and blocks normal
   assert.equal(result.phase, 'error');
   assert.ok(result.error);
   assert.equal((await f.request('current')).status, 503);
-  await assert.rejects(fs.stat(f.store.file), e => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(f.store.file), (e: any) => e.code === 'ENOENT');
   assert.deepEqual(await fs.readFile(f.legacy.file), f.original);
 });
 test('Stopping a pending visible migration drains conversion before terminating the worker', async t => {

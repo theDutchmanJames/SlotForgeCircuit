@@ -1,15 +1,15 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
-  I = require('./integration.ts');
-const straight = (id, length = 345, width = 200) =>
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts');
+const straight = (id: string, length = 345, width = 200) =>
   F.validateDefinition({
     id,
     name: id,
     family: 'test',
     parameters: { type: 'straight', lengthMm: length, widthMm: width, laneCount: 2, laneSpacingMm: 100 },
   });
-const curve = (id, radius, angle = 30) =>
+const curve = (id: string, radius: number, angle = 30) =>
   F.validateDefinition({
     id,
     name: id,
@@ -29,7 +29,7 @@ const s = straight('straight'),
   r2 = curve('r2', 400),
   r3 = curve('r3', 600),
   defs = Object.fromEntries([s, short, r1, r2, r3].map(d => [d.id, d]));
-const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 test('Parallel straights snap on either side and align nearby ends without creating road connections', () => {
   const fixed = F.pose(s);
   for (const y of [-208, 208]) {
@@ -193,8 +193,8 @@ test('A nearby real end connection keeps its normal magnetic priority', () => {
   assert.equal(F.connections([fixed, result.pose], defs).links.size, 2);
 });
 test('An entire closed inner circuit snaps beside an outer circuit without altering either lane network', () => {
-  function oval(c, y) {
-    const items = [];
+  function oval(c: SF.PieceDefinition, y: number) {
+    const items: SF.PlacedPiece[] = [];
     for (const d of [s, ...Array(6).fill(c), s, ...Array(6).fill(c)]) {
       let p = F.pose(d, 0, y);
       if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1), defs)[1]);
@@ -220,16 +220,16 @@ test('An entire closed inner circuit snaps beside an outer circuit without alter
   assert.equal(F.connections([...outer, ...moved], defs).links.size, (outer.length + moved.length) * 2);
 });
 test('Published nested curve families in the built-in catalogues use their real road widths and radii', () => {
-  const fs = require('node:fs'),
-    path = require('node:path'),
-    vm = require('node:vm'),
+  const fs: typeof import('node:fs') = require('node:fs'),
+    path: typeof import('node:path') = require('node:path'),
+    vm: typeof import('node:vm') = require('node:vm'),
     ctx: { window: Record<string, any> } = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), ctx);
   let pairs = 0;
   for (const pack of ctx.window.TRACK_PACKS) {
-    const curves = pack.pieces
-      .filter(d => d.parameters?.type === 'curve')
-      .map(d => F.validateDefinition(JSON.parse(JSON.stringify(d))));
+    const curves: SF.PieceDefinition[] = pack.pieces
+      .filter((d: Record<string, any>) => d.parameters?.type === 'curve')
+      .map((d: Record<string, any>) => F.validateDefinition(JSON.parse(JSON.stringify(d))));
     const all = Object.fromEntries(curves.map(d => [d.id, d]));
     for (const inner of curves)
       for (const outer of curves) {

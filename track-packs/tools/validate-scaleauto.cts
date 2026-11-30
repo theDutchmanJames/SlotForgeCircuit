@@ -1,13 +1,14 @@
+import type { CheckResult, TrackPack } from './pack-types.d.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
-  G = require('./geometry.ts');
+  G: typeof import('./geometry.ts') = require('./geometry.ts');
 const root = path.resolve(__dirname, '../scaleauto-pro-track'),
-  pack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
-  checks = [];
-const find = id => pack.pieces.find(p => p.id === 'scaleauto:' + id),
-  near = (a, b) => assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`);
-function check(name, fn) {
+  pack: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
+  checks: CheckResult[] = [];
+const find = (id: string) => pack.pieces.find(p => p.id === 'scaleauto:' + id),
+  near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-5, `${a} != ${b}`);
+function check(name: string, fn: () => void) {
   fn();
   checks.push({ name, result: 'passed' });
 }
@@ -50,7 +51,7 @@ check('Straight sizes, single-lane width and slot offsets match the published mo
     ['SC-10005', 200],
     ['SC-10006', 100],
     ['SC-10021', 50],
-  ]) {
+  ] as [string, number][]) {
     const p = find(id);
     near(p.geometry.parameters.lengthMm, L);
     near(p.geometry.parameters.widthMm, 200);
@@ -114,7 +115,7 @@ check('Special pieces and accessories cannot claim complete route geometry or ph
   assert.equal(find('SC-10017').mirror.mode, 'forbidden');
 });
 check('Mixed retail packs, physical sections and unknown quantities remain distinct', () => {
-  const get = sku => pack.products.find(p => p.sku === sku);
+  const get = (sku: string) => pack.products.find(p => p.sku === sku);
   assert.deepEqual(
     get('SC-10117').contents.map(c => c.quantity),
     [3, 3]

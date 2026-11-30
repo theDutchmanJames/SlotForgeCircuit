@@ -1,4 +1,6 @@
-async function run(initial, request) {
+import type { Request, StartupStatus } from './local-workspace.ts';
+
+async function run(initial: StartupStatus, request: Request) {
   const dialog = document.getElementById('storage-upgrade'),
     heading = document.getElementById('upgrade-heading'),
     message = document.getElementById('upgrade-message'),
@@ -12,17 +14,17 @@ async function run(initial, request) {
     // Yield to rendering before asking the helper to start the conversion.
     await new Promise(resolve => setTimeout(resolve, 80));
     let state = initial;
-    if (state.phase === 'waiting') state = await request('storage-startup', 'POST', {});
+    if (state.phase === 'waiting') state = await request<StartupStatus>('storage-startup', 'POST', {});
     while (state.phase === 'running' || state.phase === 'waiting') {
       await new Promise(resolve => setTimeout(resolve, 300));
-      state = await request('storage-startup');
+      state = await request<StartupStatus>('storage-startup');
     }
     if (state.phase !== 'ready') throw Error(state.error || 'The upgrade could not be completed.');
     progress.hidden = true;
     heading.textContent = 'Your library is ready';
     message.textContent = 'Your saved workspace is now using SQLite. You can carry on designing.';
     const r = state.result;
-    const count = (n, label) => n + ' ' + label + (n === 1 ? '' : 's');
+    const count = (n: number, label: string) => n + ' ' + label + (n === 1 ? '' : 's');
     details.textContent = r?.migrated
       ? `${count(r.tracks, 'saved track')} · ${count(r.packs, 'custom pack')} · ${count(r.pieces, 'custom piece')}${r.current ? ' · current drawing retained' : ''}`
       : 'Your saved workspace has been checked and is ready.';

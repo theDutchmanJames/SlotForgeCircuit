@@ -1,10 +1,10 @@
-const fs = require('node:fs/promises'),
-  path = require('node:path'),
-  crypto = require('node:crypto'),
-  os = require('node:os'),
-  { spawnSync } = require('node:child_process');
+const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto'),
+  os: typeof import('node:os') = require('node:os'),
+  { spawnSync }: typeof import('node:child_process') = require('node:child_process');
 const packageRoot = path.resolve(__dirname, '..');
-async function atomic(file, value) {
+async function atomic(file: string, value: string) {
   const temp = file + '.' + crypto.randomUUID() + '.tmp',
     h = await fs.open(temp, 'wx', 0o600);
   try {
@@ -17,7 +17,7 @@ async function atomic(file, value) {
 }
 const posix = require('./posix-start.cts'),
   quoteShell = posix.quoteShell;
-async function install(home, { shortcuts = true, open = true } = {}) {
+async function install(home: string, { shortcuts = true, open = true } = {}) {
   home = path.resolve(home);
   if (home === path.parse(home).root || home === os.homedir())
     throw Error('Choose a dedicated SlotForge folder, not your home or a drive root.');
@@ -115,7 +115,7 @@ async function install(home, { shortcuts = true, open = true } = {}) {
     JSON.stringify({ version: manifest.version, directory: relative, installedAt: new Date().toISOString() })
   );
   if (shortcuts && process.platform === 'win32') {
-    const q = value => "'" + value.replaceAll("'", "''") + "'",
+    const q = (value: string) => "'" + value.replaceAll("'", "''") + "'",
       code =
         "$s=New-Object -ComObject WScript.Shell;$l=$s.CreateShortcut((Join-Path ($s.SpecialFolders('Desktop')) 'SlotForge Circuit.lnk'));$l.TargetPath=" +
         q(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'wscript.exe')) +

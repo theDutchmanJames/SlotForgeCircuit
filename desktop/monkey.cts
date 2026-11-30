@@ -4,9 +4,20 @@
 // Started by desktop/monkey-runner.cts (source tree only, never in a build), always on a copy of
 // the data. Nothing leaves the computer: links, folders, native dialogs and the update check are
 // replaced by stand-ins for the run.
-const { BrowserWindow, dialog, shell } = require('electron');
+import type {
+  BrowserWindow as Window,
+  KeyboardInputEvent,
+  MessageBoxReturnValue,
+  MouseInputEvent,
+  SaveDialogReturnValue,
+} from 'electron';
+import type { Harness, UiContext, UiReport } from './ui-tests.cts';
+const { BrowserWindow, dialog, shell }: typeof import('electron') = require('electron');
 
-function random(seed) {
+/** What the page lists (CANDIDATES): plain data made in the page. */
+type PageState = Record<string, any>;
+
+function random(seed: number) {
   let s = seed >>> 0 || 1;
   return () => {
     s ^= s << 13;
@@ -83,7 +94,7 @@ const TEXT = [
   'Ünïcödé 🏁',
   'x'.repeat(120),
 ];
-const KEYS = [
+const KEYS: [string, KeyboardInputEvent['modifiers']?][] = [
   ['Escape'],
   ['Enter'],
   ['Tab'],
@@ -108,18 +119,18 @@ const KEYS = [
 ];
 const SECTIONS = ['builder', 'library', 'freeform', 'routed', 'packs', 'export', 'settings'];
 
-async function run(h, win, context: Record<string, any> = {}) {
+async function run(h: Harness, win: Window, context: UiContext = {}): Promise<UiReport> {
   // SLOTFORGE_PROBE=file.cjs: run one scripted check (module.exports = async (h, win) => result) instead.
   if (process.env.SLOTFORGE_PROBE)
     return { monkey: { probe: await require(process.env.SLOTFORGE_PROBE)(h, win), found: [], stats: {} } };
   const minutes = Number(process.env.SLOTFORGE_MONKEY_MINUTES || 5),
     seed = Number(process.env.SLOTFORGE_MONKEY_SEED || Date.now() % 100000),
     rnd = random(seed),
-    pick = list => list[Math.floor(rnd() * list.length)],
+    pick = <T,>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)],
     wc = win.webContents,
-    steps = [],
-    found = [],
-    seen = new Map(),
+    steps: { step: number; action: string; section?: string }[] = [],
+    found: MonkeyFinding[] = [],
+    seen = new Map<string, MonkeyFinding>(),
     stats: Record<string, any> = {
       steps: 0,
       clicks: 0,
@@ -134,7 +145,7 @@ async function run(h, win, context: Record<string, any> = {}) {
   let action = ''; // the step in progress, so a problem can name what was happening
   const recent = () => steps.slice(-10).map(s => s.step + ' ' + s.action);
   // One entry per distinct problem, counted, with the steps that led to the first one.
-  function report(kind, message, extra = {}) {
+  function report(kind: string, message: unknown, extra: Record<string, unknown> = {}): void {
     const key = kind + ':' + String(message).replace(/\d+/g, '#').slice(0, 300);
     const known = seen.get(key);
     if (known) return void known.count++;
@@ -157,9 +168,9 @@ async function run(h, win, context: Record<string, any> = {}) {
   shell.showItemInFolder = () => {};
   shell.openPath = async () => '';
   dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
-  dialog.showSaveDialog = async () => ({ canceled: true });
+  dialog.showSaveDialog = async () => ({ canceled: true }) as SaveDialogReturnValue;
   dialog.showMessageBoxSync = () => 1;
-  dialog.showMessageBox = async () => ({ response: 1 });
+  dialog.showMessageBox = async () => ({ response: 1 }) as MessageBoxReturnValue;
   if (context.updateCheck) {
     const u = context.updateCheck;
     u.check = async () => u.status();
@@ -198,14 +209,15 @@ async function run(h, win, context: Record<string, any> = {}) {
       });
   });
   // A page call that does not come back in 15 s is a frozen page.
-  const page = (code, what) =>
+  const page = (code: string, what: string): Promise<PageState> =>
     Promise.race([
       h.js(code),
       new Promise((_, reject) =>
         setTimeout(() => reject(Error('no answer from the page for 15 s during ' + what)), 15000)
       ),
     ]);
-  const native = async (type, x, y, extra?) => h.mouse(type, x, y, extra);
+  const native = async (type: MouseInputEvent['type'], x: number, y: number, extra?: Partial<MouseInputEvent>) =>
+    h.mouse(type, x, y, extra);
   // A reload as a person does it (Ctrl+R): one navigation, then wait for the workspace.
   async function userReload() {
     wc.reload();
@@ -217,13 +229,13 @@ async function run(h, win, context: Record<string, any> = {}) {
     );
   }
 
-  async function click(t) {
+  async function click(t: PageState) {
     await native('mouseMove', t.x, t.y);
     await native('mouseDown', t.x, t.y);
     await native('mouseUp', t.x, t.y);
     stats.clicks++;
   }
-  async function closeDialogs(state) {
+  async function closeDialogs(state: PageState) {
     // Escape, then the dialog's own close or cancel button: a dialog still open after both is stuck.
     for (let attempt = 0; attempt < 2 && state.dialog; attempt++) {
       if (attempt === 0) await h.key('Escape');
@@ -293,7 +305,7 @@ async function run(h, win, context: Record<string, any> = {}) {
         await userReload();
         stats.reloads++;
       } else if (roll < 0.045) {
-        const size = pick([
+        const size = pick<[number, number]>([
           [1440, 900],
           [1024, 700],
           [800, 600],
@@ -309,7 +321,7 @@ async function run(h, win, context: Record<string, any> = {}) {
         await h.key(key, mods);
         stats.keys++;
       } else if (roll < 0.27 && state.surfaces.length) {
-        const s = pick(state.surfaces),
+        const s: PageState = pick(state.surfaces),
           x0 = s.x + (rnd() - 0.5) * s.w * 0.8,
           y0 = s.y + (rnd() - 0.5) * s.h * 0.8,
           x1 = x0 + (rnd() - 0.5) * 300,
@@ -334,7 +346,7 @@ async function run(h, win, context: Record<string, any> = {}) {
         }
         stats.drags++;
       } else if (state.list.length) {
-        const t = pick(state.list);
+        const t: PageState = pick(state.list);
         if (t.kind === 'text' && rnd() < 0.7) {
           const text = pick(TEXT);
           action = `type ${JSON.stringify(text.slice(0, 20))} into ${t.what}`;
@@ -415,3 +427,26 @@ async function run(h, win, context: Record<string, any> = {}) {
 }
 
 module.exports = { run };
+/** A distinct problem the run found, counted, with the steps that led to the first one. */
+export type MonkeyFinding = {
+  kind: string;
+  message: string;
+  count: number;
+  step: number;
+  section?: string;
+  before: string[];
+  during: string;
+  [extra: string]: unknown;
+};
+/** The run's report (desktop/monkey-runner.cts prints it). */
+export type MonkeyReport = {
+  seed?: number;
+  minutes?: number;
+  stats: Record<string, any>;
+  found: MonkeyFinding[];
+  partial?: boolean;
+  recent?: string[];
+  probe?: unknown;
+};
+/** What `require('./monkey.cts')` returns. */
+export type MonkeyModule = { run: typeof run };

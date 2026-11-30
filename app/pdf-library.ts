@@ -1,8 +1,8 @@
 // Loads the PDF library and its fonts (about 2 MB) the first time a PDF is made,
 // instead of on every start. PDF reports and panel assembly sheets call load() first.
 
-let loading = null;
-function script(src) {
+let loading: Promise<unknown> | null = null;
+function script(src: string) {
   return new Promise((resolve, reject) => {
     const tag = document.createElement('script');
     tag.src = src;
@@ -23,7 +23,7 @@ function load() {
 }
 // Stand-ins handed to the PDF modules when they load; they reach the real library once loaded.
 /** @type jsPDF's constructor, typed loosely: the library itself has no types here. */
-const jsPDF: any = function (options) {
+const jsPDF: any = function (options?: Record<string, any>) {
   if (!globalThis.jspdf?.jsPDF) throw Error('The PDF library is not loaded yet.');
   return new globalThis.jspdf.jsPDF(options);
 };

@@ -1,8 +1,17 @@
 // Static research-gallery publishing helper; not application UI.
+import type { Artwork, Featured, PackPiece, TrackPack } from './pack-types.d.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
-  G = require('./geometry.ts');
-module.exports = function publish({ root, pack, art, defs, introduction, featured }) {
+  G: typeof import('./geometry.ts') = require('./geometry.ts');
+interface GalleryOptions {
+  root: string;
+  pack: TrackPack;
+  art: Map<string, Artwork>;
+  defs: string;
+  introduction: string[];
+  featured: Featured[];
+}
+module.exports = function publish({ root, pack, art, defs, introduction, featured }: GalleryOptions) {
   const E = G.attrs,
     pieces = pack.pieces,
     products = pack.products;
@@ -12,12 +21,12 @@ module.exports = function publish({ root, pack, art, defs, introduction, feature
       : Number.isFinite(pack.defaults.laneSpacingMm)
         ? `${pack.defaults.laneSpacingMm} mm`
         : 'Unverified';
-  const rect = (x, y, w, h, fill, stroke = 'none', rx = 0) =>
+  const rect = (x: number, y: number, w: number, h: number, fill: string, stroke = 'none', rx = 0) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${rx}"/>`;
-  const text = (x, y, s, size = 14, color = '#e8e6e1') =>
+  const text = (x: number, y: number, s: string, size = 14, color = '#e8e6e1') =>
     `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-family="Segoe UI,sans-serif">${E(s)}</text>`;
-  const label = p => (p.geometry ? 'Nominal geometry' : 'Illustration only');
-  const fit = (v, x, y, w, h) => {
+  const label = (p: PackPiece) => (p.geometry ? 'Nominal geometry' : 'Illustration only');
+  const fit = (v: Artwork, x: number, y: number, w: number, h: number) => {
     const [bx, by, bw, bh] = v.bounds,
       k = Math.min(w / (bw + 48), h / (bh + 48));
     return `<g transform="translate(${x + (w - bw * k) / 2} ${y + (h - bh * k) / 2}) scale(${k}) translate(${-bx} ${-by})">${v.body}</g>`;
@@ -90,7 +99,7 @@ module.exports = function publish({ root, pack, art, defs, introduction, feature
     `<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="${h}">${defs}${contact}</svg>`
   );
   const groups = [...new Set<string>(pieces.map(p => p.category))];
-  const cards = g =>
+  const cards = (g: string) =>
     pieces
       .filter(p => p.category === g)
       .map(

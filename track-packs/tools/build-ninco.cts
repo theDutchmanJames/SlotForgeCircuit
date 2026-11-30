@@ -1,12 +1,13 @@
+import type { Artwork, PackPiece, PieceOptions, Product, ProductComponent, Source } from './pack-types.d.ts';
 // Design/research authoring only. No editor or plugin runtime.
 const fs = require('node:fs'),
   path = require('node:path'),
-  G = require('./geometry.ts'),
+  G: typeof import('./geometry.ts') = require('./geometry.ts'),
   publish = require('./design-gallery.cts');
 const root = path.resolve(__dirname, '../ninco'),
-  pieces = [],
-  products = [],
-  art = new Map();
+  pieces: PackPiece[] = [],
+  products: Product[] = [],
+  art = new Map<string, Artwork>();
 fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
 const W = 180,
   S = 90,
@@ -14,9 +15,9 @@ const W = 180,
   R = 61.37,
   P = G.path,
   E = G.attrs,
-  pt = (r, a) => G.pt(r, (a * Math.PI) / 180),
-  arc = (r, a) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${pt(r, a)}`;
-const sources = [
+  pt = (r: number, a: number) => G.pt(r, (a * Math.PI) / 180),
+  arc = (r: number, a: number) => `M 0 ${-r} A ${r} ${r} 0 0 1 ${pt(r, a)}`;
+const sources: Source[] = [
   {
     id: 'ninco-2012',
     title: 'Ninco manufacturer catalogue 2012, pages 6–7',
@@ -43,21 +44,21 @@ const sources = [
     url: 'https://github.com/theDutchmanJames/SlotForgeTiming/blob/main/renderer/styles.css',
   },
 ];
-const rect = (x, y, w, h, fill, stroke = 'none', rx = 0) =>
+const rect = (x: number, y: number, w: number, h: number, fill: string, stroke = 'none', rx = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${rx}"/>`;
-const text = (x, y, s, size = 14, c = '#e8e6e1') =>
+const text = (x: number, y: number, s: string, size = 14, c = '#e8e6e1') =>
   `<text x="${x}" y="${y}" font-family="Segoe UI,sans-serif" font-size="${size}" fill="${c}">${E(s)}</text>`;
 const defs =
   '<defs><pattern id="ninco-grain" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#202123"/><path d="M 1 2 l 1.5 -1 M 5 3 l 1 2 M 1 7 l 2 -1 M 6 7 l 1 -.8" stroke="#505254" stroke-width=".65"/><circle cx="3.5" cy="3.5" r=".6" fill="#101113"/></pattern></defs>';
-const surface = d => P(d, 'url(#ninco-grain)', '#74777a', 0.7),
-  rail = d => P(d, 'none', '#7b7f82', 9.5) + P(d, 'none', '#e2e3df', 7) + P(d, 'none', '#0b0d0e', 2.5);
-function tabs(g, width) {
+const surface = (d: string) => P(d, 'url(#ninco-grain)', '#74777a', 0.7),
+  rail = (d: string) => P(d, 'none', '#7b7f82', 9.5) + P(d, 'none', '#e2e3df', 7) + P(d, 'none', '#0b0d0e', 2.5);
+function tabs(g: SF.PieceGeometry, width: number) {
   let s = '';
   for (const c of g.connectors)
     s += `<g transform="translate(${c.position}) rotate(${c.outwardAngleDeg})">${[-width / 2 + 14, width / 2 - 14].map(y => rect(0, y - 7, 23, 14, '#202326', '#65696c', 2) + rect(8, y - 4, 8, 8, '#07090b', undefined, 1)).join('')}</g>`;
   return s;
 }
-function road(p, grid = false) {
+function road(p: SF.PieceParameters, grid = false): Artwork {
   const g = G.derive(p);
   let body = surface(g.outlineSvgPath) + tabs(g, p.widthMm);
   if (grid) {
@@ -72,7 +73,7 @@ function road(p, grid = false) {
   return { body, bounds: g.boundsMm };
 }
 const straight = (L = 400) => road({ type: 'straight', lengthMm: L, widthMm: W, laneCount: 2, laneSpacingMm: S });
-function border(p) {
+function border(p: SF.PieceParameters): Artwork {
   const g = G.derive(p);
   let body = P(g.outlineSvgPath, '#e8e8df', '#8d8e88', 0.7),
     d;
@@ -81,11 +82,11 @@ function border(p) {
   body += P(d, 'none', '#df343a', 48, 'stroke-dasharray="11 12"');
   return { body, bounds: g.boundsMm };
 }
-function product(sku, name, contents, notes = []) {
+function product(sku: string, name: string, contents: ProductComponent[], notes: string[] = []) {
   products.push({ sku, name, contents, sourceIds: ['ninco-2012', 'ninco-2015'], notes });
 }
-const component = (id, n) => ({ pieceId: 'ninco:' + id, quantity: n });
-function add(id, name, category, v, o: Record<string, any> = {}) {
+const component = (id: string, n: number): ProductComponent => ({ pieceId: 'ninco:' + id, quantity: n });
+function add(id: string, name: string, category: string, v: Artwork, o: PieceOptions = {}) {
   const isRoad = o.road ?? !['Straight borders', 'Curve borders', 'End borders', 'Accessories'].includes(category),
     params = o.params,
     geometry = params
@@ -198,7 +199,7 @@ for (const [id, r, a] of [
 for (const [id, L, qty] of [
   ['10203', 200, 6],
   ['10204', 100, null],
-])
+] as [string, number, number | null][])
   add(
     id,
     `Striped straight border · ${L} mm`,
@@ -237,7 +238,7 @@ for (const [id, r, a, side] of [
   ['10211', 4, 22.5, 'inner'],
   ['10212', 4, 11.25, 'outer'],
   ['10223', 5, 11.25, 'outer'],
-] as [string, number, number, string][]) {
+] as [string, number, number, 'inner' | 'outer'][]) {
   const ri = R + (r - 1) * W,
     p = { type: 'curve-border', innerRadiusMm: side === 'inner' ? ri - B : ri + W, widthMm: B, angleDeg: a, side };
   add(id, `R${r} ${side} border · ${a}°`, 'Curve borders', border(p), {
@@ -270,7 +271,7 @@ for (const hand of ['in', 'out']) {
   );
 }
 product('10216', 'Tapered border pair types', [component('10216-in', 3), component('10216-out', 3)]);
-function chevron(x, y, w, h, flip = false) {
+function chevron(x: number, y: number, w: number, h: number, flip = false) {
   let body = P(`M ${x} ${y} L ${x + w} ${y} L ${x + w / 2} ${y + h} Z`, '#eeeee5');
   for (let i = 0; i < 3; i++)
     body += P(`M ${x + i * 15} ${y} L ${x + w / 2} ${y + h - i * 9} L ${x + w - i * 15} ${y}`, 'none', '#d9363c', 5);
@@ -363,7 +364,7 @@ const cp = { type: 'curve', innerRadiusMm: R + W, widthMm: W, angleDeg: 45, lane
   cg = G.derive(cp);
 let cb = surface(cg.outlineSvgPath) + tabs(cg, W);
 for (const l of cg.lanePaths) cb += rail(l.d);
-const blendedSlot = (r0, r1) =>
+const blendedSlot = (r0: number, r1: number) =>
   Array.from({ length: 65 }, (_, i) => {
     const t = i / 64,
       r = r0 + (r1 - r0) * (3 * t * t - 2 * t * t * t);
@@ -678,8 +679,8 @@ const pack = {
   precisionPolicy: {
     illustrationsAreNotGeometry: true,
     exactFitAllowed: false,
-    unknownLength: null,
-    unknownCount: null,
+    unknownLength: null as null,
+    unknownCount: null as null,
     nominalLengthsMustBeLabelled: true,
   },
   outstanding: [

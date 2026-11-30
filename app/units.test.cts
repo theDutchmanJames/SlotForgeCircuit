@@ -1,6 +1,6 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  U = require('./units.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  U: typeof import('./units.ts') = require('./units.ts');
 
 test('Imperial readouts convert millimetres, metres, sizes, ranges and speeds', () => {
   const cases = {

@@ -1,8 +1,8 @@
 'use strict';
 // Runs every automated test file: app, installer and desktop shell.
-const fs = require('node:fs');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
+const { spawnSync }: typeof import('node:child_process') = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const files = ['app', 'installer', 'desktop'].flatMap(dir =>
@@ -11,7 +11,7 @@ const files = ['app', 'installer', 'desktop'].flatMap(dir =>
     .filter(name => name.endsWith('.test.cts'))
     .map(name => path.join(dir, name))
 );
-const failed = [];
+const failed: string[] = [];
 for (const file of files) {
   const run = spawnSync(process.execPath, [file], { cwd: root, encoding: 'utf8' });
   if (run.status !== 0) {

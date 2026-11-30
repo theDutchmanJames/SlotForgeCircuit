@@ -4,12 +4,191 @@ import * as FreeFormTools from './freeform-tools.ts';
 import * as FreeFormToolsUI from './freeform-tools-ui.ts';
 import * as Menus from './menus.ts';
 import * as TableShapeEditor from './table-shape-editor.ts';
+import type * as Integration from './integration.ts';
+import type { SpaceGuide } from './core.ts';
+import type { FreeformDefinition, FreeformIssue, FreeformModel, FreeformNode } from './freeform.ts';
+import type { PlanningData } from './planning-data.ts';
+import type { RoutedProfileNumber } from './routed-editor.ts';
+import type { PolylineSegment } from './routed-spline.ts';
 
-function init(h) {
+/** Where start / finish sits on a FreeForm drawing: along the stretch after a node (freeform.ts locate()). */
+export interface FreeFormMark {
+  nodeId: string;
+  t: number;
+}
+
+/** What the FreeForm editor reads from the builder. */
+export interface FreeFormEditorState {
+  items: SF.PlacedPiece[];
+  defs: SF.Definitions;
+  planning: PlanningData;
+  car: ReturnType<typeof Forge.PreviewCar.settings>;
+  table: SpaceGuide | null;
+  settings: SF.RoutedProfile;
+  title: string;
+  state: ReturnType<typeof Integration.newState>;
+}
+
+/** The planning data the reference-image dialog reads and changes (design-tools-ui.ts referenceFor()). */
+export interface FreeFormReferenceAccess {
+  get(): { planning: PlanningData };
+  commit(next: { planning: PlanningData }): void;
+}
+
+/** What app.ts gives the FreeForm editor. */
+export interface FreeFormEditorHost {
+  get(): FreeFormEditorState;
+  message(text: string, error?: boolean): void;
+  /** Runs fn once the user agrees to replace the builder track. */
+  start(fn: () => void): void;
+  reference(access: FreeFormReferenceAccess): unknown;
+  /** Puts the drawing in the builder; source is the FreeForm piece being edited, if any. */
+  apply(
+    model: FreeformModel,
+    settings: SF.RoutedProfile,
+    table: SpaceGuide,
+    name: string,
+    source: SF.PlacedPiece | null,
+    mark: FreeFormMark | null,
+    offset?: number[],
+    planning?: PlanningData
+  ): void;
+}
+
+/** A pointer drag on the canvas: panning, moving points, or pulling a handle. */
+interface Gesture {
+  type: 'pan' | 'point' | 'handle' | 'draw';
+  pointerId?: number;
+  start: number[];
+  client?: number[];
+  view?: View;
+  handle?: 'in' | 'out';
+  before?: string;
+  original?: FreeformNode;
+  originals?: FreeformNode[];
+}
+
+interface View {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The elements the editor builds (most in its own markup below). */
+interface FreeFormIds {
+  'ff-anchor-choice': SF.Tag<'select'>;
+  'ff-apply': SF.Tag<'button'>;
+  'ff-background': SF.Tag<'rect'>;
+  'ff-cancel': SF.Tag<'button'>;
+  'ff-canvas': SF.Tag<'svg'>;
+  'ff-canvas-only': SF.Tag<'button'>;
+  'ff-check-summary': SF.Tag<'p'>;
+  'ff-checks-badge': SF.Tag<'span'>;
+  'ff-clearance': SF.Tag<'input'>;
+  'ff-close': SF.Tag<'button'>;
+  'ff-conductor': SF.Tag<'select'>;
+  'ff-construction': SF.Tag<'button'>;
+  'ff-context-note': SF.Tag<'p'>;
+  'ff-count': SF.Tag<'input'>;
+  'ff-count-down': SF.Tag<'button'>;
+  'ff-count-up': SF.Tag<'button'>;
+  'ff-deck': SF.Tag<'input'>;
+  'ff-delete': SF.Tag<'button'>;
+  'ff-draw': SF.Tag<'button'>;
+  'ff-drawer': SF.Tag<'div'>;
+  'ff-edit': SF.Tag<'button'>;
+  'ff-eight': SF.Tag<'button'>;
+  'ff-elevation': SF.Tag<'div'>;
+  'ff-elevation-settings': SF.Tag<'button'>;
+  'ff-error': SF.Tag<'p'>;
+  'ff-facts': SF.Tag<'span'>;
+  'ff-fit': SF.Tag<'button'>;
+  'ff-fit-selection': SF.Tag<'button'>;
+  'ff-generate': SF.Tag<'button'>;
+  'ff-ghost': SF.Tag<'path'>;
+  'ff-handles': SF.Tag<'button'>;
+  'ff-height': SF.Tag<'input'>;
+  'ff-help': SF.Tag<'p'>;
+  'ff-hide-settings': SF.Tag<'button'>;
+  'ff-history': SF.Tag<'button'>;
+  'ff-history-menu': SF.Tag<'div'>;
+  'ff-insert': SF.Tag<'button'>;
+  'ff-issues': SF.Tag<'ul'>;
+  'ff-lengths': SF.Tag<'div'>;
+  'ff-linked': SF.Tag<'input'>;
+  'ff-lock': SF.Tag<'button'>;
+  'ff-name': SF.Tag<'input'>;
+  'ff-next-point': SF.Tag<'button'>;
+  'ff-nodes': SF.Tag<'g'>;
+  'ff-origin': SF.Tag<'p'>;
+  'ff-oval': SF.Tag<'button'>;
+  'ff-panel-checks': SF.Tag<'section'>;
+  'ff-panel-lanes': SF.Tag<'section'>;
+  'ff-panel-points': SF.Tag<'section'>;
+  'ff-panel-table': SF.Tag<'section'>;
+  'ff-point-controls': SF.Tag<'div'>;
+  'ff-point-intro': SF.Tag<'p'>;
+  'ff-point-label': SF.Tag<'p'>;
+  'ff-position': SF.Tag<'button'>;
+  'ff-prev-point': SF.Tag<'button'>;
+  'ff-profile': SF.Tag<'div'>;
+  'ff-redo': SF.Tag<'button'>;
+  'ff-reference': SF.Tag<'select'>;
+  'ff-reopen': SF.Tag<'button'>;
+  'ff-reverse': SF.Tag<'button'>;
+  'ff-scene': SF.Tag<'g'>;
+  'ff-set-height': SF.Tag<'button'>;
+  'ff-show-settings': SF.Tag<'button'>;
+  'ff-side': SF.Tag<'select'>;
+  'ff-side-seg': SF.Tag<'div'>;
+  'ff-smooth': SF.Tag<'button'>;
+  'ff-snap': SF.Tag<'button'>;
+  'ff-spacing': SF.Tag<'input'>;
+  'ff-squeeze-all': SF.Tag<'button'>;
+  'ff-squeeze-apply': SF.Tag<'button'>;
+  'ff-squeeze-mode': SF.Tag<'select'>;
+  'ff-squeeze-note': SF.Tag<'p'>;
+  'ff-squeeze-remove': SF.Tag<'button'>;
+  'ff-squeeze-seg': SF.Tag<'div'>;
+  'ff-squeeze-spacing': SF.Tag<'input'>;
+  'ff-start': SF.Tag<'div'>;
+  'ff-start-reference': SF.Tag<'button'>;
+  'ff-status': SF.Tag<'button'>;
+  'ff-straight': SF.Tag<'button'>;
+  'ff-table-length': SF.Tag<'input'>;
+  'ff-table-shape': SF.Tag<'div'>;
+  'ff-table-width': SF.Tag<'input'>;
+  'ff-undo': SF.Tag<'button'>;
+  'ff-x': SF.Tag<'input'>;
+  'ff-y': SF.Tag<'input'>;
+  'ff-zoom-in': SF.Tag<'button'>;
+  'ff-zoom-level': SF.Tag<'span'>;
+  'ff-zoom-out': SF.Tag<'button'>;
+  'ffd-back': SF.Tag<'button'>;
+  'ffd-body': SF.Tag<'div'>;
+  'ffd-next': SF.Tag<'button'>;
+  'ffd-settings': SF.Tag<'button'>;
+  'ff-in-x': SF.Tag<'input'>;
+  'ff-in-y': SF.Tag<'input'>;
+  'ff-out-x': SF.Tag<'input'>;
+  'ff-out-y': SF.Tag<'input'>;
+  /** Added by freeform-tools-ui.ts. */
+  'ff-stretch-tools': SF.Tag<'button'>;
+  'ff-smooth-selection': SF.Tag<'button'>;
+  [id: `ff-profile-${string}`]: SF.Tag<'input'>;
+  [id: `ff-tab-${string}`]: SF.Tag<'button'>;
+  [id: `ff-step-${string}`]: SF.Tag<'button'>;
+}
+type ById<K extends string> = K extends keyof FreeFormIds ? FreeFormIds[K] : SF.ById<K>;
+
+export type FreeFormEditor = ReturnType<typeof init>;
+
+function init(h: FreeFormEditorHost) {
   const F = Forge,
     FF = F.FreeForm,
     R = F.Routed,
-    $ = id => document.getElementById(id),
+    $ = <K extends string>(id: K) => document.getElementById(id) as ById<K>,
     NS = 'http://www.w3.org/2000/svg';
   const entry = document.createElement('button');
   entry.id = 'freeform-open';
@@ -27,8 +206,8 @@ function init(h) {
   editButton.hidden = true;
   document.querySelector('.canvas-top').append(editButton);
   let editorActive = false,
-    baseKey = null,
-    cleanSnapshot = null;
+    baseKey: string = null,
+    cleanSnapshot: string = null;
   const builderKey = () => {
     const s = h.get();
     return JSON.stringify([
@@ -121,7 +300,7 @@ function init(h) {
   }
   $('freeform-view').append(dialog);
   const panelNames = ['points', 'lanes', 'table', 'checks'];
-  function showPanel(name, focus = false) {
+  function showPanel(name: string, focus = false) {
     for (const key of panelNames) {
       const active = key === name,
         tab = $('ff-tab-' + key);
@@ -164,7 +343,7 @@ function init(h) {
         $('ff-table-width').value = s.widthMm;
       },
       boardMode: active => {
-        for (const id of ['ff-table-length', 'ff-table-width']) $(id).readOnly = active;
+        for (const id of ['ff-table-length', 'ff-table-width'] as const) $(id).readOnly = active;
       },
       track: () =>
         model
@@ -179,7 +358,7 @@ function init(h) {
     }
   );
   for (const id of ['ff-table-length', 'ff-table-width']) $(id).addEventListener('input', tableShape.render);
-  const fields = [
+  const fields: [RoutedProfileNumber, string, number, number][] = [
     ['innerClearanceMm', 'Lane 1 table clearance', 10, 1000],
     ['outerClearanceMm', 'Last lane table clearance', 10, 1000],
     ['minRadiusMm', 'Preferred slot radius', 10, 3000],
@@ -202,37 +381,39 @@ function init(h) {
     $('ff-profile').append(l);
   }
   let planning = F.Planning.validate(),
-    advanced = null;
+    advanced: ReturnType<typeof FreeFormToolsUI.init> = null;
   let editorOffset = [0, 0],
-    model = null,
-    profile = null,
-    table = null,
-    source = null,
-    mark = null,
-    selected = null,
-    selectedIds = [],
-    lastDrawDown = null,
+    model: FreeformModel = null,
+    profile: SF.RoutedProfile = null,
+    table: SpaceGuide = null,
+    source: SF.PlacedPiece | null = null,
+    mark: FreeFormMark | null = null,
+    selected: string | null = null,
+    selectedIds: string[] = [],
+    lastDrawDown: { time: number; x: number; y: number } = null,
     mode = 'draw',
-    view = { x: 0, y: 0, w: 3400, h: 2000 },
-    gesture = null,
+    view: View = { x: 0, y: 0, w: 3400, h: 2000 },
+    gesture: Gesture = null,
     dragFrame = 0,
-    referenceLayer = null,
+    /** The reference picture, kept with the markup it was parsed from. */
+    referenceLayer: SVGGElement & { markup?: string } = null,
     space = false,
-    history = [],
-    future = [],
-    draft = null,
-    pendingSqueeze = null;
+    /** Undo and redo: snapshots of the editor (snapshot()). */
+    history: string[] = [],
+    future: string[] = [],
+    draft: FreeformDefinition = null,
+    pendingSqueeze: string | null = null;
   // Snap to grid: points land on a 10 mm grid while drawing and dragging (remembered).
   let snapOn = false;
   try {
     snapOn = localStorage.getItem('slotforge.ff-snap.v1') === 'true';
   } catch {}
   const SNAP_MM = 10,
-    snap = p => (snapOn ? p.map(v => Math.round(v / SNAP_MM) * SNAP_MM) : p);
+    snap = (p: number[]) => (snapOn ? p.map(v => Math.round(v / SNAP_MM) * SNAP_MM) : p);
   const svg = $('ff-canvas'),
-    create = (tag, attrs, parent) => {
+    create = (tag: string, attrs: Record<string, string | number>, parent?: Element) => {
       const el = document.createElementNS(NS, tag);
-      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v as string);
       parent?.append(el);
       return el;
     },
@@ -258,10 +439,10 @@ function init(h) {
   function documentSnapshot() {
     return JSON.stringify({ model, planning, profile, table, mark, name: $('ff-name').value });
   }
-  function error(e) {
-    $('ff-error').textContent = e.message || String(e);
+  function error(e: unknown) {
+    $('ff-error').textContent = (e as Error).message || String(e);
   }
-  function restore(raw) {
+  function restore(raw: string) {
     const s = F.Planning.snapshotValue(raw);
     ({ model, profile, table, mark, selected } = s);
     planning = F.Planning.validate(s.planning);
@@ -271,13 +452,13 @@ function init(h) {
     fill();
     render();
   }
-  function changed(before) {
+  function changed(before: string) {
     if (snapshot() === before) return;
     history.push(before);
     if (history.length > 80) history.shift();
     future = [];
   }
-  function act(fn) {
+  function act(fn: () => void) {
     const before = snapshot();
     try {
       fn();
@@ -312,22 +493,22 @@ function init(h) {
       editorOffset.map(v => Number(v.toFixed(1))).join(', ') +
       ' mm in the builder. Point coordinates below are relative to this origin.';
     const elevation = F.Elevation.settings(model.elevation, profile.boardThicknessMm);
-    $('ff-deck').value = elevation.thicknessMm;
-    $('ff-clearance').value = elevation.clearanceMm;
-    $('ff-count').value = model.laneCount;
+    $('ff-deck').value = elevation.thicknessMm as unknown as string;
+    $('ff-clearance').value = elevation.clearanceMm as unknown as string;
+    $('ff-count').value = model.laneCount as unknown as string;
     refs();
-    $('ff-reference').value = model.referenceLane;
-    $('ff-side').value = model.side;
+    $('ff-reference').value = model.referenceLane as unknown as string;
+    $('ff-side').value = model.side as unknown as string;
     for (const b of $('ff-side-seg').querySelectorAll('button'))
       b.setAttribute('aria-pressed', String(b.dataset.side === String(model.side)));
-    $('ff-spacing').value = profile.laneSpacingMm;
-    $('ff-table-length').value = table.lengthMm;
-    $('ff-table-width').value = table.widthMm;
-    for (const [key] of fields) $('ff-profile-' + key).value = profile[key];
+    $('ff-spacing').value = profile.laneSpacingMm as unknown as string;
+    $('ff-table-length').value = table.lengthMm as unknown as string;
+    $('ff-table-width').value = table.widthMm as unknown as string;
+    for (const [key] of fields) ($('ff-profile-' + key) as HTMLInputElement).value = profile[key] as unknown as string;
     $('ff-conductor').value = profile.conductor;
     tableShape.fill(table);
   }
-  function chooseTool(tool) {
+  function chooseTool(tool: string) {
     mode = tool;
     renderTools();
     $('ff-ghost').setAttribute('d', '');
@@ -429,8 +610,9 @@ function init(h) {
         );
       } catch {}
     }
-    for (const [lane, i] of g.lanePaths.map((l, i) => [l, i])) {
-      const seg = lane.segments[0],
+    for (const [lane, i] of g.lanePaths.map((l, i) => [l, i] as const)) {
+      // FreeForm lanes are sampled polylines.
+      const seg = lane.segments[0] as PolylineSegment,
         q = R.Spline.at(seg, R.Spline.distanceAtFraction(seg, 0.12));
       const text = create(
         'text',
@@ -448,9 +630,9 @@ function init(h) {
       );
       text.textContent = 'L' + (i + 1) + (i + 1 === model.referenceLane ? ' · drawn' : '');
     }
-    for (const [n, i] of model.nodes.map((n, i) => [n, i])) {
+    for (const [n, i] of model.nodes.map((n, i) => [n, i] as const)) {
       if (n.id === selected)
-        for (const key of ['in', 'out']) {
+        for (const key of ['in', 'out'] as const) {
           const p = [n.p[0] + n[key][0], n.p[1] + n[key][1]];
           create(
             'line',
@@ -514,12 +696,17 @@ function init(h) {
         selectedIds = [n.id];
         if (n.locked) return;
         act(() => {
-          const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key],
+          const delta = (
+              { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<
+                string,
+                number[]
+              >
+            )[e.key],
             step = e.shiftKey ? 10 : 1;
           node().p = node().p.map((v, k) => Math.max(-50000, Math.min(50000, v + delta[k] * step)));
           model = FF.automatic(model);
         });
-        [...handles.querySelectorAll('[data-node]')]
+        [...handles.querySelectorAll<SVGElement>('[data-node]')]
           .find(el => el.dataset.node === n.id && !el.dataset.handle)
           ?.focus({ preventScroll: true });
       });
@@ -560,12 +747,11 @@ function init(h) {
     if ($('ff-squeeze-mode').dataset.key !== spacingKey) {
       $('ff-squeeze-mode').dataset.key = spacingKey;
       $('ff-squeeze-mode').value = n?.squeeze?.mode === 'spread' ? 'spread' : 'squeeze';
-      $('ff-squeeze-spacing').value =
-        n?.squeeze?.spacingMm ??
+      $('ff-squeeze-spacing').value = (n?.squeeze?.spacingMm ??
         Math.max(
           2 * (profile.slotWidthMm / 2 + profile.conductorGapMm + profile.conductorWidthMm) + 1,
           profile.laneSpacingMm * 0.8
-        );
+        )) as unknown as string;
     }
     $('ff-squeeze-mode').disabled = !hasNext || !!n?.locked || model.laneCount < 2;
     $('ff-squeeze-note').textContent =
@@ -603,15 +789,20 @@ function init(h) {
       'out-x',
       'out-y',
     ])
-      $('ff-' + key).disabled = !n || (n.locked && key !== 'lock');
-    if (!n) for (const key of ['height', 'x', 'y', 'in-x', 'in-y', 'out-x', 'out-y']) $('ff-' + key).value = '';
+      ($('ff-' + key) as HTMLInputElement | HTMLButtonElement).disabled = !n || (n.locked && key !== 'lock');
+    if (!n)
+      for (const key of ['height', 'x', 'y', 'in-x', 'in-y', 'out-x', 'out-y'])
+        ($('ff-' + key) as HTMLInputElement).value = '';
     if (n) {
-      $('ff-height').value = n.heightMm || 0;
-      $('ff-x').value = Number(n.p[0].toFixed(4));
-      $('ff-y').value = Number(n.p[1].toFixed(4));
+      $('ff-height').value = (n.heightMm || 0) as unknown as string;
+      $('ff-x').value = Number(n.p[0].toFixed(4)) as unknown as string;
+      $('ff-y').value = Number(n.p[1].toFixed(4)) as unknown as string;
       $('ff-linked').checked = n.mode !== 'manual';
-      for (const dir of ['in', 'out'])
-        for (let i = 0; i < 2; i++) $('ff-' + dir + '-' + (i ? 'y' : 'x')).value = Number(n[dir][i].toFixed(4));
+      for (const dir of ['in', 'out'] as const)
+        for (let i = 0; i < 2; i++)
+          ($('ff-' + dir + '-' + (i ? 'y' : 'x')) as HTMLInputElement).value = Number(
+            n[dir][i].toFixed(4)
+          ) as unknown as string;
     }
     $('ff-straight').disabled = !hasNext || !!n?.locked;
     // Lane spacing from this point: Normal, Squeeze or Spread (the choice shows its fields).
@@ -636,8 +827,8 @@ function init(h) {
             {
               lengthMm: ref.lengthMm,
               sections: [{ pieceId: 'ff', reverse: false, startMm: 0, lengthMm: ref.lengthMm }],
-            },
-            [{ id: 'ff', definitionId: draft.id }],
+            } as Parameters<typeof ElevationProfile.build>[0],
+            [{ id: 'ff', definitionId: draft.id }] as SF.PlacedPiece[],
             { [draft.id]: draft }
           )
         : null;
@@ -653,7 +844,7 @@ function init(h) {
         '</p>'
       : '';
     $('ff-lengths').replaceChildren();
-    for (const [lane, i] of g.lanePaths.map((l, i) => [l, i])) {
+    for (const [lane, i] of g.lanePaths.map((l, i) => [l, i] as const)) {
       const p = document.createElement('p');
       p.className = 'fine';
       p.textContent =
@@ -665,7 +856,7 @@ function init(h) {
       ? checks.length + ' check' + (checks.length === 1 ? '' : 's') + ' to review.'
       : 'No issues found in the current checks.';
     $('ff-checks-badge').hidden = !checks.length;
-    $('ff-checks-badge').textContent = checks.length || '';
+    $('ff-checks-badge').textContent = (checks.length || '') as unknown as string;
     $('ff-tab-checks').title = 'Checks and lane lengths' + (checks.length ? ' · ' + checks.length + ' to review' : '');
     $('ff-status').textContent =
       (g.closed ? 'Closed circuit' : g.valid ? 'Open draft' : 'Draft needs attention') +
@@ -715,7 +906,7 @@ function init(h) {
     view.h = (view.w * (r.height || 600)) / (r.width || 800);
     svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '));
     for (const [k, v] of Object.entries({ x: view.x, y: view.y, width: view.w, height: view.h }))
-      $('ff-background').setAttribute(k, v);
+      $('ff-background').setAttribute(k, v as unknown as string);
     $('ff-zoom-level').textContent = Math.round((100 * 1000) / view.w) + '%';
   }
   function fit() {
@@ -732,11 +923,11 @@ function init(h) {
     updateView();
     render();
   }
-  const world = e => {
+  const world = (e: MouseEvent) => {
     const r = svg.getBoundingClientRect();
     return [view.x + ((e.clientX - r.left) / r.width) * view.w, view.y + ((e.clientY - r.top) / r.height) * view.h];
   };
-  function open(existing) {
+  function open(existing: SF.PlacedPiece | null) {
     const state = h.get();
     if (existing?.locked) throw Error('Unlock this FreeForm circuit before editing.');
     planning = F.Planning.validate(state.planning);
@@ -777,7 +968,7 @@ function init(h) {
     render();
     fit();
   }
-  function cloneTable(t) {
+  function cloneTable(t: SpaceGuide | null): SpaceGuide {
     return t
       ? { ...t, kind: 'table', locked: true }
       : { x: 0, y: 0, lengthMm: 3000, widthMm: 1800, kind: 'table', locked: true };
@@ -829,7 +1020,7 @@ function init(h) {
       if (!name || name.length > 100) throw Error('Enter a track name.');
       F.validateSpaceGuide(table);
       FF.validate(model);
-      const commit = useSource => {
+      const commit = (useSource: SF.PlacedPiece | null) => {
         h.apply(
           model,
           profile,
@@ -897,13 +1088,12 @@ function init(h) {
       for (const n of model.nodes) if (ids.has(n.id)) n.heightMm = value;
     });
   $('ff-squeeze-mode').onchange = () => {
-    $('ff-squeeze-spacing').value =
-      $('ff-squeeze-mode').value === 'spread'
-        ? Math.min(300, profile.laneSpacingMm * 1.2)
-        : Math.max(
-            2 * (profile.slotWidthMm / 2 + profile.conductorGapMm + profile.conductorWidthMm) + 1,
-            profile.laneSpacingMm * 0.8
-          );
+    $('ff-squeeze-spacing').value = ($('ff-squeeze-mode').value === 'spread'
+      ? Math.min(300, profile.laneSpacingMm * 1.2)
+      : Math.max(
+          2 * (profile.slotWidthMm / 2 + profile.conductorGapMm + profile.conductorWidthMm) + 1,
+          profile.laneSpacingMm * 0.8
+        )) as unknown as string;
   };
   $('ff-squeeze-apply').onclick = () =>
     act(() => {
@@ -943,8 +1133,8 @@ function init(h) {
       const shape = tableShape.read();
       table = F.validateSpaceGuide({ ...next, ...(shape ? { shape } : {}) });
     });
-  function number(id) {
-    const value = $(id).value.trim();
+  function number(id: string) {
+    const value = ($(id) as HTMLInputElement).value.trim();
     if (value === '') throw Error('Enter a number for ' + id.replace('ff-', '') + '.');
     return Number(value);
   }
@@ -1044,8 +1234,8 @@ function init(h) {
       n.mode = 'manual';
       FF.validate(model);
     });
-  function nearest(pos) {
-    let best = null;
+  function nearest(pos: number[]) {
+    let best: { index: number; t: number; d: number } = null;
     for (let i = 0; i < model.nodes.length - (model.closed ? 0 : 1); i++) {
       const c = FF.controls(model, i);
       for (let j = 1; j < 64; j++) {
@@ -1062,7 +1252,7 @@ function init(h) {
     if (gesture || ![0, 1].includes(e.button)) return;
     svg.focus({ preventScroll: true });
     const pos = world(e),
-      target = e.target.closest('[data-node]'),
+      target = (e.target as Element).closest('[data-node]') as SVGElement,
       id = target?.dataset.node,
       handle = target?.dataset.handle;
     if (space || e.button === 1) {
@@ -1089,7 +1279,7 @@ function init(h) {
       }
       gesture = {
         type: handle ? 'handle' : 'point',
-        handle,
+        handle: handle as 'in' | 'out',
         before: snapshot(),
         start: pos,
         original: structuredClone(node()),
@@ -1303,7 +1493,7 @@ function init(h) {
     }
   });
 
-  function focusIssue(issue) {
+  function focusIssue(issue: FreeformIssue) {
     const n = model.nodes.find(n => n.id === issue.nodeId),
       p = issue.point || n?.p;
     if (n) {
@@ -1332,18 +1522,18 @@ function init(h) {
             planning = F.Planning.validate(next.planning);
           }),
       }),
-    measure: (a, b) =>
+    measure: (a: number[], b: number[]) =>
       act(() => {
         planning.measurements.push({
           id: F.uid(),
-          a: a.map((v, i) => v + editorOffset[i]),
-          b: b.map((v, i) => v + editorOffset[i]),
+          a: a.map((v, i) => v + editorOffset[i]) as SF.Point,
+          b: b.map((v, i) => v + editorOffset[i]) as SF.Point,
           label: '',
           print: false,
         });
         planning = F.Planning.validate(planning);
       }),
-    apply: (next, token, splits = []) => {
+    apply: (next: FreeformModel, token: string, splits: { nodeId: string; t: number; newNodeId: string }[] = []) => {
       if (JSON.stringify(model) !== token) throw Error('The drawing changed. Preview again.');
       const validated = FF.validate(next);
       act(() => {
@@ -1379,13 +1569,13 @@ function init(h) {
       summaryEl.textContent = 'Tools';
       summaryEl.id = 'ff-tools-menu';
       const host = menu.querySelector('div');
-      const label = text => {
+      const label = (text: string) => {
         const p = document.createElement('p');
         p.className = 'menu-label';
         p.textContent = text;
         return p;
       };
-      const item = (text, fn, title?) => {
+      const item = (text: string, fn: () => void, title?: string) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'btn';
@@ -1417,7 +1607,7 @@ function init(h) {
         ?.click();
   }
   // Moves the whole drawing: mirror (lanes follow), a quarter turn, or the centre of the table.
-  function transform(kind) {
+  function transform(kind: 'mirror' | 'rotate' | 'centre') {
     act(() => {
       if (!model.nodes.length) throw Error('Draw or start a shape first.');
       if (model.nodes.some(n => n.locked)) throw Error('Unlock all points before moving the whole drawing.');
@@ -1442,7 +1632,7 @@ function init(h) {
       FF.validate(model);
     });
   }
-  function zoomBy(factor) {
+  function zoomBy(factor: number) {
     const c = [view.x + view.w / 2, view.y + view.h / 2];
     view.w = Math.max(300, Math.min(100000, view.w * factor));
     updateView();
@@ -1475,7 +1665,7 @@ function init(h) {
     // The guided sketch keeps the canvas full width; All settings (H) shows the panel.
     settingsHidden = localStorage.getItem('slotforge.ff-settings-hidden.v1') !== 'false';
   } catch {}
-  function showSettings(hidden) {
+  function showSettings(hidden: boolean) {
     settingsHidden = hidden;
     dialog.classList.toggle('ff-canvas-only', hidden);
     $('ff-canvas-only').setAttribute('aria-pressed', String(hidden));
@@ -1568,7 +1758,7 @@ function init(h) {
   function stepIndex() {
     return guide.steps.findIndex(([k]) => k === guide.step);
   }
-  function stepDone(key, checks) {
+  function stepDone(key: string, checks: FreeformIssue[]) {
     if (key === 'draw') return model.nodes.length >= 3;
     if (key === 'close') return model.closed;
     if (key === 'lanes') return model.closed && (model.laneCount > 1 || guide.visited.has('lanes'));
@@ -1576,10 +1766,10 @@ function init(h) {
       return model.closed && (model.nodes.some(n => Math.abs(n.heightMm || 0) > 0.01) || guide.visited.has('heights'));
     return model.closed && !checks.length;
   }
-  function firstOpenStep(checks) {
+  function firstOpenStep(checks: FreeformIssue[]) {
     return (guide.steps.find(([k]) => !stepDone(k, checks)) || guide.steps[guide.steps.length - 1])[0];
   }
-  function goStep(key) {
+  function goStep(key: string) {
     guide.step = key;
     guide.visited.add(key);
     if (key === 'draw' && !model.closed) chooseTool('draw');
@@ -1590,25 +1780,25 @@ function init(h) {
     render();
   }
   // A small builder for the drawer's controls.
-  function gEl(tag, cls, text?) {
+  function gEl<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string | null, text?: string) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
     return e;
   }
-  function gField(label, ...content) {
+  function gField(label: string, ...content: (Node | string)[]) {
     const box = gEl('div', 'ffd-field');
     box.append(gEl('span', 'ffd-label', label), ...content);
     return box;
   }
-  function gButton(label, run, cls = 'btn') {
+  function gButton(label: string, run: () => void, cls = 'btn') {
     const b = gEl('button', cls, label);
     b.type = 'button';
     b.onclick = run;
     return b;
   }
   const regenerate = () => $('ff-generate').click();
-  function renderGuide(g, checks) {
+  function renderGuide(g: SF.PieceGeometry, checks: FreeformIssue[]) {
     if (!guide || !$('ff-drawer')) return;
     if (!guide.step) guide.step = firstOpenStep(checks);
     for (const [key] of guide.steps) {
@@ -1648,7 +1838,7 @@ function init(h) {
     guide.key = key;
     const body = $('ffd-body');
     body.replaceChildren();
-    const say = text => body.append(gEl('p', 'ffd-text', text));
+    const say = (text: string) => body.append(gEl('p', 'ffd-text', text));
     if (guide.step === 'draw') {
       say(
         model.closed
@@ -1732,7 +1922,7 @@ function init(h) {
         const b = gButton(
           label,
           () => {
-            $('ff-side-seg').querySelector(`[data-side="${v}"]`)?.click();
+            $('ff-side-seg').querySelector<HTMLElement>(`[data-side="${v}"]`)?.click();
             regenerate();
           },
           'btn sm'
@@ -1794,7 +1984,7 @@ function init(h) {
     }
   }
   // Points: step with ‹ ›; X, Y and Height apply when you leave the field or press Enter.
-  const step = by => {
+  const step = (by: number) => {
     if (!model.nodes.length) return;
     // With nothing selected, › starts at the first point and ‹ at the last.
     const at = model.nodes.findIndex(n => n.id === selected),
@@ -1825,9 +2015,9 @@ function init(h) {
     };
   $('ff-squeeze-apply').addEventListener('click', () => (pendingSqueeze = null));
   // Lanes: − / + and Left / Right.
-  const countBy = by => {
+  const countBy = (by: number) => {
     const next = Math.max(1, Math.min(8, (Number($('ff-count').value) || 1) + by));
-    $('ff-count').value = next;
+    $('ff-count').value = next as unknown as string;
     refs();
   };
   $('ff-count-down').onclick = () => countBy(-1);
@@ -1838,8 +2028,8 @@ function init(h) {
       for (const o of $('ff-side-seg').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b));
     };
   // Undo history: the last steps in words; choosing one undoes back to before it.
-  function describeStep(a, b) {
-    let x, y;
+  function describeStep(a: string, b: string) {
+    let x: any, y: any;
     try {
       x = JSON.parse(a);
       y = JSON.parse(b);
@@ -1848,14 +2038,15 @@ function init(h) {
     }
     const m = x.model,
       n = y.model,
-      points = k => k + (k === 1 ? ' point' : ' points');
+      points = (k: number) => k + (k === 1 ? ' point' : ' points');
     if (!m || !n) return 'Change';
     if (n.nodes.length > m.nodes.length) return 'Added ' + points(n.nodes.length - m.nodes.length);
     if (n.nodes.length < m.nodes.length) return 'Removed ' + points(m.nodes.length - n.nodes.length);
     if (m.closed !== n.closed) return n.closed ? 'Closed the loop' : 'Reopened the loop';
     if (m.laneCount !== n.laneCount) return 'Set ' + n.laneCount + (n.laneCount === 1 ? ' lane' : ' lanes');
-    const was = new Map(m.nodes.map(p => [p.id, p]));
-    const count = test => n.nodes.filter(p => was.get(p.id) && test(was.get(p.id), p)).length;
+    const was = new Map<string, FreeformNode>(m.nodes.map((p: FreeformNode) => [p.id, p]));
+    const count = (test: (o: FreeformNode, p: FreeformNode) => boolean) =>
+      n.nodes.filter((p: FreeformNode) => was.get(p.id) && test(was.get(p.id), p)).length;
     const moved = count((o, p) => o.p[0] !== p.p[0] || o.p[1] !== p.p[1]);
     if (moved) return 'Moved ' + points(moved);
     if (count((o, p) => (o.heightMm || 0) !== (p.heightMm || 0))) return 'Changed a height';

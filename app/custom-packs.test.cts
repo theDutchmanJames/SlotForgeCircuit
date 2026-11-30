@@ -1,8 +1,8 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  C = require('./custom-packs.ts'),
-  F = require('./core.ts');
-const piece = (id, type = 'straight') =>
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  C: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
+  F: typeof import('./core.ts') = require('./core.ts');
+const piece = (id: string, type = 'straight') =>
   F.validateDefinition({
     id: 'custom:' + id,
     name: id,
@@ -86,11 +86,12 @@ test('Multiple named packs retain separate membership, names and publication sta
 test('Export contains only selected pack and importing creates one complete named set', () => {
   const a = { id: 'custom-pack-a', name: 'Club A', pieces: [piece('a'), piece('b', 'curve')] },
     b = { id: 'custom-pack-b', name: 'Club B', pieces: [piece('c')] },
-    library = { packs: [a, b] };
+    // importPack only reads the packs (for unique names and ids).
+    library = { packs: [a, b] } as import('./custom-packs.ts').CustomLibrary;
   const out = C.exportPack(a);
   assert.equal(out.name, 'Club A');
   assert.equal(out.pieces.length, 2);
-  assert.ok(!out.pieces.some(p => p.id === 'custom:c'));
+  assert.ok(!out.pieces.some((p: SF.PieceDefinition) => p.id === 'custom:c'));
   const imported = C.importPack(JSON.parse(JSON.stringify(out)), library);
   assert.equal(imported.name, 'Club A');
   assert.equal(imported.pieces.length, 2);

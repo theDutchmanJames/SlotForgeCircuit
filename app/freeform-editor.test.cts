@@ -1,18 +1,23 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  vm = require('node:vm');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  vm: typeof import('node:vm') = require('node:vm');
 test('Rejected FreeForm edits leave Undo and Redo histories unchanged', () => {
   const source = require('./test-source.cts').appSource('freeform-editor.ts'),
     fn = source.slice(source.indexOf(' function act('), source.indexOf(' function refs('));
-  const state = { value: 1, history: ['older'], future: ['redo'], message: null };
+  const state: { value: number; history: string[]; future: string[]; message: string } = {
+    value: 1,
+    history: ['older'],
+    future: ['redo'],
+    message: null,
+  };
   const context = {
     state,
     snapshot: () => String(state.value),
-    restore: s => {
+    restore: (s: string) => {
       state.value = Number(s);
     },
-    changed: s => {
+    changed: (s: string) => {
       state.history.push(s);
       state.future = [];
     },
@@ -22,7 +27,7 @@ test('Rejected FreeForm edits leave Undo and Redo histories unchanged', () => {
       if (state.value === 2) throw Error('Invalid spacing');
     },
     renderTools: () => {},
-    error: e => {
+    error: (e: Error) => {
       state.message = e.message;
     },
   };
@@ -40,7 +45,7 @@ test('Returning to FreeForm follows changed builder tracks only when the draft i
   for (const changed of [false, true])
     for (const dirty of [false, true]) {
       const note: Record<string, any> = {},
-        opened = [],
+        opened: { id: string }[] = [],
         context = {
           editorActive: true,
           baseKey: 'original',
@@ -58,7 +63,7 @@ test('Returning to FreeForm follows changed builder tracks only when the draft i
             message: () => {},
           },
           FF: { TYPE: 'freeform' },
-          open: p => opened.push(p),
+          open: (p: { id: string }) => opened.push(p),
           location: {},
         };
       vm.createContext(context);
@@ -74,7 +79,7 @@ test('Late library lookup cannot overwrite a newer Save dialog or a closed one',
   const source = require('./test-source.cts').appSource('app.ts'),
     fn = source.slice(source.indexOf('async function openDesignSave('), source.indexOf('async function saveDesign('));
   const elements = new Map(),
-    get = id => {
+    get = (id: string) => {
       if (!elements.has(id))
         elements.set(id, {
           value: '',
@@ -87,7 +92,7 @@ test('Late library lookup cannot overwrite a newer Save dialog or a closed one',
         });
       return elements.get(id);
     },
-    pending = [];
+    pending: { resolve: (value: unknown) => void; reject: (reason: Error) => void }[] = [];
   const context: Record<string, any> = {
     designSaveGeneration: 0,
     stop: () => {},

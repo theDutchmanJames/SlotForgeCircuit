@@ -1,8 +1,11 @@
 // Loopback-only app server. Disk APIs are enabled only with an explicit store.
-const http = require('node:http'),
-  fs = require('node:fs'),
-  path = require('node:path');
-const types = {
+import type { IncomingMessage, ServerResponse, OutgoingHttpHeaders } from 'node:http';
+import type { WorkspaceStore, DiskStoreModule } from './disk-store.cts';
+import type { StorageStartup, StorageStartupModule } from './storage-startup.cts';
+const http: typeof import('node:http') = require('node:http'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path');
+const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -14,22 +17,13 @@ const types = {
   '.txt': 'text/plain; charset=utf-8',
   '.ttf': 'font/ttf',
 };
-// Handler options. `closing` is set by the handler itself once /api/quit is accepted.
-interface HandlerOptions {
-  store?: any;
-  port?: number | string;
-  buildId?: string;
-  startup?: any;
-  onQuit?: () => unknown;
-  closing?: boolean;
-}
 function createHandler(directory: string, options: HandlerOptions = {}) {
   // Native realpath matches fs.promises.realpath below, including expanded Windows 8.3 short names.
   const root = fs.realpathSync.native(directory),
     store = options.store,
     token = require('node:crypto').randomBytes(32).toString('hex');
   const instanceId = store ? require('node:crypto').createHash('sha256').update(store.directory).digest('hex') : null;
-  const permitted = file => {
+  const permitted = (file: string) => {
     const relative = path.relative(root, file);
     return (
       relative !== '..' &&
@@ -38,8 +32,8 @@ function createHandler(directory: string, options: HandlerOptions = {}) {
       !relative.split(path.sep).some(p => p.startsWith('.'))
     );
   };
-  return async (req, res) => {
-    const end = (status, message = '', headers = {}) =>
+  return async (req: IncomingMessage, res: ServerResponse) => {
+    const end = (status: number, message = '', headers: OutgoingHttpHeaders = {}) =>
       res.writeHead(status, headers).end(req.method === 'HEAD' ? '' : message);
     try {
       const host = req.headers.host || '';
@@ -55,7 +49,7 @@ function createHandler(directory: string, options: HandlerOptions = {}) {
         decoded = decodeURIComponent(url.pathname);
       if (decoded.includes('\0') || decoded.includes(':')) return end(400, 'Invalid path');
       if (decoded.startsWith('/api/')) {
-        const json = (status, value) =>
+        const json = (status: number, value: unknown) =>
           end(status, JSON.stringify(value), {
             'Content-Type': 'application/json; charset=utf-8',
             'Cache-Control': 'no-store',
@@ -201,7 +195,7 @@ if (require.main === module) {
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw Error('SLOTFORGE_PORT must be an integer from 1 to 65535');
   (async () => {
-    const { DiskStore, home } = require('./disk-store.cts'),
+    const { DiskStore, home }: DiskStoreModule = require('./disk-store.cts'),
       store = new DiskStore(process.env.SLOTFORGE_DATA_DIR || path.join(home(), 'data'));
     let live;
     try {
@@ -214,9 +208,9 @@ if (require.main === module) {
       throw Error(
         'Circuit is already running for this data folder. Stop that local app before restarting or updating; no migration was started.'
       );
-    const startup = require('./storage-startup.cts').createStorageStartup(store);
+    const startup = (require('./storage-startup.cts') as StorageStartupModule).createStorageStartup(store);
     if (!startup) await store.init();
-    const options: Record<string, any> = { store, port, startup },
+    const options: HandlerOptions = { store, port, startup },
       server = http.createServer(createHandler(path.resolve(__dirname, '..'), options));
     options.onQuit = async () => {
       if (startup) await startup.close();
@@ -237,3 +231,14 @@ if (require.main === module) {
   });
 }
 module.exports = { createHandler };
+// Handler options. `closing` is set by the handler itself once /api/quit is accepted.
+export interface HandlerOptions {
+  store?: WorkspaceStore;
+  port?: number | string;
+  buildId?: string;
+  startup?: StorageStartup | null;
+  onQuit?: () => unknown;
+  closing?: boolean;
+}
+/** What `require('./serve.cts')` returns. */
+export type ServeModule = { createHandler: typeof createHandler };

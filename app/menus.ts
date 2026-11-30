@@ -1,9 +1,13 @@
 // Small accessible menus: a dropdown attached to a button, and a context menu
 // opened at a point. Keyboard: arrows move, Enter/Space choose, Escape closes.
 
-let open = null; // { menu, button, close }
+type Close = (focusButton: boolean) => void;
+let open: { menu: HTMLElement; button: HTMLElement | null; close: Close } | null = null;
 
-const items = menu => [...menu.querySelectorAll('[role="menuitem"]')].filter(i => !i.hidden && !i.disabled);
+const items = (menu: HTMLElement) =>
+  [...(menu.querySelectorAll('[role="menuitem"]') as NodeListOf<HTMLButtonElement>)].filter(
+    i => !i.hidden && !i.disabled
+  );
 
 function closeOpen(focusButton = false) {
   if (!open) return;
@@ -12,9 +16,9 @@ function closeOpen(focusButton = false) {
   current.close(focusButton);
 }
 
-function keyboard(menu, e) {
+function keyboard(menu: HTMLElement, e: KeyboardEvent) {
   const list = items(menu),
-    index = list.indexOf(document.activeElement);
+    index = list.indexOf(document.activeElement as HTMLButtonElement);
   if (e.key === 'Escape') {
     e.preventDefault();
     closeOpen(true);
@@ -28,14 +32,14 @@ function keyboard(menu, e) {
   } else if (e.key === 'Tab') closeOpen(false);
 }
 
-function show(menu, close, button = null) {
+function show(menu: HTMLElement, close: Close, button: HTMLElement | null = null) {
   closeOpen(false);
   menu.hidden = false;
   open = { menu, button, close };
-  const onKey = e => keyboard(menu, e);
+  const onKey = (e: KeyboardEvent) => keyboard(menu, e);
   menu.addEventListener('keydown', onKey);
   const original = open.close;
-  open.close = focusButton => {
+  open.close = (focusButton: boolean) => {
     menu.removeEventListener('keydown', onKey);
     original(focusButton);
   };
@@ -43,8 +47,8 @@ function show(menu, close, button = null) {
 }
 
 // Dropdown: clicking the button toggles the menu; choosing an item closes it.
-function attach(button, menu) {
-  const close = focusButton => {
+function attach(button: HTMLElement, menu: HTMLElement) {
+  const close = (focusButton: boolean) => {
     menu.hidden = true;
     button.setAttribute('aria-expanded', 'false');
     if (focusButton) button.focus();
@@ -62,15 +66,25 @@ function attach(button, menu) {
     }
   });
   menu.addEventListener('click', e => {
-    if (e.target.closest('[role="menuitem"]')) closeOpen(false);
+    if ((e.target as Element).closest('[role="menuitem"]')) closeOpen(false);
   });
 }
 
 /** A context-menu item and what it does. */
 type MenuButton = HTMLButtonElement & { _action?: () => void };
+/** An entry in a context menu, or 'separator' for a line between groups. */
+export type MenuEntry =
+  | {
+      label: string;
+      action?: () => void;
+      shortcut?: string;
+      /** Any true value disables it. */ disabled?: unknown;
+      danger?: boolean;
+    }
+  | 'separator';
 
-// Context menu at viewport point (x, y). entries: [{label, action, shortcut, disabled, danger} | 'separator'].
-function context(x, y, entries, label = 'Actions') {
+// Context menu at viewport point (x, y).
+function context(x: number, y: number, entries: MenuEntry[], label = 'Actions') {
   let menu = document.getElementById('context-menu');
   if (!menu) {
     menu = document.createElement('div');
@@ -117,7 +131,7 @@ function context(x, y, entries, label = 'Actions') {
 
 if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', e => {
-    if (open && !open.menu.contains(e.target) && !open.button?.contains(e.target)) closeOpen(false);
+    if (open && !open.menu.contains(e.target as Node) && !open.button?.contains(e.target as Node)) closeOpen(false);
   });
   // Escape closes an open menu wherever the keyboard focus is.
   document.addEventListener(

@@ -6,7 +6,19 @@ declare namespace SF {
   /** A position in millimetres: [x, y]. */
   type Point = [number, number];
 
-  /** Heights for a piece that rises or falls (app/elevation.js). */
+  /** Where a piece sits: position in millimetres, rotation in degrees, and reflection. */
+  interface Pose {
+    x: number;
+    y: number;
+    /** Degrees. */
+    angle: number;
+    flip?: boolean;
+  }
+
+  /** Piece definitions by id, as a layout and the catalogue keep them. */
+  type Definitions = Record<string, PieceDefinition>;
+
+  /** Heights for a piece that rises or falls (app/elevation.ts). */
   interface Elevation {
     version: 1;
     startMm: number;
@@ -16,15 +28,11 @@ declare namespace SF {
   }
 
   /** One piece placed on the track, as saved in a layout. */
-  interface PlacedPiece {
+  interface PlacedPiece extends Pose {
     id: string;
     definitionId: string;
-    x: number;
-    y: number;
-    /** Degrees. */
-    angle: number;
     flip: boolean;
-    locked?: true;
+    locked?: boolean;
     groupId?: string;
     elevation?: Elevation;
   }
@@ -48,6 +56,18 @@ declare namespace SF {
     controlPointsMm?: number[][];
     squeeze?: any;
     foldOverride?: true;
+    /** Borders: which edge of the road they line. */
+    side?: 'inner' | 'outer';
+    /** Lane changers (straights only): which way cars can cross, and where. */
+    laneChange?: 'left' | 'right' | 'both';
+    switchStartMm?: number;
+    switchEndMm?: number;
+    /** Reference pieces: the planning artwork they stand for. */
+    planning?: PlanningArtwork;
+    /** Plastic track with moved slots (app/plastic-lanes.ts settings()). */
+    laneAdjustment?: PlasticLaneAdjustment;
+    /** FreeForm circuits: the whole drawn model (app/freeform.ts). */
+    freeform?: import('./freeform.ts').FreeformModel;
     [key: string]: any;
   }
 
@@ -59,7 +79,7 @@ declare namespace SF {
     pack: string;
     family: string;
     parameters: PieceParameters;
-    geometry: any;
+    geometry: PieceGeometry;
     color: string;
     status: string;
     mirror: boolean;
@@ -67,7 +87,7 @@ declare namespace SF {
     referenceImage?: string;
   }
 
-  /** How routed wood track is cut (app/routed.js settings()); all sizes in millimetres. */
+  /** How routed wood track is cut (app/routed.ts settings()); all sizes in millimetres. */
   interface RoutedProfile {
     /** Set only for tabletop routing; individual pieces leave it out. */
     constructionMode?: 'table';
@@ -90,8 +110,8 @@ declare namespace SF {
   }
 
   /**
-   * A table that isn't a plain rectangle (app/table-shape.js): an L with one corner cut out, or a
-   * table built from boards (app/table-boards.js).
+   * A table that isn't a plain rectangle (app/table-shape.ts): an L with one corner cut out, or a
+   * table built from boards (app/table-boards.ts).
    */
   interface TableShape {
     type: 'l' | 'boards';
@@ -101,7 +121,7 @@ declare namespace SF {
     cutoutWidthMm?: number;
     /** Board-built table. */
     version?: 1;
-    boards?: any[];
+    boards?: import('./table-boards.ts').Board[];
     planning?: any;
   }
 
@@ -110,16 +130,94 @@ declare namespace SF {
     outlineSvgPath: string;
     /** [x, y, width, height] in millimetres. */
     boundsMm: number[];
-    lanePaths: any[];
-    connectors: any[];
+    lanePaths: LanePath[];
+    connectors: Connector[];
     centrelineLengthMm?: number;
+    /** Lane changers: the crossing routes (track-packs/tools/geometry.ts switchingPaths()). */
+    alternateLanePaths?: AlternateLanePath[];
+    previewRouting?: string;
+    /** Routed and FreeForm pieces: the outline as points, used instead of the template's shape. */
+    sampledOutline?: number[][];
     /** Planning (artwork) pieces: their connectors and outline on the artwork. */
-    planningConnectors?: any[];
-    planningOutline?: Point[];
+    planningConnectors?: Connector[];
+    planningOutline?: number[][];
     [key: string]: any;
   }
 
-  /** The artwork of a planning piece (core.js validatePlanning): a straight or a curve. */
+  /**
+   * One part of a lane path, in the piece's own coordinates (points are [x, y] in millimetres). Which fields are set depends on `type`:
+   * 'line' (from, to), 'arc' (center, radiusMm, startAngleDeg, sweepDeg), 'cubic' (from, control1,
+   * control2, to) or 'polyline' (sampled points with distances, headings and curvatures).
+   */
+  interface LaneSegment {
+    type: string;
+    lengthMm?: number;
+    from?: number[];
+    to?: number[];
+    control1?: number[];
+    control2?: number[];
+    center?: number[];
+    radiusMm?: number;
+    startAngleDeg?: number;
+    sweepDeg?: number;
+    points?: number[][];
+    distancesMm?: number[];
+    headingsDeg?: number[];
+    curvaturesPerMm?: number[];
+    /** Where each sample sits along the reference line, 0 to 1. */
+    referenceFractions?: number[];
+    samplingTargetMm?: number;
+    [key: string]: any;
+  }
+
+  /** The path of one slot across a piece, from connector a to connector b. */
+  interface LanePath {
+    id: string;
+    start: number[];
+    end: number[];
+    segments: LaneSegment[];
+    lengthMm: number;
+    /** SVG path data. */
+    d: string;
+    [key: string]: any;
+  }
+
+  /** A lane changer's crossing from one lane to the other. */
+  interface AlternateLanePath extends LanePath {
+    fromLaneIndex: number;
+    toLaneIndex: number;
+    switchSvgPath: string;
+  }
+
+  /** Where a slot meets a connector. */
+  interface ConnectorLane {
+    pathId: string;
+    position: number[];
+  }
+
+  /** A piece end that joins another piece, in the piece's own coordinates. */
+  interface Connector {
+    /** 'a' or 'b'; planning connectors have none. */
+    id?: string;
+    position: Point;
+    /** Degrees, pointing away from the piece. */
+    outwardAngleDeg: number;
+    lanes: ConnectorLane[];
+    /** Planning connectors: the road width at this end. */
+    widthMm?: number;
+  }
+
+  /** Plastic track whose slots spread or squeeze mid-piece (app/plastic-lanes.ts settings()). */
+  interface PlasticLaneAdjustment {
+    version: 1;
+    mode: 'squeeze' | 'spread';
+    /** Slot spacing at the middle of the piece. */
+    spacingMm: number;
+    /** Straights always spread from the centre; corners may keep the inner slot. */
+    anchor: 'centre' | 'inner';
+  }
+
+  /** The artwork of a planning piece (core.ts validatePlanning): a straight or a curve. */
   interface PlanningArtwork {
     type: string;
     widthMm: number;
@@ -130,7 +228,7 @@ declare namespace SF {
     artworkPaddingMm: number;
   }
 
-  /** The power check of a track (app/power.js analyse()); which fields are set depends on state. */
+  /** The power check of a track (app/power.ts analyse()); which fields are set depends on state. */
   interface PowerAnalysis {
     state: 'empty' | 'unsupported' | 'open' | 'none' | 'nobase' | 'ok' | 'problems';
     message?: string;
@@ -138,11 +236,44 @@ declare namespace SF {
     rules: PowerRules;
     usual: PowerRules;
     settings: PowerData;
-    feeds?: any[];
-    stretches?: any[];
-    problems?: any[];
-    suggestions?: any[];
-    lanes?: any[];
+    feeds?: PowerFeed[];
+    stretches?: PowerStretch[];
+    /** The stretches that are too long. */
+    problems?: PowerStretch[];
+    /** Piece ids where an extra feed would fix the too-long stretches. */
+    suggestions?: string[];
+    lanes?: PowerLane[];
+  }
+
+  /** The power base or a tap, in driving order (B, T1, T2 …). */
+  interface PowerFeed {
+    pieceId: string;
+    role: 'base' | 'tap';
+    /** Place of the piece in driving order. */
+    index: number;
+    label?: string;
+    /** The piece's name. */
+    name?: string;
+  }
+
+  /** The track between two feeds, and the test point half way along it. */
+  interface PowerStretch {
+    from: PowerFeed;
+    to: PowerFeed;
+    joints: number;
+    /** Length of the stretch on each lane. */
+    lanes: { id: string; mm: number }[];
+    worst: { id: string; mm: number };
+    tooLong: boolean;
+    /** 'metres' and/or 'joints'. */
+    reasons: string[];
+    test: { pieceId: string; label: string; name: string; afterBaseMm: number };
+  }
+
+  interface PowerLane {
+    /** lane-1, lane-2 … */
+    id: string;
+    lengthMm: number;
   }
 
   /** Limits between two feeds; maxJoints is null where joints don't count (routed tracks). */
@@ -157,7 +288,7 @@ declare namespace SF {
     points?: Record<string, number>;
   }
 
-  /** Power taps saved at workspace.power (app/power.js). Not part of the design revision. */
+  /** Power taps saved at workspace.power (app/power.ts). Not part of the design revision. */
   interface PowerData {
     version: 1;
     /** Piece id of the power base. */
@@ -174,7 +305,7 @@ declare namespace SF {
 }
 
 // Globals that are not modules: the bundled pack catalogue (catalogue.js, a plain script) and the
-// PDF library scripts, which pdf-library.js loads on first use.
+// PDF library scripts, which pdf-library.ts loads on first use.
 declare var TRACK_PACKS: any;
 declare var jspdf: any;
 declare var SlotForgePdfFonts: any;
@@ -205,7 +336,7 @@ declare namespace SF {
 }
 declare var slotforgeDesktop: SF.DesktopBridge | undefined;
 
-// Offered to the desktop shell and the interface tests as page globals (app/main.js).
+// Offered to the desktop shell and the interface tests as page globals (app/main.ts).
 interface Window {
   LocalWorkspace: typeof import('./local-workspace.js').default;
   CircuitHelp: typeof import('./help.js');

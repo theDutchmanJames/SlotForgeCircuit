@@ -1,16 +1,51 @@
 import * as C from './cad-export.ts';
 import * as F from './core.ts';
+import type { SpaceGuide } from './core.ts';
+import type { FreeformNode } from './freeform.ts';
+import type { Vec } from './routed-spline.ts';
+import type { BoardShape } from './table-boards.ts';
+import type { StockPlan, StockSheet } from './table-stock.ts';
+
+/** A rectangle in millimetres: a panel, in builder coordinates. */
+interface Rect {
+  x: number;
+  y: number;
+  lengthMm: number;
+  widthMm: number;
+}
+/** A clipped span of a path, before its layer is set. */
+type CadSegment = Omit<C.CadPath, 'layer'>;
+/** A board-built table (table()). */
+export type PanelTable = SpaceGuide & { shape: BoardShape };
+/** A layout's table and its whole construction drawing, ready to cut into panels (prepare()). */
+export interface PreparedPanels {
+  table: PanelTable;
+  drawing: C.CadDrawing;
+}
+/** The drawing of one table panel, in its own coordinates (panel()). */
+export interface PanelDrawing extends C.CadDrawing {
+  panel: { id: string; index: number; name: string; originMm: number[]; lengthMm: number; widthMm: number };
+}
+/** The panels placed on one stock sheet (stock()). */
+export interface SheetDrawing extends C.CadDrawing {
+  stockSheet: StockSheet;
+}
+/** A file in a ZIP archive (zip()). */
+export interface ZipFile {
+  name: string;
+  data: string | Uint8Array | ArrayBuffer | ArrayLike<number>;
+}
 
 const B = F.Routed.Table.Boards,
   EPS = 1e-8,
   TAU = 2 * Math.PI;
-const inside = (p, r) =>
+const inside = (p: Vec, r: Rect) =>
   p[0] >= r.x - EPS && p[1] >= r.y - EPS && p[0] <= r.x + r.lengthMm + EPS && p[1] <= r.y + r.widthMm + EPS;
 // Split analytic segments at intersections with the four panel edges. Circular
 // arcs retain their exact circle and fractional bulge; no visual clip masks.
-function clipSegment(a, b, bulge, r) {
+function clipSegment(a: Vec, b: Vec, bulge: number, r: Rect) {
   const cuts = [0, 1];
-  let at;
+  let at: (t: number) => Vec;
   if (!bulge) {
     at = t => a.map((v, i) => v + (b[i] - v) * t);
     for (const [axis, values] of [
@@ -34,7 +69,7 @@ function clipSegment(a, b, bulge, r) {
               arc.center[0] + arc.radius * Math.cos(start + arc.sweep * t),
               arc.center[1] + arc.radius * Math.sin(start + arc.sweep * t),
             ];
-    const add = angle => {
+    const add = (angle: number) => {
       const delta = (((Math.sign(arc.sweep) * (angle - start)) % TAU) + TAU) % TAU,
         t = delta / Math.abs(arc.sweep);
       if (t > EPS && t < 1 - EPS) cuts.push(t);
@@ -58,8 +93,8 @@ function clipSegment(a, b, bulge, r) {
   }
   cuts.sort((a, b) => a - b);
   const ts = cuts.filter((t, i) => !i || t - cuts[i - 1] > 1e-10),
-    out = [];
-  const snap = p =>
+    out: CadSegment[] = [];
+  const snap = (p: Vec) =>
     p.map((v, i) => {
       const low = i ? r.y : r.x,
         high = low + (i ? r.widthMm : r.lengthMm);
@@ -76,22 +111,22 @@ function clipSegment(a, b, bulge, r) {
   }
   return out;
 }
-function clipPath(path, r) {
-  const out = [];
+function clipPath(path: C.CadPath, r: Rect): C.CadPath[] {
+  const out: C.CadPath[] = [];
   for (let i = 0; i < path.points.length - (path.closed ? 0 : 1); i++)
     for (const segment of clipSegment(path.points[i], path.points[(i + 1) % path.points.length], path.bulges[i], r))
       out.push({ ...segment, layer: path.layer });
   return C.join(out).paths;
 }
-function table(raw) {
-  const g = F.validateSpaceGuide(raw.workspace?.spaceGuide);
+function table(raw: any): PanelTable {
+  const g = F.validateSpaceGuide(raw.workspace?.spaceGuide) as PanelTable;
   if (g?.kind !== 'table' || g.shape?.type !== 'boards')
     throw Error('Create boards in Table Designer before exporting panels.');
   const problems = B.issues(g.shape);
   if (problems.length) throw Error('Resolve overlapping boards before exporting: ' + problems.join(' '));
   return g;
 }
-function prepare(raw, config) {
+function prepare(raw: any, config?: any): PreparedPanels {
   const g = table(raw),
     clean = F.validateLayout(raw);
   if (
@@ -99,7 +134,7 @@ function prepare(raw, config) {
       p =>
         (p.elevation?.startMm || 0) !== 0 ||
         (p.elevation?.endMm || 0) !== 0 ||
-        clean.definitions[p.definitionId].parameters.freeform?.nodes.some(n => (n.heightMm || 0) !== 0)
+        clean.definitions[p.definitionId].parameters.freeform?.nodes.some((n: FreeformNode) => (n.heightMm || 0) !== 0)
     )
   )
     throw Error(
@@ -107,7 +142,7 @@ function prepare(raw, config) {
     );
   return { table: g, drawing: C.build(raw, { ...config, table: true, scale: false }) };
 }
-function panel(prepared, id) {
+function panel(prepared: PreparedPanels, id: string): PanelDrawing {
   const { drawing, table: g } = prepared,
     b = g.shape.boards.find(b => b.id === id);
   if (!b) throw Error('Choose an existing table panel.');
@@ -135,7 +170,7 @@ function panel(prepared, id) {
     title: drawing.title + ' · Panel ' + index + ' · ' + b.name,
     paths: world.map((p, i) => ({ ...p, id: p.layer.toLowerCase() + '-' + (i + 1) })),
     bounds: [0, 0, b.lengthMm, b.widthMm],
-    layers: layerIds.map(id => ({ id, ...C.layers[id], paths: world.filter(p => p.layer === id).length })),
+    layers: layerIds.map(id => ({ id, ...C.layers[id as C.LayerId], paths: world.filter(p => p.layer === id).length })),
     config: { ...drawing.config, table: true, scale: false },
     panel: { id: b.id, index, name: b.name, originMm: [r.x, r.y], lengthMm: b.lengthMm, widthMm: b.widthMm },
     messages: [
@@ -152,25 +187,25 @@ function panel(prepared, id) {
   };
 }
 // Offline ZIP writer (stored entries, UTF-8 names), with CRC and size guards.
-function zip(files) {
+function zip(files: ZipFile[]) {
   const enc = new TextEncoder(),
-    chunks = [],
-    central = [];
+    chunks: Uint8Array[] = [],
+    central: Uint8Array[] = [];
   let offset = 0;
   const crcTable = Array.from({ length: 256 }, (_, i) => {
     for (let j = 0; j < 8; j++) i = (i >>> 1) ^ (i & 1 ? 0xedb88320 : 0);
     return i >>> 0;
   });
-  const crc = data => {
+  const crc = (data: Uint8Array) => {
     let c = 0xffffffff;
     for (const v of data) c = crcTable[(c ^ v) & 255] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   };
-  const bytes = n => {
+  const bytes = (n: number) => {
     const data = new Uint8Array(n);
     return { data, v: new DataView(data.buffer) };
   };
-  const names = new Set<any>();
+  const names = new Set<string>();
   for (const f of files) {
     if (
       typeof f.name !== 'string' ||
@@ -231,7 +266,7 @@ function zip(files) {
   }
   return output;
 }
-function manifest(prepared) {
+function manifest(prepared: PreparedPanels) {
   return {
     format: 'slotforge.table-panels',
     version: 1,
@@ -250,7 +285,7 @@ function manifest(prepared) {
     })),
   };
 }
-function stock(prepared) {
+function stock(prepared: PreparedPanels) {
   const settings = prepared.table.shape.planning;
   if (!settings) throw Error('Save sheet settings in Table Designer → Splits & stock sheets first.');
   const plan = B.Stock.pack(prepared.table.shape.boards, settings);
@@ -262,8 +297,8 @@ function stock(prepared) {
   const models = new Map<string, ReturnType<typeof panel>>(
       prepared.table.shape.boards.map(b => [b.id, panel(prepared, b.id)])
     ),
-    drawings = plan.sheets.map(sheet => {
-      const paths = [];
+    drawings = plan.sheets.map((sheet): SheetDrawing => {
+      const paths: C.CadPath[] = [];
       for (const placement of sheet.placements) {
         const m = models.get(placement.id);
         for (const path of m.paths)
@@ -285,7 +320,7 @@ function stock(prepared) {
         title: prepared.drawing.title + ' · Stock sheet ' + sheet.number,
         paths,
         bounds: [0, 0, settings.sheetLengthMm, settings.sheetWidthMm],
-        layers: ids.map(id => ({ id, ...C.layers[id], paths: paths.filter(p => p.layer === id).length })),
+        layers: ids.map(id => ({ id, ...C.layers[id as C.LayerId], paths: paths.filter(p => p.layer === id).length })),
         stockSheet: sheet,
         config: { ...prepared.drawing.config, table: true, scale: false },
         messages: [
@@ -302,8 +337,17 @@ function stock(prepared) {
     });
   return { plan, drawings };
 }
-function stockManifest(prepared, result) {
-  const out: ReturnType<typeof manifest> & { stock?: Record<string, unknown> } = manifest(prepared);
+/** The stock part of the manifest: the sheet plan and the files each sheet is exported to. */
+export interface StockManifest {
+  settings: StockPlan['settings'];
+  algorithm: string;
+  panelAreaMm2: number;
+  stockAreaMm2: number;
+  utilization: number;
+  sheets: (StockPlan['sheets'][number] & { files: string[] })[];
+}
+function stockManifest(prepared: PreparedPanels, result: ReturnType<typeof stock>) {
+  const out: ReturnType<typeof manifest> & { stock?: StockManifest } = manifest(prepared);
   out.stock = {
     settings: result.plan.settings,
     algorithm: result.plan.algorithm,

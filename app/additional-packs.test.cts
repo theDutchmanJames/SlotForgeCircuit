@@ -1,14 +1,19 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  path = require('node:path'),
-  vm = require('node:vm'),
-  F = require('./core.ts'),
-  I = require('./integration.ts'),
-  D = require('./track-drawing.ts');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  vm: typeof import('node:vm') = require('node:vm'),
+  F: typeof import('./core.ts') = require('./core.ts'),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  D: typeof import('./track-drawing.ts') = require('./track-drawing.ts');
+/** A pack.json file as read from disk: checked by these tests, so its fields are loose. */
+type PackFile = Record<string, any> & { pieces: Record<string, any>[]; sources: { id: string }[] };
 const dirs = ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-auto-rallye'],
-  packs = dirs.map(dir => JSON.parse(fs.readFileSync(path.join(__dirname, '../track-packs', dir, 'pack.json'))));
-const def = (pack, code) => {
+  // JSON.parse reads the Buffer as text
+  packs: PackFile[] = dirs.map(dir =>
+    JSON.parse(fs.readFileSync(path.join(__dirname, '../track-packs', dir, 'pack.json')) as unknown as string)
+  );
+const def = (pack: PackFile, code: string) => {
   const d = pack.pieces.find(p => p.id === pack.id.slice(10) + ':' + code);
   return F.validateDefinition({
     id: d.id,
@@ -29,11 +34,14 @@ test('New pack catalogue bundles four distinct systems, scales, sources and load
   for (const [i, p] of packs.entries()) {
     assert.equal(p.units, 'mm');
     assert.ok(p.modelScale);
-    const bundled = window.TRACK_PACKS.find(x => x.id === p.id);
+    const bundled = window.TRACK_PACKS.find((x: PackFile) => x.id === p.id);
     assert.equal(bundled.modelScale, p.modelScale);
     assert.equal(bundled.trackSystem, p.trackSystem);
     assert.equal(bundled.pieces.length, p.pieces.length);
-    if (p.trackSystem === 'slotless') assert.ok(bundled.pieces.every(d => d.referenceMirror === false));
+    if (p.trackSystem === 'slotless')
+      assert.ok(
+        bundled.pieces.every((d: SF.PieceDefinition & { referenceMirror?: boolean }) => d.referenceMirror === false)
+      );
     const ids = new Set(p.pieces.map(x => x.id));
     assert.equal(ids.size, p.pieces.length);
     for (const piece of p.pieces) {
@@ -41,7 +49,7 @@ test('New pack catalogue bundles four distinct systems, scales, sources and load
         svg = fs.readFileSync(file, 'utf8');
       assert.match(svg, /<svg/);
       assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
-      assert.ok(piece.evidence.sources.every(id => p.sources.some(s => s.id === id)));
+      assert.ok(piece.evidence.sources.every((id: string) => p.sources.some(s => s.id === id)));
       if (piece.geometry)
         assert.deepEqual(JSON.parse(JSON.stringify(F.G.derive(piece.geometry.parameters))), piece.geometry.derived);
     }
@@ -67,8 +75,8 @@ test('GO and Fleischmann nested road radii meet exactly; slot offsets retain doc
   for (const [pack, codes, spacing] of [
     [packs[1], ['61611', '61617'], 60],
     [packs[3], ['3110', '3111', '3112'], 90],
-  ]) {
-    let previous;
+  ] as [PackFile, string[], number][]) {
+    let previous: SF.PieceParameters;
     for (const code of codes) {
       const d = def(pack, code),
         p = d.parameters;
@@ -87,11 +95,11 @@ test('Each new slotted system closes, measures and exports without scaling physi
     [packs[0], '70600', '70611'],
     [packs[1], '61602', '61611'],
     [packs[3], '3100', '3110'],
-  ]) {
+  ] as [PackFile, string, string][]) {
     const s = def(pack, straight),
       c = def(pack, curve),
       defs = { [s.id]: s, [c.id]: c },
-      items = [];
+      items: SF.PlacedPiece[] = [];
     for (const d of [s, ...Array(4).fill(c), s, ...Array(4).fill(c)]) {
       let p = F.pose(d);
       if (items.length) p = F.join(p, d, 0, F.ports(items.at(-1), defs)[1]);

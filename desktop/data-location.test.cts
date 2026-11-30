@@ -1,12 +1,12 @@
 'use strict';
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
 const { resolve, legacyHome, macBundle } = require('./data-location.cts');
 
-const win = { platform: 'win32', user: 'C:\\Users\\Ann', argv: [] };
-const mac = { platform: 'darwin', user: '/Users/ann', argv: [], env: {} };
-const linux = { platform: 'linux', user: '/home/ann', argv: [], env: {} };
+const win = { platform: 'win32', user: 'C:\\Users\\Ann', argv: [] as string[] };
+const mac = { platform: 'darwin', user: '/Users/ann', argv: [] as string[], env: {} };
+const linux = { platform: 'linux', user: '/home/ann', argv: [] as string[], env: {} };
 
 // Installed copies reuse the browser installer's data folder.
 let r = resolve({

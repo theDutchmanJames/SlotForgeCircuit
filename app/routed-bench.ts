@@ -100,10 +100,14 @@ const PRESETS = [
     },
   },
 ];
-const num = (f, key) => Number(f[key]?.value);
-const trim = v => String(Math.round(v * 100) / 100);
+/** The profile form's fields, also looked up by a field name held in a string. */
+type ProfileFields = SF.FormWith<SF.Forms['routed-profile-form']>['elements'] &
+  Record<string, HTMLInputElement | HTMLSelectElement>;
 
-function summary(id, f) {
+const num = (f: ProfileFields, key: string) => Number(f[key]?.value);
+const trim = (v: number) => String(Math.round(v * 100) / 100);
+
+function summary(id: string, f: ProfileFields) {
   if (id === 'lanes') {
     const n = num(f, 'laneCount');
     return n + (n === 1 ? ' lane' : ' lanes') + (n > 1 ? ' · ' + trim(num(f, 'laneSpacingMm')) + ' mm apart' : '');
@@ -117,7 +121,7 @@ function summary(id, f) {
 }
 
 // The board cut across the lanes: slots, braid recesses or tape, clearances and thickness.
-function section(f) {
+function section(f: ProfileFields) {
   // Drawn while typing, before the profile is checked: a lane count outside 1–8 (say a
   // mistyped 99999999) would otherwise build that many slots and run the page out of memory.
   const lanes = num(f, 'laneCount'),
@@ -139,10 +143,10 @@ function section(f) {
     top = 54,
     sx = 680 / width,
     sy = Math.max(sx, Math.min(110 / t, sx * 30)),
-    X = mm => left + mm * sx,
-    Y = mm => top + mm * sy,
+    X = (mm: number) => left + mm * sx,
+    Y = (mm: number) => top + mm * sy,
     copper = '#c47a35',
-    parts = [];
+    parts: string[] = [];
   parts.push(`<rect class="rb-wood" x="${X(0)}" y="${Y(0)}" width="${width * sx}" height="${t * sy}" rx="2"/>`);
   const centres = Array.from({ length: n }, (_, i) => inner + i * spacing);
   for (const c of centres) {
@@ -187,7 +191,7 @@ function section(f) {
 
 function mount() {
   const form = $('routed-profile-form'),
-    f = form.elements,
+    f = form.elements as ProfileFields,
     groups = $('routed-groups');
   // Apply checks every field. One that is wrong inside a folded group could not be shown, so
   // Apply seemed to do nothing: unfold its group so the browser can point at it.
@@ -244,7 +248,7 @@ function mount() {
   }
   // Layout starters as tiles: the flowing example and FreeForm buttons are added by their editors.
   const start = $('rb-start'),
-    tile = (id, title, text) => {
+    tile = (id: string, title: string, text: string) => {
       const b = $(id);
       if (!b) return;
       b.className = 'rb-tile';

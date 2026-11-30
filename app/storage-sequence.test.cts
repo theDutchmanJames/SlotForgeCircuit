@@ -6,16 +6,16 @@
 //
 // CIRCUIT_SEQUENCE_STEPS=5000 CIRCUIT_SEQUENCE_SEED=123 node app/storage-sequence.test.cts
 // runs a longer or a repeated sequence. A failure prints the seed and the steps that led to it.
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  path = require('node:path'),
-  os = require('node:os'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
   { DatabaseSync } = require('node:sqlite');
 const store = require('./sqlite-store.cts'),
-  I = require('./integration.ts'),
-  CP = require('./custom-packs.ts'),
-  DL = require('./design-library.ts');
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
+  DL: typeof import('./design-library.ts') = require('./design-library.ts');
 
 const STEPS = Number(process.env.CIRCUIT_SEQUENCE_STEPS || 80),
   SEEDS = process.env.CIRCUIT_SEQUENCE_SEED ? [Number(process.env.CIRCUIT_SEQUENCE_SEED)] : [1, 2];
@@ -24,7 +24,22 @@ const fixtures = ['01-closed-oval', '02-reflected-oval', '03-open-layout', '04-l
 );
 const canon = I.canonical;
 
-function random(seed) {
+// What sqlite-store.cts (untyped) answers, reduced to the fields these checks read.
+type Row = Record<string, any>;
+type CurveFamily = import('./custom-packs.ts').CurveFamily;
+interface WorkspaceRead {
+  designs: Row[];
+  trash: Row[];
+  current: Row | null;
+  packs: Row | null;
+}
+interface Snapshot {
+  full: WorkspaceRead;
+  bundle: Row;
+  history: number;
+}
+
+function random(seed: number) {
   let s = seed >>> 0 || 1;
   return () => {
     s ^= s << 13;
@@ -34,27 +49,32 @@ function random(seed) {
   };
 }
 
-async function sequence(seed, steps) {
+async function sequence(seed: number, steps: number) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-sequence-')),
     rnd = random(seed),
-    pick = list => list[Math.floor(rnd() * list.length)],
-    call = (method, ...args) => store.run(dir, method, args),
-    log = [];
+    pick = <T,>(list: T[]): T => list[Math.floor(rnd() * list.length)],
+    call = (method: string, ...args: unknown[]): Promise<any> => store.run(dir, method, args),
+    log: string[] = [];
   // What the user should see: tracks by id (revision, title, star) and the Bin's entries.
-  const model = { designs: new Map(), trash: [], current: null, packs: null };
+  const model: {
+    designs: Map<string, { revision: string; title: string; favourite: boolean }>;
+    trash: { id: string; deletedAt: string }[];
+    current: string | null;
+    packs: string | null;
+  } = { designs: new Map(), trash: [], current: null, packs: null };
   let titles = 0;
   const title = () =>
     pick(['Oval', 'Club layout', 'Garage', 'Figure eight', 'Bridge test', '100% _wild\\']) + ' ' + ++titles;
 
-  async function snapshot() {
-    const full = await call('read'),
-      bundle = await call('exportBundle');
+  async function snapshot(): Promise<Snapshot> {
+    const full: WorkspaceRead = await call('read'),
+      bundle: Row = await call('exportBundle');
     delete bundle.createdAt;
     return { full, bundle, history: (await call('history'))[0]?.seq || 0 };
   }
-  const sortedDesigns = bundle => bundle.designs.map(canon).sort();
+  const sortedDesigns = (bundle: Row) => bundle.designs.map(canon).sort();
 
-  async function verify(before, deep = true) {
+  async function verify(before: Snapshot | null, deep = true) {
     const { full, bundle, history } = await snapshot();
     // Full read against the model.
     assert.deepEqual(full.designs.map(r => r.id).sort(), [...model.designs.keys()].sort(), 'tracks in the library');
@@ -72,7 +92,7 @@ async function sequence(seed, steps) {
     assert.equal(full.current?.revision || null, model.current, 'current revision');
     assert.equal(full.packs?.revision || null, model.packs, 'packs revision');
     // The quick views agree with the full read.
-    const summaries = await call('summaries');
+    const summaries: Row[] = await call('summaries');
     assert.deepEqual(
       summaries.map(s => s.id).sort(),
       full.designs.map(r => r.id).sort(),
@@ -89,7 +109,7 @@ async function sequence(seed, steps) {
       ordered.map(r => r.id),
       'summaries newest first'
     );
-    const list = await call('list');
+    const list: Row[] = await call('list');
     assert.deepEqual(
       list.map(r => r.id),
       ordered.map(r => r.id),
@@ -98,9 +118,9 @@ async function sequence(seed, steps) {
     for (const query of ['', 'oval', '%', '_', '\\', 'nothing matches this']) {
       const want = summaries.filter(s => s.title.toLowerCase().includes(query.toLowerCase()));
       let offset = 0,
-        seen = [];
+        seen: string[] = [];
       for (;;) {
-        const p = await call('page', { query, offset, limit: 7 });
+        const p: { total: number; items: Row[] } = await call('page', { query, offset, limit: 7 });
         assert.equal(p.total, want.length, `page total for "${query}"`);
         seen.push(...p.items.map(s => s.id));
         offset += 7;
@@ -120,7 +140,7 @@ async function sequence(seed, steps) {
       const pic = await call('preview', r.id);
       assert.equal(pic.revision, r.revision, 'preview revision');
     }
-    const bin = await call('trash');
+    const bin: Row[] = await call('trash');
     assert.deepEqual(
       bin.map(r => r.id + '@' + r.deletedAt),
       [...model.trash].reverse().map(r => r.id + '@' + r.deletedAt),
@@ -140,7 +160,7 @@ async function sequence(seed, steps) {
     return { full, bundle, history };
   }
 
-  function database(fn) {
+  function database(fn: (db: InstanceType<typeof DatabaseSync>) => void) {
     store.release(dir);
     const db = new DatabaseSync(path.join(dir, 'workspace.sqlite'));
     try {
@@ -224,7 +244,9 @@ async function sequence(seed, steps) {
       if (!model.trash.length) return false;
       const entry = pick(model.trash),
         clash = model.designs.has(entry.id),
-        before = (await call('read')).trash.find(r => r.id === entry.id && r.deletedAt === entry.deletedAt),
+        before = ((await call('read')) as WorkspaceRead).trash.find(
+          r => r.id === entry.id && r.deletedAt === entry.deletedAt
+        ),
         back = await call('restore', entry.id, entry.deletedAt);
       if (clash) {
         assert.notEqual(back.id, entry.id, 'a restored copy gets its own id when the old id is in use');
@@ -287,6 +309,7 @@ async function sequence(seed, steps) {
           name: 'Set ' + titles,
           inLibrary: rnd() < 0.5,
           pieces: [],
+          // Saved curve families carry the curve type as well (custom-packs.ts curveParameters()).
           curveFamily: {
             type: 'curve',
             innerRadiusMm: 200,
@@ -294,7 +317,7 @@ async function sequence(seed, steps) {
             angleDeg: 45,
             laneCount: 2,
             laneSpacingMm: 100,
-          },
+          } as CurveFamily,
         });
       else data.packs.pop();
       const r = await call('putPacks', CP.serialize(data), model.packs);
@@ -315,7 +338,7 @@ async function sequence(seed, steps) {
       const designs = Array.from({ length: 1 + Math.floor(rnd() * 3) }, () =>
           DL.prepare(pick(fixtures), title(), true)
         ),
-        bundle = {
+        bundle: Row = {
           format: 'slotforge.workspace-transfer',
           version: 1,
           current: null,
@@ -339,7 +362,7 @@ async function sequence(seed, steps) {
     },
     // After an import the new rows come from the store; take their revisions into the model.
     async resync() {
-      const full = await call('read');
+      const full: WorkspaceRead = await call('read');
       for (const r of full.designs)
         if (!model.designs.has(r.id))
           model.designs.set(r.id, { revision: r.revision, title: r.layout.title, favourite: !!r.favourite });
@@ -367,14 +390,16 @@ async function sequence(seed, steps) {
     badImport: 1,
     reopen: 1,
   };
-  const bag = Object.entries(weights).flatMap(([name, w]) => Array(Math.round(w * 2)).fill(name));
+  const bag: (keyof typeof actions)[] = Object.entries(weights).flatMap(([name, w]) =>
+    Array(Math.round(w * 2)).fill(name)
+  );
   try {
     await call('init');
     let state = await verify(null);
     for (let step = 0; step < steps; step++) {
       const name = pick(bag);
       log.push(name);
-      const changed = (await actions[name].call(actions)) !== false;
+      const changed = (await (actions[name] as (this: typeof actions) => Promise<unknown>).call(actions)) !== false;
       const next = await verify(state, step % 5 === 4 || step === steps - 1);
       if (!changed)
         assert.equal(canon(next.full), canon(state.full), `"${name}" changed nothing, so the workspace is unchanged`);

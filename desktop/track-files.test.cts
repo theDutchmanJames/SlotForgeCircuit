@@ -1,24 +1,46 @@
 'use strict';
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs');
+const os: typeof import('node:os') = require('node:os');
+const path: typeof import('node:path') = require('node:path');
 const { EventEmitter } = require('node:events');
 const { createTrackFiles, TRACK } = require('./track-files.cts');
 
+type TestContext = import('node:test').TestContext;
+
+// An IPC handler or listener as Electron calls it: the event, then what the page sent.
+type Handler = (event: unknown, ...args: any[]) => any;
+// The stand-in desktop a test drives; track-files.cts is untyped, so make() gives back `any`.
+interface Desktop {
+  dir: string;
+  sent: { channel: string; payload: any }[];
+  win: { minimized: boolean; focused: number; webContents: { send(channel: string, payload: unknown): unknown } };
+  recentDocs: string[];
+  window: unknown;
+  dialogAnswer: { canceled: boolean; filePaths: string[] };
+  logged: string[];
+  lastDialog?: any;
+  app: Record<string, (...args: any[]) => unknown>;
+  make?: () => any;
+  invoke?: (channel: string, ...args: unknown[]) => Promise<any>;
+  ready?: () => void;
+  file?: (name: string, text?: string) => string;
+  recent?: () => { recent: string[]; lastFolder: string };
+}
+
 // A stand-in for Electron: records what Circuit sends to the window and lets a test answer dialogs.
-function desktop(t, { automated = false } = {}) {
+function desktop(t: TestContext, { automated = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-track-files-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const sent = [],
-    handlers = {},
-    listeners = {},
-    recentDocs = [],
+  const sent: Desktop['sent'] = [],
+    handlers: Record<string, Handler> = {},
+    listeners: Record<string, Handler> = {},
+    recentDocs: string[] = [],
     win = {
       minimized: false,
       focused: 0,
-      webContents: { send: (channel, payload) => sent.push({ channel, payload }) },
+      webContents: { send: (channel: string, payload: unknown) => sent.push({ channel, payload }) },
       isMinimized() {
         return this.minimized;
       },
@@ -29,7 +51,7 @@ function desktop(t, { automated = false } = {}) {
         this.focused++;
       },
     };
-  const env: Record<string, any> = {
+  const env: Desktop = {
     dir,
     sent,
     win,
@@ -38,26 +60,28 @@ function desktop(t, { automated = false } = {}) {
     dialogAnswer: { canceled: true, filePaths: [] },
     logged: [],
     app: {
-      getPath: name => (name === 'temp' ? path.join(dir, 'temp') : dir),
-      addRecentDocument: file => recentDocs.push(file),
+      getPath: (name: string) => (name === 'temp' ? path.join(dir, 'temp') : dir),
+      addRecentDocument: (file: string) => recentDocs.push(file),
       clearRecentDocuments: () => recentDocs.splice(0),
     },
   };
   env.make = () =>
     createTrackFiles({
       app: env.app,
-      dialog: { showOpenDialog: async (_w, options) => ((env.lastDialog = options), env.dialogAnswer) },
+      dialog: {
+        showOpenDialog: async (_w: unknown, options: unknown) => ((env.lastDialog = options), env.dialogAnswer),
+      },
       ipcMain: {
-        on: (channel, fn) => (listeners[channel] = fn),
-        handle: (channel, fn) => (handlers[channel] = fn),
+        on: (channel: string, fn: Handler) => (listeners[channel] = fn),
+        handle: (channel: string, fn: Handler) => (handlers[channel] = fn),
       },
       getWindow: () => env.window,
-      log: message => env.logged.push(message),
+      log: (message: string) => env.logged.push(message),
       automated,
     });
-  env.invoke = async (channel, ...args) => handlers[channel]({}, ...args);
+  env.invoke = async (channel: string, ...args: unknown[]) => handlers[channel]({}, ...args);
   env.ready = () => listeners['track:ready']({ sender: win.webContents });
-  env.file = (name, text = '{"title":"' + name + '"}') => {
+  env.file = (name: string, text = '{"title":"' + name + '"}') => {
     const full = path.join(dir, name);
     fs.mkdirSync(path.dirname(full), { recursive: true });
     fs.writeFileSync(full, text);
@@ -178,7 +202,7 @@ test('recent files: missing ones drop off, only listed ones open, and Clear empt
   for (const f of [keep, gone, later]) files.remember(f);
   fs.rmSync(gone);
   assert.deepEqual(
-    (await env.invoke('track:recent')).map(r => r.name),
+    (await env.invoke('track:recent')).map((r: { name: string }) => r.name),
     ['Later.slotforge', 'Keep.slotforge']
   );
   assert.match(
@@ -199,12 +223,12 @@ test('downloads: track files are offered as .slotforge in the last folder; other
     files = env.make(),
     session = new EventEmitter();
   files.handleDownloads(session);
-  const download = (name, savedAs, state = 'completed') => {
+  const download = (name: string, savedAs: string, state = 'completed') => {
     const item = new EventEmitter();
     Object.assign(item, {
       getFilename: () => name,
-      setSaveDialogOptions: o => (item.options = o),
-      setSavePath: p => (item.path = p),
+      setSaveDialogOptions: (o: Record<string, any>) => (item.options = o),
+      setSavePath: (p: string) => (item.path = p),
       getSavePath: () => savedAs,
     });
     session.emit('will-download', {}, item);
@@ -235,7 +259,7 @@ test('interface tests save downloads into a throwaway folder without a dialog', 
   Object.assign(item, {
     getFilename: () => 'Oval.slotforge.json',
     setSaveDialogOptions: () => assert.fail('no dialog in tests'),
-    setSavePath: p => (item.path = p),
+    setSavePath: (p: string) => (item.path = p),
     getSavePath: () => item.path,
   });
   session.emit('will-download', {}, item);

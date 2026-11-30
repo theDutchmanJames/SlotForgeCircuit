@@ -1,19 +1,23 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
+interface Issue {
+  code: string;
+  [key: string]: any;
+}
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   FF = F.FreeForm,
   R = F.Routed,
-  I = require('./integration.ts'),
-  CAD = require('./cad-export.ts'),
-  C = require('./routed-checks.ts'),
-  DL = require('./design-library.ts'),
-  X = require('./track-exports.ts');
-const near = (a, b, e = 0.03) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`),
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CAD: typeof import('./cad-export.ts') = require('./cad-export.ts'),
+  C: typeof import('./routed-checks.ts') = require('./routed-checks.ts'),
+  DL: typeof import('./design-library.ts') = require('./design-library.ts'),
+  X: typeof import('./track-exports.ts') = require('./track-exports.ts');
+const near = (a: number, b: number, e = 0.03) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`),
   profile = (n = 4) => R.settings({ ...R.defaults, laneCount: n, constructionMode: 'table' });
-function definition(m = FF.oval(profile()), s = profile()) {
+function definition(m = FF.oval(profile()), s = profile()): SF.PieceDefinition {
   return F.validateDefinition(FF.definition(m, s, 'freeform:test'));
 }
-function raw(d, pose = {}) {
+function raw(d: SF.PieceDefinition, pose: Partial<SF.Pose> = {}) {
   return {
     format: 'slotforge.layout',
     version: 1,
@@ -106,7 +110,7 @@ test('Abrupt closing joins remain editable drafts and cannot become racing route
   m.nodes[0].in = [0, -200];
   const d = definition(m);
   assert.equal(d.geometry.valid, false);
-  assert.ok(d.geometry.issues.some(i => i.code === 'join'));
+  assert.ok(d.geometry.issues.some((i: Issue) => i.code === 'join'));
   assert.equal(I.prepare(raw(d)).track.laneCount, null);
   assert.throws(() => CAD.build(raw(d)), /invalid FreeForm/);
   assert.ok(FF.draw(d).includes('path'));
@@ -124,7 +128,7 @@ test('Whole-loop checks detect crossings between distant spans', () => {
   m = FF.close(m);
   const d = definition(m, profile(1));
   assert.equal(d.geometry.valid, false);
-  assert.ok(d.geometry.issues.some(i => ['crossing', 'geometry'].includes(i.code)));
+  assert.ok(d.geometry.issues.some((i: Issue) => ['crossing', 'geometry'].includes(i.code)));
 });
 test('Unsafe inner offsets are rejected without dropping the authoring data', () => {
   const s = profile(8),
@@ -138,7 +142,7 @@ test('Unsafe inner offsets are rejected without dropping the authoring data', ()
   const d = definition(m, s),
     out = I.prepare(raw(d));
   assert.equal(d.geometry.valid, false);
-  assert.ok(d.geometry.issues.some(i => i.code === 'geometry'));
+  assert.ok(d.geometry.issues.some((i: Issue) => i.code === 'geometry'));
   assert.deepEqual(I.importLayout(out).definitions[d.id].parameters.freeform, m);
 });
 test('FreeForm metadata is strict and definitions do not trust supplied geometry', () => {
@@ -182,7 +186,9 @@ test('Timing line, reverse animation and sampled routes share actual FreeForm sl
   assert.equal(out.integration.contractVersion, '1.0.0-draft.8');
   assert.equal(out.track.laneCount, 4);
   for (const route of net.routes) {
-    const offset = I.offsets(net, state.startFinish).find(o => o.routeId === route.id).offsetMm,
+    const offset = I.offsets(net, state.startFinish).find(
+        (o: { routeId: string; offsetMm: number }) => o.routeId === route.id
+      ).offsetMm,
       q = I.atTravel(route, 0, offset, -1);
     assert.ok([q.x, q.y, q.heading, q.curvature].every(Number.isFinite));
     assert.ok(Number.isFinite(I.travelPlan(route, F.presets.Balanced, offset, -1)(20)));
@@ -273,7 +279,8 @@ test('Contradictory derived parameters and unknown authoring data are rejected',
     p => (p.routed.constructionMode = 'sections'),
     p => (p.freeform.futureFeature = true),
     p => (p.freeform.nodes[0].unknown = 1),
-  ]) {
+    // Deliberately invalid edits, so the parameters are loose here.
+  ] satisfies ((p: Record<string, any>) => unknown)[]) {
     const bad = structuredClone(d);
     mutate(bad.parameters);
     assert.throws(() => F.validateDefinition(bad));

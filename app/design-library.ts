@@ -1,11 +1,22 @@
 import * as I from './integration.ts';
 import * as F from './core.ts';
+import type LocalWorkspace from './local-workspace.ts';
+import type {
+  DesignPage,
+  DesignPreview,
+  DesignSummary as StoredSummary,
+  PageOptions,
+  SavedDesign,
+  TrashedDesign,
+} from './local-workspace.ts';
 
-let backend = null;
+/** The disk workspace, when there is one; otherwise designs live in this browser (IndexedDB). */
+let backend: typeof LocalWorkspace | null = null;
 const DATABASE = 'slotforge.design-library.v1',
   STORE = 'designs',
   SUMMARIES = 'summaries';
-function prepare(raw, name, copy = false) {
+/** The layout as saved in the library, under a new name; copy gives it a new design id. */
+function prepare(raw: any, name: string, copy = false) {
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 100)
     throw Error('Design names must be 1–100 characters.');
   const imported = I.importLayout(raw),
@@ -16,7 +27,7 @@ function prepare(raw, name, copy = false) {
   }
   return I.prepare({ ...raw, title: name.trim() }, state, false);
 }
-function validateSource(value, id) {
+function validateSource(value: any, id: string): { id: string; revision: string } | null {
   if (value == null) return null;
   if (
     typeof value !== 'object' ||
@@ -28,13 +39,17 @@ function validateSource(value, id) {
     throw Error('Invalid saved-design revision.');
   return { id, revision: value.revision };
 }
-function source(record) {
+function source(record: { id: string; revision?: string; layout?: any }) {
   return validateSource(
     { id: record.id, revision: record.revision || record.layout?.design?.revision },
     record.layout?.design?.id || record.id
   );
 }
-function checkRevision(record, expected) {
+/** Refuses when the saved record is not at the expected revision (null: not saved yet). */
+function checkRevision(
+  record: { revision?: string; layout?: any } | null | undefined,
+  expected: string | null | undefined
+): void {
   if ((record ? record.revision || record.layout.design.revision : null) !== (expected ?? null))
     throw Error(
       'This design changed in another window. Open the saved version again, or save your work as a new copy.'
@@ -77,10 +92,13 @@ function openDB() {
   });
 }
 // run(store, done, fail): done(value) is what the transaction resolves to once it has committed.
-async function transaction(mode: IDBTransactionMode, run): Promise<any> {
+async function transaction<T = void>(
+  mode: IDBTransactionMode,
+  run: (store: IDBObjectStore, done: (value: T) => void, fail: (error: unknown) => void) => void
+): Promise<T> {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
-    let result, failure;
+  return new Promise<T>((resolve, reject) => {
+    let result: T, failure: unknown;
     const tx = db.transaction([STORE, SUMMARIES], mode);
     tx.oncomplete = () => {
       db.close();
@@ -110,34 +128,36 @@ async function transaction(mode: IDBTransactionMode, run): Promise<any> {
     }
   });
 }
-async function browserList() {
-  const records = await transaction('readonly', (store, done) => {
-    store.getAll().onsuccess = e => done(e.target.result);
+async function browserList(): Promise<SavedDesign[]> {
+  const records = await transaction<SavedDesign[]>('readonly', (store, done) => {
+    store.getAll().onsuccess = e => done((e.target as IDBRequest).result);
   });
   return records.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
 }
-async function list() {
+async function list(): Promise<SavedDesign[]> {
   return backend ? backend.list() : browserList();
 }
 // A saved track's card facts. v2 adds what the Track Library filters and sorts by: the kind of
 // track, the track systems used, the lap length, the footprint and the favourite star.
 const SUMMARY_VERSION = 2;
-function facts(layout) {
-  const defs = layout?.definitions || [],
+function facts(layout: any) {
+  const defs: any[] = layout?.definitions || [],
     types = new Set(defs.map(d => d?.parameters?.type || '')),
     routed = defs.some(d => d?.parameters?.routed || /^routed/.test(d?.parameters?.type || '')),
     kind = types.has('freeform') ? 'freeform' : routed ? 'routed' : 'sectional',
     systems = [
-      ...new Set(
+      ...new Set<string>(
         defs
           .filter(d => !/border/.test(d?.parameters?.type || ''))
           .map(d => String(d?.pack || '').trim())
           .filter(name => name && !/^routed (wood|freeform)$/i.test(name))
       ),
     ].sort(),
-    lanes = (layout?.track?.lanes || []).map(l => Number(l.lengthMm)).filter(Number.isFinite),
+    lanes = ((layout?.track?.lanes || []) as { lengthMm: unknown }[])
+      .map(l => Number(l.lengthMm))
+      .filter(Number.isFinite),
     lapMm = lanes.length ? Math.round(lanes.reduce((a, b) => a + b, 0) / lanes.length) : 0;
-  let sizeMm = null;
+  let sizeMm: number[] | null = null;
   try {
     const guide = layout?.workspace?.spaceGuide;
     if (guide?.kind === 'table' && guide.lengthMm && guide.widthMm) sizeMm = [guide.lengthMm, guide.widthMm];
@@ -151,7 +171,10 @@ function facts(layout) {
   }
   return { kind, systems, lapMm, sizeMm };
 }
-function summarize(r) {
+/** A saved track's Track Library card (summarize()). */
+export type DesignSummary = ReturnType<typeof summarize>;
+/** A saved track's Track Library card. */
+function summarize(r: { id?: string; revision?: string; updatedAt?: unknown; layout?: any; favourite?: boolean }) {
   return {
     v: SUMMARY_VERSION,
     id: r.id,
@@ -165,10 +188,10 @@ function summarize(r) {
     ...facts(r.layout),
   };
 }
-async function summaries() {
+async function summaries(): Promise<StoredSummary[]> {
   if (backend) return backend.summaries();
-  let rows = await transaction('readonly', (store, done) => {
-    store.transaction.objectStore(SUMMARIES).getAll().onsuccess = e => done(e.target.result);
+  let rows = await transaction<StoredSummary[]>('readonly', (store, done) => {
+    store.transaction.objectStore(SUMMARIES).getAll().onsuccess = e => done((e.target as IDBRequest).result);
   });
   if (rows.some(r => r.v !== SUMMARY_VERSION)) {
     rows = (await browserList()).map(summarize);
@@ -179,13 +202,13 @@ async function summaries() {
   }
   return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
 }
-async function page({ query = '', offset = 0, limit = 24 } = {}) {
+async function page({ query = '', offset = 0, limit = 24 }: PageOptions = {}): Promise<DesignPage> {
   if (backend) return backend.page({ query, offset, limit });
   const all = (await summaries()).filter(r => r.title.toLowerCase().includes(query.toLowerCase()));
   return { items: all.slice(offset, offset + limit), total: all.length, offset, limit };
 }
-const previewCache = new Map<any, any>();
-async function preview(id) {
+const previewCache = new Map<string, DesignPreview>();
+async function preview(id: string): Promise<DesignPreview> {
   if (backend) return backend.preview(id);
   const r = await get(id),
     key = id + ':' + r.revision;
@@ -198,10 +221,10 @@ async function preview(id) {
   while (previewCache.size > 48) previewCache.delete(previewCache.keys().next().value);
   return result;
 }
-async function get(id) {
+async function get(id: string): Promise<SavedDesign> {
   if (backend) return backend.get(id);
-  const record = await transaction('readonly', (store, done) => {
-    store.get(id).onsuccess = e => done(e.target.result);
+  const record = await transaction<SavedDesign>('readonly', (store, done) => {
+    store.get(id).onsuccess = e => done((e.target as IDBRequest).result);
   });
   if (!record) throw Error('This design is no longer in the library.');
   return {
@@ -210,21 +233,26 @@ async function get(id) {
     layout: prepare(record.layout, record.layout.title),
   };
 }
-async function save(raw, name, copy = false, expectedRevision = null) {
+async function save(
+  raw: any,
+  name: string,
+  copy = false,
+  expectedRevision: string | null = null
+): Promise<SavedDesign> {
   const layout = prepare(raw, name, copy),
     expected = copy ? null : expectedRevision;
   if (backend) return backend.putDesign(layout, expected);
-  const record: { id: string; revision: string; updatedAt: string; layout: any; favourite?: true } = {
+  const record: SavedDesign = {
     id: layout.design.id,
     revision: I.newState().designId,
     updatedAt: new Date().toISOString(),
     layout,
   };
-  await transaction('readwrite', (store, done, fail) => {
+  await transaction<SavedDesign>('readwrite', (store, done, fail) => {
     store.get(record.id).onsuccess = e => {
       try {
-        checkRevision(e.target.result, expected);
-        if (e.target.result?.favourite) record.favourite = true;
+        checkRevision((e.target as IDBRequest).result, expected);
+        if ((e.target as IDBRequest).result?.favourite) record.favourite = true;
         store.put(record);
         store.transaction.objectStore(SUMMARIES).put(summarize(record));
         done(record);
@@ -235,12 +263,12 @@ async function save(raw, name, copy = false, expectedRevision = null) {
   });
   return record;
 }
-async function remove(id, expectedRevision = null) {
+async function remove(id: string, expectedRevision: string | null = null): Promise<unknown> {
   if (backend) return backend.remove(id, expectedRevision);
   await transaction('readwrite', (store, done, fail) => {
     store.get(id).onsuccess = e => {
       try {
-        checkRevision(e.target.result, expectedRevision);
+        checkRevision((e.target as IDBRequest).result, expectedRevision);
         store.delete(id);
         store.transaction.objectStore(SUMMARIES).delete(id);
       } catch (error) {
@@ -250,11 +278,11 @@ async function remove(id, expectedRevision = null) {
   });
 }
 // The star on a card. It does not change the design's revision, so an open copy stays in step.
-async function favourite(id, on) {
+async function favourite(id: string, on: boolean): Promise<unknown> {
   if (backend) return backend.favourite(id, !!on);
   await transaction('readwrite', (store, done, fail) => {
     store.get(id).onsuccess = e => {
-      const record = e.target.result;
+      const record: SavedDesign | undefined = (e.target as IDBRequest).result;
       if (!record) return fail(Error('This design is no longer in the library.'));
       if (on) record.favourite = true;
       else delete record.favourite;
@@ -265,18 +293,18 @@ async function favourite(id, on) {
 }
 // The Bin: deleted tracks the disk workspace keeps (the last 20). Browser storage has no Bin.
 const hasBin = () => !!backend?.trash;
-async function bin() {
+async function bin(): Promise<TrashedDesign[]> {
   return hasBin() ? backend.trash() : [];
 }
-async function restore(id, deletedAt) {
+async function restore(id: string, deletedAt: string) {
   if (!hasBin()) throw Error('The Bin needs the disk workspace.');
   return backend.restore(id, deletedAt);
 }
-async function purge(id = null, deletedAt = null) {
+async function purge(id: string | null = null, deletedAt: string | null = null) {
   if (!hasBin()) throw Error('The Bin needs the disk workspace.');
   return backend.purge(id, deletedAt);
 }
-export const setBackend = value => {
+export const setBackend = (value: typeof LocalWorkspace | null) => {
   backend = value;
 };
 export {

@@ -1,18 +1,19 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs/promises'),
-  path = require('node:path'),
-  os = require('node:os'),
+type TestContext = import('node:test').TestContext;
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs/promises') = require('node:fs/promises'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
   { DatabaseSync } = require('node:sqlite');
 const { DiskStore } = require('./disk-store.cts'),
   Legacy = require('./legacy-disk-store.cts').DiskStore,
-  I = require('./integration.ts'),
-  DL = require('./design-library.ts');
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  DL: typeof import('./design-library.ts') = require('./design-library.ts');
 const { spawnSync } = require('node:child_process');
 const raw = () => I.prepare(require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json'));
-async function setup(t) {
+async function setup(t: TestContext) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-sqlite-review-')),
-    stores = [];
+    stores: { close(): Promise<unknown> }[] = [];
   t.after(async () => {
     for (const s of stores) await s.close();
     assert.ok(path.resolve(root).startsWith(path.join(os.tmpdir(), 'circuit-sqlite-review-')));
@@ -104,7 +105,7 @@ test('Changing source JSON during migration cannot publish a stale snapshot as c
   );
   assert.equal(result.status, 7);
   assert.match(result.stdout, /changed during migration/);
-  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), e => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), (e: any) => e.code === 'ENOENT');
   assert.equal((await (await open()).read()).revision, 'changed-while-migrating');
 });
 test('Missing quota metadata fails closed instead of allowing unbounded saves', async t => {
@@ -164,7 +165,7 @@ test('A damaged database file gives the recovery message, and unknown requests a
   for (let i = 4096; i < bytes.length; i++) bytes[i] = (i * 31) & 255;
   await fs.writeFile(file, bytes);
   for (const method of ['list', 'init'])
-    await assert.rejects(store.run(dir, method, []), e => {
+    await assert.rejects(store.run(dir, method, []), (e: any) => {
       assert.equal(e.status, 500, method);
       assert.match(
         e.message,

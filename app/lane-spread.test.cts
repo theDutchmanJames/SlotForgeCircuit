@@ -1,13 +1,13 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  F = require('./core.ts'),
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,
   S = R.Spline,
   FF = F.FreeForm,
-  I = require('./integration.ts'),
-  CAD = require('./cad-export.ts'),
-  CP = require('./custom-packs.ts');
-const near = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
+  I: typeof import('./integration.ts') = require('./integration.ts'),
+  CAD: typeof import('./cad-export.ts') = require('./cad-export.ts'),
+  CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts');
+const near = (a: number, b: number, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
 const profile = (n = 4) =>
   R.settings({
     ...R.defaults,
@@ -37,7 +37,7 @@ function section(
 ) {
   return F.validateDefinition(R.definition(s, { type: S.TYPE, controlPointsMm: points, squeeze: z }, 'routed:spread'));
 }
-const raw = d => ({
+const raw = (d: SF.PieceDefinition) => ({
   format: 'slotforge.layout',
   version: 1,
   title: 'Lane Spread',
@@ -91,7 +91,7 @@ test('Spread supports each lane as anchor on curved sections and both mirrored p
   for (const anchor of [1, 2, 3, 4]) {
     const d = section(spread('apex', anchor), points, s),
       lane = d.geometry.lanePaths[anchor - 1].segments[0];
-    d.geometry.parametersT.forEach((t, j) =>
+    d.geometry.parametersT.forEach((t: number, j: number) =>
       near(F.dist(lane.points[j], S.offset(S.evaluate(points, t), -150 + (anchor - 1) * 100)), 0)
     );
     for (const flip of [false, true]) {

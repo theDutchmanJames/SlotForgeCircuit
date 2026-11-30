@@ -1,11 +1,69 @@
 import * as F from './core.ts';
 import * as X from './track-exports.ts';
 import * as C from './routed-checks.ts';
+import type { Vec } from './routed-spline.ts';
+
+/** Which layers a CAD export draws (options()). */
+export interface CadOptions {
+  slots: boolean;
+  slotEdges: boolean;
+  conductors: boolean;
+  surfaces: boolean;
+  table: boolean;
+  timing: boolean;
+  scale: boolean;
+}
+/** A layer id: a key of layers. */
+export type LayerId = keyof typeof layers;
+/** A polyline on one layer; bulges[i] is the DXF bulge of the span from points[i] (0 = straight). */
+export interface CadPath {
+  layer: string;
+  points: Vec[];
+  bulges: number[];
+  closed?: boolean;
+  id?: string;
+}
+/** A layer used in a drawing, with how many paths it has. */
+export interface CadLayer {
+  id: string;
+  label: string;
+  color: string;
+  aci: number;
+  paths: number;
+}
+/** A routed construction drawing (build()), ready for serializeSVG() or serializeDXF(). */
+export interface CadDrawing {
+  format: string;
+  version: number;
+  title: string;
+  units: string;
+  paths: CadPath[];
+  /** [x, y, width, height] in millimetres. */
+  bounds: number[];
+  layers: CadLayer[];
+  config: CadOptions;
+  routedSections: number;
+  excluded: number;
+  tableAvailable: boolean;
+  timingAvailable: boolean;
+  removedCaps: number;
+  openSlots: number;
+  messages: string[];
+  routedProfiles: Record<string, unknown>[];
+  /** Spot heights [x, y, zMm], when the layout has heights. */
+  heights?: number[][];
+  sampled: boolean;
+}
+/** Points and bulges of one edge, in a piece's own coordinates. */
+interface LocalPath {
+  points: Vec[];
+  bulges: number[];
+}
 
 const R = F.Routed,
   S = R.Spline,
   TOL = 0.00001;
-const defaults = {
+const defaults: CadOptions = {
   slots: true,
   slotEdges: false,
   conductors: false,
@@ -25,29 +83,29 @@ const layers = {
   TIMING_LINE: { label: 'Timing reference', color: '#8947ac', aci: 6 },
   SCALE_CHECK: { label: '100 mm scale check', color: '#111827', aci: 7 },
 };
-const number = v => {
+const number = (v: number) => {
   if (!Number.isFinite(v)) throw Error('CAD geometry must contain finite coordinates.');
   return String(Number(v.toFixed(6)));
 };
-const bulgeNumber = v => String(Number(v.toFixed(12)));
-const xml = v =>
+const bulgeNumber = (v: number) => String(Number(v.toFixed(12)));
+const xml = (v: unknown) =>
   String(v)
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
-function options(raw = {}) {
+function options(raw: any = {}): CadOptions {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid CAD export options.');
   const out = { ...defaults };
-  for (const key of Object.keys(defaults))
+  for (const key of Object.keys(defaults) as (keyof CadOptions)[])
     if (raw[key] !== undefined) {
       if (typeof raw[key] !== 'boolean') throw Error('CAD layer options must be true or false.');
       out[key] = raw[key];
     }
   return out;
 }
-function edge(d, offset) {
+function edge(d: SF.PieceDefinition, offset: number): LocalPath {
   const p = d.parameters;
   if (p.type === 'straight')
     return {
@@ -66,7 +124,7 @@ function edge(d, offset) {
 }
 // Metadata for SlotForge Foundry (optional fields; format and version stay the same).
 // The routed profile of each distinct spec, straight from parameters.routed.
-const PROFILE_FIELDS = [
+const PROFILE_FIELDS: (keyof SF.RoutedProfile)[] = [
   'slotWidthMm',
   'slotDepthMm',
   'conductor',
@@ -78,8 +136,8 @@ const PROFILE_FIELDS = [
   'laneCount',
   'laneSpacingMm',
 ];
-function routedProfiles(roads, defs) {
-  const seen = new Map<any, any>();
+function routedProfiles(roads: SF.PlacedPiece[], defs: SF.Definitions) {
+  const seen = new Map<string, Record<string, unknown>>();
   for (const placement of roads) {
     const q = defs[placement.definitionId].parameters,
       s = q.routed,
@@ -98,16 +156,16 @@ function routedProfiles(roads, defs) {
 // height; a sample also falls at least every HEIGHT_SPACING_MM so a reader finds one close by.
 const HEIGHT_TOLERANCE_MM = 0.25,
   HEIGHT_SPACING_MM = 150;
-function byDistance(points, heightAt) {
+function byDistance(points: Vec[], heightAt: (f: number) => number) {
   const run = [0];
   for (let i = 1; i < points.length; i++) run.push(run[i - 1] + F.dist(points[i - 1], points[i]));
   const total = run.at(-1) || 1;
   return run.map(r => heightAt(r / total));
 }
-function pieceHeights(placement, d) {
+function pieceHeights(placement: SF.PlacedPiece, d: SF.PieceDefinition) {
   const p = d.parameters,
     g = d.geometry,
-    lanes = [];
+    lanes: { points: Vec[]; heights: number[] }[] = [];
   if (p.type === 'freeform') {
     const ref = g.reference;
     for (let i = 0; i < g.lanePaths.length; i++) {
@@ -119,7 +177,7 @@ function pieceHeights(placement, d) {
             ? ref.heightsMm.slice()
             : byDistance(points, f => {
                 const at = f * ref.lengthMm;
-                let j = ref.distancesMm.findIndex(x => x >= at);
+                let j = ref.distancesMm.findIndex((x: number) => x >= at);
                 if (j <= 0) return ref.heightsMm[Math.max(0, j)];
                 const a = ref.distancesMm[j - 1],
                   b = ref.distancesMm[j];
@@ -129,13 +187,13 @@ function pieceHeights(placement, d) {
     }
   } else {
     const s = F.Elevation.settings(placement.elevation, p.routed.boardThicknessMm || 10),
-      at = t => F.Elevation.at(s, t);
+      at = (t: number) => F.Elevation.at(s, t);
     for (const offset of p.laneOffsetsMm) {
       if (p.type === 'straight' || p.type === 'curve') {
         const length = p.type === 'straight' ? p.lengthMm : F.rad(p.angleDeg) * (p.innerRadiusMm + offset),
           n = Math.max(1, Math.ceil(length / HEIGHT_SPACING_MM)),
-          points = [],
-          heights = [];
+          points: Vec[] = [],
+          heights: number[] = [];
         for (let k = 0; k <= n; k++) {
           const t = k / n;
           points.push(
@@ -156,7 +214,7 @@ function pieceHeights(placement, d) {
   return lanes.map(l => ({ points: l.points.map(q => F.point(q, placement)), heights: l.heights }));
 }
 // Keeps the first and last sample and only those between that interpolation needs.
-function thin(points, heights) {
+function thin(points: Vec[], heights: number[]) {
   const n = points.length,
     run = [0];
   for (let i = 1; i < n; i++) run.push(run[i - 1] + F.dist(points[i - 1], points[i]));
@@ -176,16 +234,16 @@ function thin(points, heights) {
   if (n > 1) keep.push(n - 1);
   return keep;
 }
-const round = v => Math.round(v * 1000) / 1000 || 0;
-function spotHeights(roads, defs) {
-  const out = [];
+const round = (v: number) => Math.round(v * 1000) / 1000 || 0;
+function spotHeights(roads: SF.PlacedPiece[], defs: SF.Definitions) {
+  const out: number[][] = [];
   for (const placement of roads)
     for (const lane of pieceHeights(placement, defs[placement.definitionId]))
       for (const i of thin(lane.points, lane.heights))
         out.push([round(lane.points[i][0]), round(lane.points[i][1]), round(lane.heights[i])]);
   return out;
 }
-function reverse(path) {
+function reverse(path: CadPath): CadPath {
   const n = path.points.length;
   return {
     ...path,
@@ -193,7 +251,7 @@ function reverse(path) {
     bulges: path.points.map((_, i) => (!path.closed && i === n - 1 ? 0 : -path.bulges[(n - 2 - i + n) % n])),
   };
 }
-function signature(path) {
+function signature(path: CadPath) {
   return (
     path.layer +
     '|' +
@@ -202,7 +260,7 @@ function signature(path) {
     !!path.closed
   );
 }
-function simplify(path) {
+function simplify(path: CadPath): CadPath {
   if (path.closed || path.points.length < 3 || path.bulges.some(Boolean)) return path;
   const a = path.points[0],
     b = path.points.at(-1),
@@ -218,9 +276,9 @@ function simplify(path) {
     return path;
   return { ...path, points: [a, b], bulges: [0, 0] };
 }
-function join(paths) {
-  const seen = new Set<any>(),
-    unique = [];
+function join(paths: CadPath[]) {
+  const seen = new Set<string>(),
+    unique: CadPath[] = [];
   let duplicates = 0;
   for (const input of paths) {
     const p = simplify(input),
@@ -235,10 +293,10 @@ function join(paths) {
   }
   const closed = unique.filter(p => p.closed),
     open = unique.filter(p => !p.closed),
-    nodes = [],
-    buckets = new Map<any, any>(),
-    adj = new Map<any, any>();
-  function node(point, layer) {
+    nodes: Vec[] = [],
+    buckets = new Map<string, number[]>(),
+    adj = new Map<number, number[]>();
+  function node(point: Vec, layer: string) {
     const cell = point.map(v => Math.floor(v / TOL));
     for (let x = -1; x <= 1; x++)
       for (let y = -1; y <= 1; y++)
@@ -260,12 +318,12 @@ function join(paths) {
     }
     return [a, b];
   });
-  const used = new Set<any>(),
+  const used = new Set<number>(),
     result = closed.slice();
-  function trace(first, start) {
+  function trace(first: number, start: number) {
     let current = first,
       at = start,
-      out = null;
+      out: CadPath = null;
     const origin = start;
     while (!used.has(current)) {
       used.add(current);
@@ -300,7 +358,7 @@ function join(paths) {
   for (let i = 0; i < open.length; i++) if (!used.has(i)) trace(i, ends[i][0]);
   return { paths: result, duplicates, junctions: [...adj.values()].filter(v => v.length > 2).length };
 }
-function arc(a, b, bulge) {
+function arc(a: Vec, b: Vec, bulge: number) {
   const chord = F.dist(a, b),
     radius = (chord * (1 + bulge * bulge)) / (4 * Math.abs(bulge)),
     dx = b[0] - a[0],
@@ -308,12 +366,12 @@ function arc(a, b, bulge) {
     h = (1 - bulge * bulge) / (4 * bulge);
   return { radius, center: [(a[0] + b[0]) / 2 - dy * h, (a[1] + b[1]) / 2 + dx * h], sweep: 4 * Math.atan(bulge) };
 }
-function bounds(paths) {
+function bounds(paths: CadPath[]) {
   let x0 = Infinity,
     y0 = Infinity,
     x1 = -Infinity,
     y1 = -Infinity;
-  const add = p => {
+  const add = (p: Vec) => {
     x0 = Math.min(x0, p[0]);
     y0 = Math.min(y0, p[1]);
     x1 = Math.max(x1, p[0]);
@@ -337,7 +395,7 @@ function bounds(paths) {
   }
   return [x0, y0, x1 - x0, y1 - y0];
 }
-function info(raw) {
+function info(raw: any) {
   const model = X.build(raw),
     roads = model.pieces.filter(p => model.definitions[p.definitionId].parameters.routed);
   if (!roads.length) throw Error('SVG / DXF construction export needs at least one routed section.');
@@ -352,7 +410,7 @@ function info(raw) {
     timingAvailable: roads.some(p => p.id === model.layout.timing.startFinish?.pieceId),
   };
 }
-function build(raw, requested) {
+function build(raw: any, requested?: any): CadDrawing {
   const model = X.build(raw),
     config = options(requested),
     { pieces, definitions: defs } = model,
@@ -363,8 +421,8 @@ function build(raw, requested) {
       'Repair planning-only fold overrides and turn them off before exporting SVG / DXF construction geometry. Use PDF or PNG for a planning picture.'
     );
   let vertexCount = 0;
-  const paths = [],
-    push = path => {
+  const paths: CadPath[] = [],
+    push = (path: CadPath) => {
       vertexCount += path.points.length;
       if (vertexCount > 1000000)
         throw Error('CAD export exceeds one million vertices. Select fewer layers or use a smaller layout.');
@@ -373,14 +431,14 @@ function build(raw, requested) {
     net = F.connections(roads, defs),
     byId = new Map<string, SF.PlacedPiece>(roads.map(p => [p.id, p]));
   let removedCaps = 0;
-  const add = (local, placement, layer, closed = false) =>
+  const add = (local: LocalPath, placement: SF.PlacedPiece, layer: string, closed = false) =>
     push({
       layer,
       points: local.points.map(p => F.point(p, placement)),
       bulges: local.bulges.map(b => b * (placement.flip ? -1 : 1)),
       closed,
     });
-  function cap(p, index) {
+  function cap(p: SF.PlacedPiece, index: number) {
     const d = defs[p.definitionId],
       a = edge(d, 0),
       b = edge(d, d.parameters.widthMm);
@@ -395,7 +453,7 @@ function build(raw, requested) {
     if (p.type === 'freeform') {
       if (!d.geometry.valid) throw Error('Repair the invalid FreeForm draft before exporting construction geometry.');
       const closed = p.freeform.closed,
-        put = (i, delta, layer) => {
+        put = (i: number, delta: number, layer: string) => {
           let points = F.FreeForm.edge(d, i, delta);
           if (closed) points = points.slice(0, -1);
           add({ points, bulges: points.map(() => 0) }, placement, layer, closed);
@@ -537,7 +595,7 @@ function build(raw, requested) {
     units: 'mm',
     paths: drawing.map((p, i) => ({ ...p, id: p.layer.toLowerCase() + '-' + (i + 1) })),
     bounds: extent,
-    layers: used.map(id => ({ id, ...layers[id], paths: drawing.filter(p => p.layer === id).length })),
+    layers: used.map(id => ({ id, ...layers[id as LayerId], paths: drawing.filter(p => p.layer === id).length })),
     config,
     routedSections: roads.length,
     excluded,
@@ -554,7 +612,7 @@ function build(raw, requested) {
     ),
   };
 }
-function pathData(p) {
+function pathData(p: CadPath) {
   let d = 'M ' + p.points[0].map(number).join(' ');
   for (let i = 0; i < p.points.length - (p.closed ? 0 : 1); i++) {
     const a = p.points[i],
@@ -578,7 +636,7 @@ function pathData(p) {
   return d + (p.closed ? ' Z' : '');
 }
 // The metadata both files carry (SVG <metadata>, DXF header comment): identical in each.
-function metadata(model) {
+function metadata(model: CadDrawing) {
   return {
     format: 'slotforge.cad',
     version: 1,
@@ -591,11 +649,11 @@ function metadata(model) {
     ...(model.heights ? { heights: model.heights } : {}),
   };
 }
-function svgDisplayWeight(model) {
+function svgDisplayWeight(model: CadDrawing) {
   return Math.max(0.25, (Math.max(model.bounds[2], model.bounds[3]) + 10) / 500);
 }
 /** @param [requested] scale denominator, or 'compact' for the smallest standard scale */
-function svgSize(model, requested: number | 'compact' = 1) {
+function svgSize(model: CadDrawing, requested: number | 'compact' = 1) {
   // Keep the complete visible stroke inside the page, including large tables.
   // Both appearances share a frame so changing colour never changes page size.
   const paddingMm = Math.max(5, svgDisplayWeight(model) / 2 + 0.5),
@@ -619,7 +677,12 @@ function svgSize(model, requested: number | 'compact' = 1) {
     paddingMm,
   };
 }
-function serializeSVG(model, preview = false, requestedScale = 1, appearance = 'black') {
+function serializeSVG(
+  model: CadDrawing,
+  preview = false,
+  requestedScale: number | 'compact' = 1,
+  appearance = 'black'
+): string {
   if (!['black', 'layers'].includes(appearance)) throw Error('Choose black lines or layer colours for SVG appearance.');
   // Display weight only: never expand a stroke into a contour or alter path data.
   const strokeWidth = preview ? 1 : appearance === 'black' ? svgDisplayWeight(model) : 0.25;
@@ -649,15 +712,16 @@ function serializeSVG(model, preview = false, requestedScale = 1, appearance = '
     )
     .join('')}</svg>\n`;
 }
-function dxfText(text) {
+function dxfText(text: unknown) {
   return String(text)
     .replace(/[\r\n\t\u0000-\u001f]/g, ' ')
     .replace(/[^\x20-\x7e]/g, c => '\\U+' + c.charCodeAt(0).toString(16).padStart(4, '0').toUpperCase());
 }
-function serializeDXF(model) {
+function serializeDXF(model: CadDrawing): string {
   let counter = 256;
   const handle = () => (++counter).toString(16).toUpperCase();
-  const codes = (...args) =>
+  /** Group code / value pairs, one per line. */
+  const codes = (...args: (string | number)[]) =>
     args
       .map((v, i) => (i % 2 === 0 ? String(v).padStart(3, ' ') : typeof v === 'number' ? number(v) : v))
       .join('\r\n') + '\r\n';
@@ -678,7 +742,7 @@ function serializeDXF(model) {
     plotStyles = handle(),
     normalPlotStyle = handle(),
     groups = handle();
-  const record = (type, subclass, name, values = [], id = handle()) =>
+  const record = (type: string, subclass: string, name: string, values: (string | number)[] = [], id = handle()) =>
     codes(
       0,
       type,
@@ -696,7 +760,7 @@ function serializeDXF(model) {
       0,
       ...values
     );
-  const table = (name, records) =>
+  const table = (name: string, records: string[]) =>
     codes(
       0,
       'TABLE',
@@ -808,7 +872,7 @@ function serializeDXF(model) {
       ['0', ...model.layers.map(l => l.id)].map(name =>
         record('LAYER', 'AcDbLayerTableRecord', name, [
           62,
-          layers[name]?.aci || 7,
+          layers[name as LayerId]?.aci || 7,
           6,
           'CONTINUOUS',
           370,
@@ -924,7 +988,7 @@ function serializeDXF(model) {
       )
       .join('') +
     codes(0, 'ENDSEC');
-  const layout = (id, name, order, block) =>
+  const layout = (id: string, name: string, order: number, block: string) =>
     codes(
       0,
       'LAYOUT',
@@ -1224,13 +1288,13 @@ function serializeDXF(model) {
     header + codes(0, 'SECTION', 2, 'CLASSES', 0, 'ENDSEC') + tables + blocks + entities + objects + codes(0, 'EOF')
   );
 }
-function svg(raw, config, scale = 1, appearance = 'black') {
+function svg(raw: any, config?: any, scale: number | 'compact' = 1, appearance = 'black') {
   return serializeSVG(build(raw, config), false, scale, appearance);
 }
-function dxf(raw, config) {
+function dxf(raw: any, config?: any) {
   return serializeDXF(build(raw, config));
 }
-function preview(model, appearance = 'black') {
+function preview(model: CadDrawing, appearance = 'black') {
   return serializeSVG(model, true, 1, appearance).replace(/^<\?xml[^>]*>\s*/, '');
 }
 export {

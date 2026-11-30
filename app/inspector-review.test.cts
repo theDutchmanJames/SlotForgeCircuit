@@ -1,17 +1,17 @@
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  vm = require('node:vm');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  vm: typeof import('node:vm') = require('node:vm');
 test('Timing folder warns about a removed timing piece and recovers when undo restores it', () => {
   const source = require('./test-source.cts').appSource('app.ts'),
     code = require('./test-source.cts').functionSource(source, 'updateTimingControls'),
-    fields = new Map(),
-    el = id => {
+    fields = new Map<string, Record<string, any>>(),
+    el = (id: string) => {
       if (!fields.has(id))
         fields.set(id, {
           textContent: '',
           classList: {
-            toggle(name, on) {
+            toggle(this: Record<string, boolean>, name: string, on: boolean) {
               this[name] = on;
             },
           },
@@ -28,7 +28,7 @@ test('Timing folder warns about a removed timing piece and recovers when undo re
       network: { routes: [] },
       $: el,
       defOf: () => ({ name: 'Start straight', geometry: { lanePaths: [{}] } }),
-      I: { compatibility: () => ({ issues: [] }) },
+      I: { compatibility: () => ({ issues: [] as unknown[] }) },
       document: { body: { dataset: { section: 'builder' } } },
     };
   vm.createContext(state);

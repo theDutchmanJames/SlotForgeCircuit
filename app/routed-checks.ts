@@ -1,6 +1,29 @@
 import * as F from './core.ts';
+import type { Port } from './core.ts';
+import type { FreeformIssue } from './freeform.ts';
+import type { Vec } from './routed-spline.ts';
+import type { SpaceGuide } from './table-shape.ts';
 
-function sectionEdges(d, index) {
+/** A routed check finding (checks()), with the pieces it concerns. */
+export type RoutedIssue = FreeformIssue & { pieceIds: string[] };
+/** A flowing section that joins two open ends (bridgeDraft(), closeLoopDraft()). */
+export interface RoutedConnection {
+  settings: SF.RoutedProfile;
+  controlPointsMm: number[][];
+  pose: SF.Pose;
+  /** The two open ends. */
+  targets: Port[];
+  /** Reshaping an end section keeps its lane spacing (parameters.squeeze). */
+  squeeze?: any;
+  closeLoop?: boolean;
+  replaceId?: string | null;
+  /** closureStamp() of the layout the closing curve was drawn for. */
+  originalStamp?: string;
+}
+/** The open end a new piece joins, with the piece it belongs to. */
+type JoinTarget = Port & { placement?: SF.Pose; definitionId?: string };
+
+function sectionEdges(d: SF.PieceDefinition, index: number): number[][] {
   const q = d.parameters;
   return q.type === 'routed-spline'
     ? F.Routed.Spline.crossSection(q, d.geometry, index)
@@ -16,7 +39,13 @@ function sectionEdges(d, index) {
 }
 // Straight sections can swap sides without changing the route's direction.
 // Only use this when adding a new piece, never when loading or reflowing one.
-function joinStraight(p, def, index, target, defs) {
+function joinStraight(
+  p: SF.PlacedPiece,
+  def: SF.PieceDefinition,
+  index: number,
+  target: JoinTarget,
+  defs: SF.Definitions
+): SF.PlacedPiece {
   const original = F.join(p, def, index, target),
     other = defs[target.definitionId];
   const q = def.parameters,
@@ -34,7 +63,7 @@ function joinStraight(p, def, index, target, defs) {
   )
     return original;
   const edges = sectionEdges(other, target.index).map(q => F.point(q, target.placement)),
-    score = pose => {
+    score = (pose: SF.Pose) => {
       const a = sectionEdges(def, index).map(q => F.point(q, pose));
       return Math.min(F.dist(a[0], edges[0]) + F.dist(a[1], edges[1]), F.dist(a[0], edges[1]) + F.dist(a[1], edges[0]));
     };
@@ -44,12 +73,18 @@ function joinStraight(p, def, index, target, defs) {
     ? reflected
     : original;
 }
-function reflow(items, defs, replacements, anchorId, flips = new Map<any, any>()) {
+function reflow(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  replacements: Map<string, SF.PieceDefinition>,
+  anchorId?: string,
+  flips = new Map<string, boolean>()
+) {
   const nextDefs = { ...defs },
     next = items.map(p => ({ ...p })),
     old = F.connections(items, defs),
     byId = new Map<string, SF.PlacedPiece>(next.map(p => [p.id, p])),
-    visited = new Set<any>();
+    visited = new Set<string>();
   for (const [id, d] of replacements) {
     nextDefs[d.id] = d;
     byId.get(id).definitionId = d.id;
@@ -88,8 +123,8 @@ function reflow(items, defs, replacements, anchorId, flips = new Map<any, any>()
     throw Error('Updated sections would exceed the workspace coordinate limit.');
   return { items: next, definitions: nextDefs };
 }
-const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-function inside(p, poly, bounds) {
+const cross = (a: Vec, b: Vec, c: Vec) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+function inside(p: Vec, poly: Vec[], bounds: number[]) {
   if (bounds && (p[0] < bounds[0] || p[1] < bounds[1] || p[0] > bounds[0] + bounds[2] || p[1] > bounds[1] + bounds[3]))
     return false;
   let yes = false;
@@ -112,7 +147,7 @@ function inside(p, poly, bounds) {
   }
   return yes;
 }
-function polygonBounds(poly) {
+function polygonBounds(poly: Vec[]) {
   let x = Infinity,
     y = Infinity,
     xx = -Infinity,
@@ -125,7 +160,7 @@ function polygonBounds(poly) {
   }
   return [x, y, xx - x, yy - y];
 }
-function arcExtrema(segment, placement) {
+function arcExtrema(segment: SF.LaneSegment, placement: SF.Pose): SF.Point[] {
   const angles = [segment.startAngleDeg, segment.startAngleDeg + segment.sweepDeg],
     sign = Math.sign(segment.sweepDeg) || 1;
   for (const world of [0, 90, 180, 270]) {
@@ -143,14 +178,14 @@ function arcExtrema(segment, placement) {
     )
   );
 }
-function overlap(a, b, ba = polygonBounds(a), bb = polygonBounds(b)) {
+function overlap(a: Vec[], b: Vec[], ba = polygonBounds(a), bb = polygonBounds(b)) {
   if (a.length === b.length && ba.every((v, i) => Math.abs(v - bb[i]) < 0.01)) {
-    const key = p => p.map(v => Math.round(v * 10000)).join(','),
+    const key = (p: Vec) => p.map(v => Math.round(v * 10000)).join(','),
       points = new Set(b.map(key));
     if (a.every(p => points.has(key(p)))) return true;
   }
   if (a.some(p => inside(p, b, bb)) || b.some(p => inside(p, a, ba))) return true;
-  const segments = (poly, box) =>
+  const segments = (poly: Vec[], box: number[]) =>
     poly
       .map((p, i) => [p, poly[(i + 1) % poly.length]])
       .filter(
@@ -195,15 +230,15 @@ function overlap(a, b, ba = polygonBounds(a), bb = polygonBounds(b)) {
     return inside(point, b, bb) && inside(point, a, ba);
   });
 }
-function checks(items, defs, table) {
+function checks(items: SF.PlacedPiece[], defs: SF.Definitions, table?: SpaceGuide | null): RoutedIssue[] {
   const free = items.find(p => defs[p.definitionId].parameters.type === 'freeform');
   if (free) {
     const d = defs[free.definitionId];
     return F.FreeForm.check(d, table, free).map(i => ({ ...i, pieceIds: [free.id] }));
   }
   const roads = items.filter(p => defs[p.definitionId].parameters.routed),
-    issues = [];
-  const warn = (code, message, ids = []) => issues.push({ code, message, pieceIds: ids });
+    issues: RoutedIssue[] = [];
+  const warn = (code: string, message: string, ids: string[] = []) => issues.push({ code, message, pieceIds: ids });
   const overridden = roads.filter(p => defs[p.definitionId].parameters.foldOverride);
   if (overridden.length)
     warn(
@@ -251,7 +286,7 @@ function checks(items, defs, table) {
       );
   }
   if (table?.kind === 'table') {
-    const close = [];
+    const close: string[] = [];
     for (const p of tabletop) {
       const d = defs[p.definitionId],
         s = d.parameters.routed;
@@ -340,8 +375,8 @@ function checks(items, defs, table) {
     warn('open', net.open.length + ' routed ends are open. Match both the slots and their direction.');
   if (net.ambiguous.size) warn('ambiguous', 'Multiple sections share a routed connection.');
   let steps = 0;
-  const done = new Set<any>();
-  const edge = (p, index) => {
+  const done = new Set<string>();
+  const edge = (p: SF.PlacedPiece, index: number) => {
     const d = defs[p.definitionId],
       q = d.parameters;
     return (
@@ -368,7 +403,7 @@ function checks(items, defs, table) {
     if (done.has(key)) continue;
     done.add(key);
     const axis = [-Math.sin(F.rad(a.angle)), Math.cos(F.rad(a.angle))],
-      project = points =>
+      project = (points: Vec[]) =>
         points.map(q => (q[0] - a.position[0]) * axis[0] + (q[1] - a.position[1]) * axis[1]).sort((x, y) => x - y),
       aa = project(edge(pa, a.index)),
       bb = project(edge(pb, b.index));
@@ -391,13 +426,13 @@ function checks(items, defs, table) {
     );
   return issues;
 }
-function bridgeDraft(items, defs, selectedIds) {
+function bridgeDraft(items: SF.PlacedPiece[], defs: SF.Definitions, selectedIds: Iterable<string>): RoutedConnection {
   const chosen = new Set(selectedIds),
     roads = items.filter(p => chosen.has(p.id) && defs[p.definitionId].parameters.routed);
   if (chosen.size !== 2 || roads.length !== 2)
     throw Error('Select two routed sections with an open end each, then choose Bridge gap.');
   const open = F.connections(items, defs).open.filter(p => chosen.has(p.pieceId)),
-    pairs = [];
+    pairs: { a: Port; b: Port; length: number }[] = [];
   for (const a of open)
     for (const b of open)
       if (
@@ -425,10 +460,10 @@ function bridgeDraft(items, defs, selectedIds) {
 }
 // Closing a circuit only changes the new/replacement section. In particular,
 // do not use reflow here: that would move the far end we are trying to reach.
-function closureStamp(items, defs) {
+function closureStamp(items: SF.PlacedPiece[], defs: SF.Definitions) {
   return JSON.stringify([items, items.map(p => defs[p.definitionId].parameters)]);
 }
-function openRoutedChain(items, defs) {
+function openRoutedChain(items: SF.PlacedPiece[], defs: SF.Definitions) {
   const roads = items.filter(p => {
     const g = defs[p.definitionId].geometry;
     return (g?.planningConnectors || g?.connectors)?.length;
@@ -443,7 +478,7 @@ function openRoutedChain(items, defs) {
     throw Error(
       'Close loop needs one connected routed track with exactly two open ends. Connect the other gaps first.'
     );
-  const visited = new Set<any>(),
+  const visited = new Set<string>(),
     queue = [roads[0].id];
   while (queue.length) {
     const id = queue.shift();
@@ -458,7 +493,7 @@ function openRoutedChain(items, defs) {
     throw Error('Close loop needs one connected routed track. Separate circuits cannot be closed together.');
   return { roads, net };
 }
-function fittedConnection(a, b, settings, flip) {
+function fittedConnection(a: Port, b: Port, settings: SF.RoutedProfile, flip: boolean): RoutedConnection {
   if (!F.compatible(a, b)) throw Error('The two ends must have matching slot spacing and lane count.');
   const length = F.dist(a.position, b.position);
   if (length < 1)
@@ -469,7 +504,7 @@ function fittedConnection(a, b, settings, flip) {
     dy = b.position[1] - a.position[1],
     end = [dx * Math.cos(angle) + dy * Math.sin(angle), sign * (-dx * Math.sin(angle) + dy * Math.cos(angle))],
     exit = F.rad(F.wrap(b.angle + 180 - a.angle) * sign);
-  const points = (u, v) => [
+  const points = (u: number, v: number) => [
     [0, 0],
     [length * u, 0],
     [end[0] - length * v * Math.cos(exit), end[1] - length * v * Math.sin(exit)],
@@ -477,7 +512,7 @@ function fittedConnection(a, b, settings, flip) {
   ];
   // Try a bounded set of handle lengths. Prefer the user's minimum radius;
   // if it cannot be met, keep the valid candidate with the gentlest tight bend.
-  let best = null,
+  let best: number[][] = null,
     score = -Infinity;
   for (const [u, v] of [
     [1 / 3, 1 / 3],
@@ -493,7 +528,7 @@ function fittedConnection(a, b, settings, flip) {
     const c = points(u, v);
     try {
       const d = F.Routed.definition(settings, { type: 'routed-spline', controlPointsMm: c }),
-        r = Math.min(...d.geometry.minRadiiMm.map(v => (v === null ? Infinity : v)));
+        r = Math.min(...d.geometry.minRadiiMm.map((v: number | null) => (v === null ? Infinity : v)));
       if (r > score) {
         best = c;
         score = r;
@@ -510,9 +545,9 @@ function fittedConnection(a, b, settings, flip) {
     targets: [a, b],
   };
 }
-function closeLoopDraft(items, defs, replaceId = null) {
+function closeLoopDraft(items: SF.PlacedPiece[], defs: SF.Definitions, replaceId: string = null): RoutedConnection {
   const { roads, net } = openRoutedChain(items, defs);
-  let a, b, source, flip;
+  let a: Port, b: Port, source: SF.PlacedPiece, flip: boolean;
   if (replaceId) {
     source = roads.find(p => p.id === replaceId);
     if (!source) throw Error('Select one routed section at an open end to reshape.');
@@ -545,7 +580,13 @@ function closeLoopDraft(items, defs, replaceId = null) {
     originalStamp: closureStamp(items, defs),
   };
 }
-function connectionPlacement(items, defs, connection, d, previous = null) {
+function connectionPlacement(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  connection: RoutedConnection,
+  d: SF.PieceDefinition,
+  previous: SF.PlacedPiece = null
+): SF.PlacedPiece {
   const p = { ...(previous || F.pose(d)), ...connection.pose, definitionId: d.id },
     targets = connection.targets.map(t => items.find(p => p.id === t.pieceId));
   if (previous?.elevation || targets.some(p => p?.elevation) || connection.targets.some(t => t.heightMm)) {
@@ -562,7 +603,12 @@ function connectionPlacement(items, defs, connection, d, previous = null) {
   }
   return p;
 }
-function applyClosure(items, defs, connection, definition) {
+function applyClosure(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  connection: RoutedConnection,
+  definition: SF.PieceDefinition
+) {
   if (!connection.closeLoop || closureStamp(items, defs) !== connection.originalStamp)
     throw Error('The layout changed while the closing preview was open. Close it and try again.');
   const d = F.validateDefinition(definition),

@@ -1,18 +1,95 @@
 import * as StorageUpgrade from './storage-upgrade.ts';
+import type * as DesignLibrary from './design-library.ts';
 
-let mode = 'browser',
-  session = null,
+// What the local app's /api endpoints send back (app/serve.cts, app/sqlite-store.cts).
+/** A saved drawing or custom library as stored: checked by the layout and pack code when read. */
+type RawData = any;
+/** Where the current drawing came from in the Track Library (checked by DesignLibrary.validateSource). */
+export type LibrarySource = Record<string, any> | null;
+export interface MigrationResult {
+  migrated: boolean;
+  tracks: number;
+  packs: number;
+  pieces: number;
+  current: boolean;
+}
+export interface StartupStatus {
+  phase: 'waiting' | 'running' | 'ready' | 'error';
+  error: string | null;
+  result: MigrationResult | null;
+}
+export interface Session {
+  storage: 'disk';
+  storageEngine: string;
+  version: string;
+  instanceId: string;
+  dataDirectory: string;
+  token: string;
+  startup?: StartupStatus;
+}
+/** The current drawing or the custom library, as the server keeps it. */
+export interface Revisioned {
+  revision: string;
+  updatedAt: string;
+  data: RawData;
+  librarySource?: LibrarySource;
+}
+export interface SavedDesign {
+  id: string;
+  revision: string;
+  updatedAt: string;
+  layout: RawData;
+  favourite?: true;
+}
+/** A Track Library card: the server makes it with DesignLibrary.summarize. */
+export type DesignSummary = ReturnType<typeof DesignLibrary.summarize>;
+export type TrashedDesign = DesignSummary & { deletedAt: string };
+export interface DesignPage {
+  items: DesignSummary[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+export type PageOptions = { query?: string; offset?: number; limit?: number };
+export interface DesignPreview {
+  svg: string;
+  revision: string;
+}
+export interface WorkspaceTransfer {
+  format: 'slotforge.workspace-transfer';
+  version: 1;
+  createdAt: string;
+  current: RawData;
+  customLibrary: RawData;
+  designs: RawData[];
+}
+export interface ImportResult {
+  tracksAdded: number;
+  tracksSkipped: number;
+  packsAdded: number;
+}
+/** A save the page delays until editing pauses. */
+export interface DeferredSave {
+  pending(): boolean;
+  run(): void;
+}
+/** Sends one request to the local app and returns its JSON reply. */
+export type Request = <T = unknown>(endpoint: string, method?: string, value?: unknown) => Promise<T>;
+type StoreKey = 'current' | 'packs';
+
+let mode: 'browser' | 'disk' | 'unavailable' = 'browser',
+  session: Session | null = null,
   startupError = '',
   startupFailed = false,
-  current = null,
-  packs = null,
-  tail = Promise.resolve(),
+  current: Revisioned | null = null,
+  packs: Revisioned | null = null,
+  tail: Promise<unknown> = Promise.resolve(),
   pending = 0;
-const blocked = new Set<any>(),
-  saveErrors = new Map<any, any>(),
+const blocked = new Set<StoreKey>(),
+  saveErrors = new Map<StoreKey, Error>(),
   // Saves the page has scheduled but not started yet (see deferred()); flush() starts them.
-  deferredSaves = new Set<any>();
-async function request(endpoint, method = 'GET', value?) {
+  deferredSaves = new Set<DeferredSave>();
+async function request<T = unknown>(endpoint: string, method = 'GET', value?: unknown): Promise<T> {
   if (mode === 'unavailable' && !(startupFailed && endpoint === 'quit')) throw Error(startupError);
   const response = await fetch('/api/' + endpoint, {
     method,
@@ -38,7 +115,7 @@ async function request(endpoint, method = 'GET', value?) {
   }
   return data;
 }
-function queue(fn) {
+function queue<T>(fn: () => Promise<T>): Promise<T> {
   pending++;
   const result = tail.then(fn, fn).finally(() => pending--);
   tail = result.catch(() => {});
@@ -46,7 +123,7 @@ function queue(fn) {
 }
 // Registers a save the page delays until editing pauses: { pending(): boolean, run(): void }.
 // flush() (and so quit, export and import) starts it at once, and unsaved reports it.
-function deferred(save) {
+function deferred(save: DeferredSave) {
   deferredSaves.add(save);
 }
 async function flush() {
@@ -79,20 +156,20 @@ async function init() {
         throw e;
       }
     }
-    [current, packs] = await Promise.all([request('current'), request('packs')]);
+    [current, packs] = await Promise.all([request<Revisioned | null>('current'), request<Revisioned | null>('packs')]);
   } catch (e) {
     mode = 'unavailable';
     startupError = 'Disk storage unavailable: ' + e.message;
   }
 }
-function put(key, data, librarySource = null) {
+function put(key: StoreKey, data: RawData, librarySource: LibrarySource = null): Promise<Revisioned> {
   const copy = structuredClone(data),
     source = structuredClone(librarySource);
   return queue(async () => {
     if (blocked.has(key)) throw Error('Another window changed this file. Reload before saving, or export your work.');
     try {
       const previous = key === 'current' ? current : packs,
-        result = await request(key, 'PUT', {
+        result = await request<Revisioned>(key, 'PUT', {
           data: copy,
           expectedRevision: previous?.revision || null,
           ...(key === 'current' ? { librarySource: source } : {}),
@@ -109,38 +186,38 @@ function put(key, data, librarySource = null) {
   });
 }
 async function list() {
-  return request('designs');
+  return request<SavedDesign[]>('designs');
 }
 async function summaries() {
-  return request('design-summaries');
+  return request<DesignSummary[]>('design-summaries');
 }
-async function page(options) {
-  return request('design-page?' + new URLSearchParams(options));
+async function page(options: PageOptions) {
+  return request<DesignPage>('design-page?' + new URLSearchParams(options as Record<string, string>));
 }
-async function preview(id) {
-  return request('design-preview/' + encodeURIComponent(id));
+async function preview(id: string) {
+  return request<DesignPreview>('design-preview/' + encodeURIComponent(id));
 }
-async function get(id) {
-  return request('designs/' + encodeURIComponent(id));
+async function get(id: string) {
+  return request<SavedDesign>('designs/' + encodeURIComponent(id));
 }
-function putDesign(data, expectedRevision = null) {
+function putDesign(data: RawData, expectedRevision: string | null = null) {
   const copy = structuredClone(data);
-  return queue(() => request('designs', 'PUT', { data: copy, expectedRevision }));
+  return queue(() => request<SavedDesign>('designs', 'PUT', { data: copy, expectedRevision }));
 }
-function remove(id, expectedRevision = null) {
-  return queue(() => request('designs/' + encodeURIComponent(id), 'DELETE', { expectedRevision }));
+function remove(id: string, expectedRevision: string | null = null) {
+  return queue(() => request<{ removed: true }>('designs/' + encodeURIComponent(id), 'DELETE', { expectedRevision }));
 }
-function favourite(id, on) {
-  return queue(() => request('design-favourite', 'POST', { id, on }));
+function favourite(id: string, on: boolean) {
+  return queue(() => request<{ favourite: boolean }>('design-favourite', 'POST', { id, on }));
 }
 function trash() {
-  return request('design-trash');
+  return request<TrashedDesign[]>('design-trash');
 }
-function restore(id, deletedAt) {
-  return queue(() => request('design-restore', 'POST', { id, deletedAt }));
+function restore(id: string, deletedAt: string) {
+  return queue(() => request<SavedDesign>('design-restore', 'POST', { id, deletedAt }));
 }
-function purge(id, deletedAt) {
-  return queue(() => request('design-purge', 'POST', { id, deletedAt }));
+function purge(id: string | null, deletedAt: string) {
+  return queue(() => request<{ removed: number }>('design-purge', 'POST', { id, deletedAt }));
 }
 // One object, not named exports: mode, disk, current … are read live through getters.
 const LocalWorkspace = {
@@ -160,21 +237,21 @@ const LocalWorkspace = {
   get directory() {
     return session?.dataDirectory || '';
   },
-  get current() {
+  get current(): RawData {
     return current?.data || null;
   },
-  get currentSource() {
+  get currentSource(): LibrarySource {
     return structuredClone(current?.librarySource || null);
   },
-  get packs() {
+  get packs(): RawData {
     return packs?.data || null;
   },
   get unsaved() {
     return pending > 0 || saveErrors.size > 0 || [...deferredSaves].some(save => save.pending());
   },
   deferred,
-  putCurrent: (data, source) => put('current', data, source),
-  putPacks: data => put('packs', data),
+  putCurrent: (data: RawData, source: LibrarySource) => put('current', data, source),
+  putPacks: (data: RawData) => put('packs', data),
   list,
   summaries,
   page,
@@ -193,16 +270,17 @@ const LocalWorkspace = {
       throw Error(
         'Some changes could not be saved. Download a workspace backup before reloading; the local app has been kept running.'
       );
-    return request('quit', 'POST', {});
+    return request<{ stopped: true }>('quit', 'POST', {});
   },
-  previousBundle: () => request('previous-workspace'),
+  previousBundle: () => request<WorkspaceTransfer>('previous-workspace'),
   exportBundle: async () => {
     await flush();
-    return request('export-workspace');
+    return request<WorkspaceTransfer>('export-workspace');
   },
-  importBundle: async value => {
+  /** `value`: a workspace-transfer file as read from disk (raw); the server checks it. */
+  importBundle: async (value: any) => {
     await flush();
-    return request('import-workspace', 'POST', value);
+    return request<ImportResult>('import-workspace', 'POST', value);
   },
 };
 export default LocalWorkspace;

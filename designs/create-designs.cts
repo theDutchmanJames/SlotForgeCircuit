@@ -4,36 +4,36 @@ const path = require('node:path');
 const out = __dirname;
 fs.mkdirSync(path.join(out, 'pieces'), { recursive: true });
 const C = { bg: '#171b21', panel: '#222831', ink: '#e8e6e1', muted: '#98a0ab', line: '#343b47', accent: '#e5484d' };
-const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
-const f = n => Number(n.toFixed(4));
-const p = (r, a) => [f(r * Math.sin((a * Math.PI) / 180)), f(-r * Math.cos((a * Math.PI) / 180))];
-const arc = (r, a, b) => `M ${p(r, a)} A ${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${p(r, b)}`;
-const sector = (ri, ro, a, b) =>
+const esc = (s: unknown) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
+const f = (n: number) => Number(n.toFixed(4));
+const p = (r: number, a: number) => [f(r * Math.sin((a * Math.PI) / 180)), f(-r * Math.cos((a * Math.PI) / 180))];
+const arc = (r: number, a: number, b: number) => `M ${p(r, a)} A ${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${p(r, b)}`;
+const sector = (ri: number, ro: number, a: number, b: number) =>
   `M ${p(ro, a)} A ${ro} ${ro} 0 ${b - a > 180 ? 1 : 0} 1 ${p(ro, b)} L ${p(ri, b)} A ${ri} ${ri} 0 ${b - a > 180 ? 1 : 0} 0 ${p(ri, a)} Z`;
-const elpath = (d, fill, stroke = 'none', sw = 1, extra = '') =>
+const elpath = (d: string, fill: string, stroke = 'none', sw = 1, extra = '') =>
   `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${extra}/>`;
-const line = (x1, y1, x2, y2, col, sw = 1, extra = '') =>
+const line = (x1: number, y1: number, x2: number, y2: number, col: string, sw = 1, extra = '') =>
   `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${sw}" ${extra}/>`;
-const rect = (x, y, w, h, fill, stroke = 'none', rx = 0) =>
+const rect = (x: number, y: number, w: number, h: number, fill: string, stroke = 'none', rx = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" stroke="${stroke}"/>`;
-const text = (x, y, s, size = 16, col = C.ink, weight = 400) =>
+const text = (x: number, y: number, s: string, size = 16, col = C.ink, weight = 400) =>
   `<text x="${x}" y="${y}" font-size="${size}" fill="${col}" font-weight="${weight}">${esc(s)}</text>`;
 const defs = `<defs><pattern id="surface" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#242425"/><circle cx="1" cy="2" r=".55" fill="#353536"/><circle cx="5" cy="6" r=".45" fill="#151516"/></pattern><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 H 0 V 24" fill="none" stroke="#343b47" stroke-width=".5"/></pattern></defs>`;
-function rails(d) {
+function rails(d: string) {
   return elpath(d, 'none', '#999da1', 10) + elpath(d, 'none', '#d4d6d7', 7) + elpath(d, 'none', '#090a0c', 2.8);
 }
-function straight(L) {
+function straight(L: number) {
   let s = rect(0, 0, L, 198, 'url(#surface)', '#62656a');
   for (const y of [49.5, 148.5]) s += rails(`M 0 ${y} H ${L}`);
   return s + line(0, 99, L, 99, '#e8e6e1', 2.5, 'stroke-dasharray="26 20"');
 }
-function curve(ri, a) {
+function curve(ri: number, a: number) {
   const ro = ri + 198;
   let s = elpath(sector(ri, ro, -a / 2, a / 2), 'url(#surface)', '#62656a');
   for (const r of [ri + 49.5, ri + 148.5]) s += rails(arc(r, -a / 2, a / 2));
   return s + elpath(arc(ri + 99, -a / 2, a / 2), 'none', '#e8e6e1', 2.5, 'stroke-dasharray="26 20"');
 }
-function curvedBorder(ri, a, side) {
+function curvedBorder(ri: number, a: number, side: string) {
   const trackR = side === 'outer' ? ri + 198 : ri;
   const lo = side === 'outer' ? trackR : trackR - 99;
   const hi = lo + 99;
@@ -45,20 +45,41 @@ function curvedBorder(ri, a, side) {
     s += elpath(sector(kr0, kr1, -a / 2 + (i * a) / n, -a / 2 + ((i + 1) * a) / n), i % 2 ? '#e8e6e1' : '#d52b32');
   return s;
 }
-function straightBorder(L) {
+function straightBorder(L: number) {
   let s = rect(0, 0, L, 99, 'url(#surface)', '#62656a');
   for (let i = 0; i < Math.ceil(L / 28); i++)
     s += rect(i * 28, 0, Math.min(28, L - i * 28), 23, i % 2 ? '#e8e6e1' : '#d52b32');
   return s;
 }
-function bounds(ri, ro, a) {
+function bounds(ri: number, ro: number, a: number) {
   const x = ro * Math.sin((a * Math.PI) / 360),
     bottom = -ri * Math.cos((a * Math.PI) / 360);
   return [-x, -ro, 2 * x, bottom + ro];
 }
-const pieces = [];
-function add(id, name, type, geometry, body, bbox, notes) {
-  const item: Record<string, any> = {
+/** A draft piece; `_body` and `_bounds` keep its artwork for the board and are dropped from the JSON. */
+interface DraftPiece {
+  id: string;
+  sku: string;
+  name: string;
+  type: string;
+  geometry: Record<string, number | string | number[]>;
+  geometryStatus: string;
+  notes: string;
+  asset: string;
+  _body?: string;
+  _bounds?: number[];
+}
+const pieces: DraftPiece[] = [];
+function add(
+  id: string,
+  name: string,
+  type: string,
+  geometry: DraftPiece['geometry'],
+  body: string,
+  bbox: number[],
+  notes: string
+) {
+  const item: DraftPiece = {
     id: 'carrera-draft-' + id,
     sku: '200' + id,
     name,
@@ -82,7 +103,7 @@ for (const [id, name, L, bi] of [
   ['20509', 'Standard straight', 345, '20560'],
   ['20611', 'One-third straight', 115, '20588'],
   ['20612', 'Quarter straight', 86, '20589'],
-]) {
+] as [string, string, number, string][]) {
   add(
     id,
     name,
@@ -133,12 +154,12 @@ for (const [id, ri, a, inside, outside] of [
       'Compatible SKU documented. Exact outline, width, kerb pattern and retaining features require verification.'
     );
 }
-function fitted(body, bbox, x, y, w, h) {
+function fitted(body: string, bbox: number[], x: number, y: number, w: number, h: number) {
   const [bx, by, bw, bh] = bbox;
   const k = Math.min(w / bw, h / bh);
   return `<g transform="translate(${x + (w - bw * k) / 2} ${y + (h - bh * k) / 2}) scale(${k}) translate(${-bx} ${-by})">${body}</g>`;
 }
-function card(x, y, w, h, title, sub) {
+function card(x: number, y: number, w: number, h: number, title: string, sub: string) {
   return (
     rect(x, y + 2, w, h, '#0e1115', 'none', 8) +
     rect(x, y, w, h, C.panel, C.line, 8) +

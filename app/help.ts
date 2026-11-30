@@ -228,8 +228,8 @@ function welcome(go?: WelcomeChoices) {
     const choice = (e.target as Element).closest<HTMLElement>('[data-welcome]')?.dataset.welcome;
     if (!choice) return;
     d.close();
-    // NOTE: possibly undefined: welcome() can run before the app supplied its choices.
-    go![choice]?.();
+    // The remembered choices: welcome() may be called without any before the app has supplied them.
+    welcomeChoices[choice]?.();
   };
   markSeen(); // Shown once is enough; it stays available under Help.
   if (!d.open) d.showModal();

@@ -715,12 +715,10 @@ function init(h: RoutedEditorHost) {
       $('routed-section-save').disabled = false;
     } catch (e) {
       draft = null;
-      // NOTE: possibly a bug: draft was just set to null, so the fold-override message below never shows.
-      $('routed-slot-radii').textContent = (draft as SF.PieceDefinition | null)?.parameters.foldOverride
-        ? 'Planning-only fold override. The drawing is not validated for routing; slot lengths and minimum radii are not reported.'
-        : flowing
-          ? 'This curve is invalid. Current slot lengths and minimum radii are unavailable. The red line shows the middle reference path, not the slots or wood edges.'
-          : '';
+      // A fold override that validates is reported above; reaching here means the curve is invalid for another reason.
+      $('routed-slot-radii').textContent = flowing
+        ? 'This curve is invalid. Current slot lengths and minimum radii are unavailable. The red line shows the middle reference path, not the slots or wood edges.'
+        : '';
       if (flowing) curveEditor.render(null);
       else $('routed-section-preview').innerHTML = '<p class="fine">Preview unavailable for these dimensions.</p>';
       $('routed-section-error').textContent = (e as Error).message;

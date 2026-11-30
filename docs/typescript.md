@@ -94,22 +94,21 @@ replaced, apart from deliberate changes with the same result: a `String()` the b
 `dist(...[a, b])`, the geometry module's exports, the preload build, an `if`/`else` instead of a top-level `return` in
 one test, and file names inside generated text.
 
-## Possible bugs found by strict mode
+## Bugs found by strict mode
 
-Strict mode flagged places where a value the code relies on might be missing. Behaviour was left unchanged; each is
-marked `// NOTE: possibly` in the code:
+Strict mode flagged five places where a value the code relied on might be missing. They were fixed in a separate
+commit after the conversion:
 
-1. `desktop/main.cts` (child windows' `will-navigate`): a window the page opened (track-pack gallery, licence notes)
-   can outlive the main window; a link in it back into the app then throws in the main process instead of doing
-   anything.
-2. `desktop/update-check.cts` (`releaseUrl`, `startDownload`): with no usable GitHub repository in `package.json`
-   "homepage", a release remembered from before would give `https://github.com/null/…` links. The homepage is fixed
-   per build, so this is unlikely.
-3. `app/routed-editor.ts` (section preview `catch`): `draft` is cleared before it is checked, so the "Planning-only
-   fold override…" hint never shows when the preview fails.
-4. `app/help.ts` (welcome dialog): the choice buttons use the choices passed to that call, not the remembered ones;
-   if the welcome opens before the app has set them, choosing throws after the dialog has closed.
-5. `app/side-rail.ts` `mount()`: its options are typed optional but used unconditionally. Nothing calls it today.
+1. `desktop/main.cts`: a window the page opened (track-pack gallery, licence notes) can outlive the main window. A
+   link in it back into the app threw in the main process; it now opens the main window again at that section.
+2. `desktop/update-check.cts`: a release remembered from before, with no usable GitHub repository in the homepage,
+   gave `https://github.com/null/…` links. `releaseUrl()` and `startDownload()` now refuse with `NO_REPOSITORY`, as
+   `check()` does (unit test added).
+3. `app/routed-editor.ts`: a fold-override hint in the preview's error branch could never show. It could not apply
+   there either (a valid override is reported by the success branch), so the dead branch was removed.
+4. `app/help.ts`: the welcome choices are read from the remembered ones, so opening the welcome before the app has
+   supplied them no longer throws on a click.
+5. `app/side-rail.ts`: `mount()` now requires the options it uses (`title`, `groups`). Nothing calls it today.
 
 ## SlotForge Timing
 

@@ -40,16 +40,15 @@ function mount(
     initial,
     onSelect,
   }: {
-    title?: string;
+    title: string;
     label?: string;
-    groups?: RailGroup[];
+    groups: RailGroup[];
     storageKey?: string;
     initial?: string;
     onSelect?: (key: string, fromUser: boolean) => void;
-  } = {}
+  }
 ) {
-  // NOTE: possibly undefined: mount() without groups or title would fail; nothing calls it without them.
-  const items = groups!.flatMap(g => g.items).filter(i => i.sections.some(Boolean));
+  const items = groups.flatMap(g => g.items).filter(i => i.sections.some(Boolean));
   if (!view || !items.length) return null;
   const managed = new Set(items.flatMap(i => i.sections.filter(Boolean)));
 
@@ -57,10 +56,10 @@ function mount(
   shell.className = 'rail-shell';
   const nav = document.createElement('nav');
   nav.className = 'rail';
-  nav.setAttribute('aria-label', (label || title)!);
+  nav.setAttribute('aria-label', label || title);
   const head = document.createElement('div');
   head.className = 'rail-title';
-  head.textContent = title!;
+  head.textContent = title;
   nav.append(head);
   const list = document.createElement('div');
   list.setAttribute('role', 'tablist');

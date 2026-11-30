@@ -247,7 +247,8 @@ if (!app.requestSingleInstanceLock()) {
     openWindow();
   }
 
-  function openWindow() {
+  // hash: the section to show when the window is reopened (see the extra windows below); empty at start.
+  function openWindow(hash = '') {
     const ses = session.defaultSession;
     ses.setPermissionRequestHandler((_wc, permission, callback) =>
       callback(permission === 'clipboard-sanitized-write')
@@ -319,10 +320,13 @@ if (!app.requestSingleInstanceLock()) {
         const hash = intoApp(url);
         if (hash) {
           event.preventDefault();
-          // NOTE: possibly null: this extra window can stay open after the main window closed.
-          win!.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
-          if (win!.isMinimized()) win!.restore();
-          win!.focus();
+          // The main window may have been closed while this one stayed open: open it again there.
+          if (!win) openWindow(hash);
+          else {
+            win.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
+            if (win.isMinimized()) win.restore();
+            win.focus();
+          }
           child.close();
         } else if (!sameOrigin(url)) {
           event.preventDefault();
@@ -380,20 +384,23 @@ if (!app.requestSingleInstanceLock()) {
     win.on('closed', () => {
       win = null;
     });
-    if (process.env.SLOTFORGE_DESKTOP_SMOKE) smoke(process.env.SLOTFORGE_DESKTOP_SMOKE);
-    else if (process.env.SLOTFORGE_UI_TESTS)
-      // Interface tests (desktop/ui-tests.cts) are only present in the source tree, not in builds.
-      win.webContents.once('did-finish-load', () =>
-        (require('./ui-tests.cts') as UiTestsModule)
-          .run(win!, { app, where, origin, trackFiles, updateCheck })
-          .then(result => fs.writeFileSync(process.env.SLOTFORGE_UI_TESTS!, JSON.stringify(result, null, 2)))
-          .catch(e => fs.writeFileSync(process.env.SLOTFORGE_UI_TESTS!, JSON.stringify({ crashed: e.stack })))
-          .finally(() => app.quit())
-      );
-    trackFiles.handleDownloads(ses);
-    // A track file used to start Circuit (double-click or "Open with") opens once the page is ready.
-    trackFiles.fromArgs(process.argv.slice(1)).forEach(trackFiles.deliver);
-    win.loadURL(`${origin}/app/`);
+    // Once per run, not again when the main window is reopened from an extra window.
+    if (!hash) {
+      if (process.env.SLOTFORGE_DESKTOP_SMOKE) smoke(process.env.SLOTFORGE_DESKTOP_SMOKE);
+      else if (process.env.SLOTFORGE_UI_TESTS)
+        // Interface tests (desktop/ui-tests.cts) are only present in the source tree, not in builds.
+        win.webContents.once('did-finish-load', () =>
+          (require('./ui-tests.cts') as UiTestsModule)
+            .run(win!, { app, where, origin, trackFiles, updateCheck })
+            .then(result => fs.writeFileSync(process.env.SLOTFORGE_UI_TESTS!, JSON.stringify(result, null, 2)))
+            .catch(e => fs.writeFileSync(process.env.SLOTFORGE_UI_TESTS!, JSON.stringify({ crashed: e.stack })))
+            .finally(() => app.quit())
+        );
+      trackFiles.handleDownloads(ses);
+      // A track file used to start Circuit (double-click or "Open with") opens once the page is ready.
+      trackFiles.fromArgs(process.argv.slice(1)).forEach(trackFiles.deliver);
+    }
+    win.loadURL(`${origin}/app/${hash}`);
   }
 
   // Automated check used by desktop/smoke.cts: report what the page shows, then quit.

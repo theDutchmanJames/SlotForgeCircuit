@@ -1,4 +1,4 @@
-// The app's entry point, bundled into circuit.bundle.js by desktop/build-app.cjs.
+// The app's entry point, bundled into circuit.bundle.js by desktop/build-app.cts.
 // Imports every module in the order index.html used to load them, so they run in that order;
 // app.js comes last and starts the app. catalogue.js (the pack data) stays a plain script.
 import './routed-spline.ts';

@@ -31,8 +31,8 @@ Squeezed packs use custom-pack v2; saved libraries containing them use v3.
 6. TEST-RESULTS-AND-LIMITS.txt — current verification and limitations.
 
 RUN FROM THE HANDOFF ARCHIVE ROOT (modern Node; no npm install)
- node --test app/lane-spread.test.cjs app/freeform-review.test.cjs app/freeform-shapes.test.cjs app/elevation.test.cjs app/integration.test.cjs app/editor-features.test.cjs app/routed.test.cjs app/routed-spline.test.cjs app/routed-squeeze.test.cjs app/freeform.test.cjs
- node integration/slotforge-timing/check-fixtures.cjs
+ node --test app/lane-spread.test.cts app/freeform-review.test.cts app/freeform-shapes.test.cts app/elevation.test.cts app/integration.test.cts app/editor-features.test.cts app/routed.test.cts app/routed-spline.test.cts app/routed-squeeze.test.cts app/freeform.test.cts
+ node integration/slotforge-timing/check-fixtures.cts
 All tests and all 15 legacy fixture cases should pass.
 The catalogue and custom-packs module are included for these tests; Timing's
 layout runtime needs integration.js, core.js, routed.js, routed-spline.js and
@@ -41,9 +41,9 @@ the geometry module. Update them together, even for non-routed layouts.
 SOURCE ARCHIVE
 The source ZIP also contains the complete Builder, ten manufacturer catalogues and Routed wood,
 named custom packs, matching curves, reference placement and all app tests.
- node --test app/core.test.cjs app/integration.test.cjs app/custom-packs.test.cjs app/editor-features.test.cjs app/server.test.cjs
+ node --test app/core.test.cts app/integration.test.cts app/custom-packs.test.cts app/editor-features.test.cts app/server.test.cts
 Run the complete source test command recorded in app/validation.json.
- node app/serve.cjs
+ node app/serve.cts
 Open http://127.0.0.1:8173/app/ . Keep an already-running server if it serves
 this directory. The localhost origin is recommended for autosave and images.
 

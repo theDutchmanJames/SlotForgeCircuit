@@ -28,7 +28,7 @@ Optional environment settings:
 The last two settings support unattended installation tests.
 
 With an existing Node runtime, after extracting a complete package you can run:
- node installer/install.cjs --home "a dedicated folder" --no-open --no-shortcuts
+ node installer/install.cts --home "a dedicated folder" --no-open --no-shortcuts
 This takes a private copy of that executable. Normal users should use the
 platform bootstrap to obtain the verified official version instead.
 

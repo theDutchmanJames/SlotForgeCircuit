@@ -20,6 +20,15 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["app/*.ts", "track-packs/tools/*.cjs"],
+  "include": [
+    "app/*.ts",
+    "app/*.cts",
+    "desktop/*.cts",
+    "installer/*.cts",
+    "track-packs/tools/*.ts",
+    "track-packs/tools/*.cts",
+    "integration/slotforge-timing/*.cts",
+    "designs/*.cts"
+  ],
   "exclude": ["app/vendor", "node_modules", "dist"]
 }

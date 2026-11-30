@@ -1,4 +1,4 @@
-import G from '../track-packs/tools/geometry.cjs';
+import * as G from '../track-packs/tools/geometry.ts';
 import * as R from './routed.ts';
 import * as FF from './freeform.ts';
 import * as H from './elevation.ts';

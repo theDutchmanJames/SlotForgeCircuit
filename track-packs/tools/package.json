@@ -1,0 +1,4 @@
+{
+  "//": "geometry.ts is an ES module (the app imports it); the .cts tools stay CommonJS.",
+  "type": "module"
+}

@@ -40,6 +40,9 @@ sqlite-storage.json
 node_modules/
 /.qa/
 
-# Bundled app scripts, made from the app modules by desktop/build-app.cjs
+# Bundled app scripts, made from the app modules by desktop/build-app.cts
 /app/*.bundle.js
 /app/*.bundle.js.map
+
+# Built from desktop/preload.cts by desktop/build-app.cts (the sandboxed preload cannot strip types)
+/desktop/preload.cjs

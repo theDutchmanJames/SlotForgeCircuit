@@ -1,4 +1,4 @@
-// Generated from app/index.html by desktop/dom-types.cjs; do not edit. Run `node desktop/dom-types.cjs`.
+// Generated from app/index.html by desktop/dom-types.cts; do not edit. Run `node desktop/dom-types.cts`.
 // Every element id in the page with the type of its element, used by the `$(id)` helpers, and the
 // named controls of each form.
 

@@ -1,4 +1,4 @@
-import G from '../track-packs/tools/geometry.cjs';
+import * as G from '../track-packs/tools/geometry.ts';
 import * as S from './routed-spline.ts';
 import * as T from './table-shape.ts';
 // freeform.js imports this file too; FreeForm is only used inside functions, after both have loaded.

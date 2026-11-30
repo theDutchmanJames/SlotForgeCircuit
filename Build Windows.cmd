@@ -7,4 +7,4 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node desktop\build-desktop.cjs %*
+node desktop\build-desktop.cts %*

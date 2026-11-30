@@ -30,7 +30,7 @@ declare namespace SF {
   }
 
   /**
-   * The shape of a track piece (track-packs/tools/geometry.cjs derives its drawing from these).
+   * The shape of a track piece (track-packs/tools/geometry.ts derives its drawing from these).
    * Which fields are set depends on `type`; packs may add their own, hence the open index.
    */
   interface PieceParameters {
@@ -105,7 +105,7 @@ declare namespace SF {
     planning?: any;
   }
 
-  /** A piece's drawing, derived from its parameters (track-packs/tools/geometry.cjs). */
+  /** A piece's drawing, derived from its parameters (track-packs/tools/geometry.ts). */
   interface PieceGeometry {
     outlineSvgPath: string;
     /** [x, y, width, height] in millimetres. */
@@ -188,7 +188,7 @@ declare namespace SF {
   /** A track file read by the desktop app: its text, or why it couldn't be read. */
   type DesktopFile = { name: string; text: string; path: string } | { error: string };
 
-  /** What desktop/preload.cjs offers the page in the desktop app (absent in a plain browser). */
+  /** What desktop/preload.cts offers the page in the desktop app (absent in a plain browser). */
   interface DesktopBridge {
     desktop: true;
     platform: string;

@@ -7,4 +7,4 @@ if ! command -v node >/dev/null 2>&1; then
   if [ -t 0 ]; then read -r -p 'Press Enter to close. ' reply; fi
   exit 1
 fi
-exec node desktop/build-desktop.cjs "$@"
+exec node desktop/build-desktop.cts "$@"

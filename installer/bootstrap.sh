@@ -32,9 +32,9 @@ if [ "$actual" != "$expected" ]; then echo "Runtime checksum failed. Remove $ARC
 tar -xzf "$ARCHIVE" -C "$CACHE"
 NODE="$CACHE/${file%.tar.gz}/bin/node"
 if [ "${SLOTFORGE_NO_SHORTCUTS:-0}" = 1 ]; then
- "$NODE" "$SOURCE/installer/install.cjs" --home "$DEST" --no-open --no-shortcuts
+ "$NODE" "$SOURCE/installer/install.cts" --home "$DEST" --no-open --no-shortcuts
 else
- "$NODE" "$SOURCE/installer/install.cjs" --home "$DEST" --no-open
+ "$NODE" "$SOURCE/installer/install.cts" --home "$DEST" --no-open
 fi
 if [ "${SLOTFORGE_NO_OPEN:-0}" != 1 ]; then "$DEST/Start SlotForge.sh"; fi
 echo "Installed in $DEST"

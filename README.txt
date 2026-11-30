@@ -196,7 +196,7 @@ No install, account, build step or Internet connection is required.
 The existing Track Pack galleries are still in track-packs/index.html.
 
 For a stable localhost origin (recommended for local autosave):
-  node app/serve.cjs
+  node app/serve.cts
 Then open http://127.0.0.1:8173/app/
 The optional server binds only to 127.0.0.1. Stop it with Ctrl+C.
 Local saving belongs to the browser and origin. Moving the folder or switching
@@ -281,8 +281,8 @@ then translate. SlotForge Timing's importer/widget is NOT implemented here.
 
 DEVELOPMENT / CHECKS
 No package installation is necessary. Browser scripts use standard platform APIs.
-  node app/build-data.cjs          Rebuild offline catalogue and geometry bundle
-  node --test app/core.test.cjs app/integration.test.cjs app/server.test.cjs
+  node app/build-data.cts          Rebuild offline catalogue and geometry bundle
+  node --test app/core.test.cts app/integration.test.cts app/server.test.cts
                                 Geometry/import/motion/server regression tests
   node --check app/app.js          JavaScript syntax check
 Browser checks cover example closure, custom validation and creation, mirror,
@@ -327,7 +327,7 @@ borders, no grid/UI/cars, up to 1600 px and 5 MiB. PNG is a separate optional fi
 Contract 1.0.0-draft.1 awaits coordination with Timing; its importer is separate.
 See integration/slotforge-timing/EXPORT-SPEC-1.0.0-draft.1.txt and
 TIMING-IMPORTER-CHANGES.txt. Browser-independent geometry has no npm dependencies.
-Run node integration/slotforge-timing/check-fixtures.cjs for the exported cases.
+Run node integration/slotforge-timing/check-fixtures.cts for the exported cases.
 
 LAYER ORDER
 Select one or more pieces, then use Layer order in the canvas toolbar to Bring

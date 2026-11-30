@@ -69,18 +69,18 @@ files are built after publishing, so those copies hear about it a little later.
 
 | File in Circuit                 | Where it runs       | Copy                                     |
 | ------------------------------- | ------------------- | ---------------------------------------- |
-| `desktop/update-check.cjs`      | main process        | as is                                    |
+| `desktop/update-check.cts`      | main process        | as is                                    |
 | `app/update-ui.js`              | the page (renderer) | as is                                    |
 | `app/update-window.css`         | the page            | as is                                    |
-| `desktop/update-check.test.cjs` | `node --test`       | as is; it also tests another app's names |
+| `desktop/update-check.test.cts` | `node --test`       | as is; it also tests another app's names |
 
 **Plus small additions to three existing files** (section 4):
 
-- `desktop/preload.cjs`: two functions;
-- `desktop/main.cjs`: the wiring;
+- `desktop/preload.cts`: two functions;
+- `desktop/main.cts`: the wiring;
 - the page: load the script and stylesheet, and call `UpdateUI.start(…)`.
 
-**The interface test to copy:** in `desktop/ui-tests.cjs`, the test
+**The interface test to copy:** in `desktop/ui-tests.cts`, the test
 "a newer release opens the update window: What's new, Skip, and Download into Downloads".
 
 ---
@@ -110,10 +110,10 @@ files are built after publishing, so those copies hear about it a little later.
 
 ## 4. Wiring
 
-### Main process (`desktop/main.cjs`)
+### Main process (`desktop/main.cts`)
 
 ```js
-const { UpdateCheck } = require('./update-check.cjs');
+const { UpdateCheck } = require('./update-check.cts');
 
 const automated = !!(process.env.SLOTFORGE_DESKTOP_SMOKE || process.env.SLOTFORGE_UI_TESTS);
 const updateCheck = new UpdateCheck({
@@ -180,7 +180,7 @@ updateCheck.stop(); // abandons a check or download in progress
 If the app's page is a `file://` page rather than a local server, check `event.senderFrame.url`
 against that page's URL instead of an origin. Keep the check: only the app's own page may ask.
 
-### Preload (`desktop/preload.cjs`), inside the `contextBridge.exposeInMainWorld` object
+### Preload (`desktop/preload.cts`), inside the `contextBridge.exposeInMainWorld` object
 
 ```js
 // Update check (Settings → Updates and the update window); resolves to { ok, value } or { error }.
@@ -329,7 +329,7 @@ Circuit's rule lives in `docs/releases/README.md`; give each app the same file.
 
 ## 9. Tests
 
-**Unit** (`node --test desktop/update-check.test.cjs`, 22 tests) cover:
+**Unit** (`node --test desktop/update-check.test.cts`, 22 tests) cover:
 
 - the version order;
 - one request to the right address;

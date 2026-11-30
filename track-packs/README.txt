@@ -28,8 +28,8 @@ Curve slot radii = innerRadiusMm + each slot offset; arc length = radius x angle
 in radians. Border width affects occupied space, not lane distance.
 
 Run the sample with Node.js from this folder:
-  node tools/geometry.cjs examples/custom-curve.json examples/generated-curve
-  node tools/validate.cjs
+  node tools/geometry.ts examples/custom-curve.json examples/generated-curve
+  node tools/validate.cts
 
 The authoring utility generates SVG and matching geometry from JSON dimensions.
 The pack itself is data-only. A future importer must validate its schema and

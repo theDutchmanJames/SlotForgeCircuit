@@ -1,4 +1,4 @@
-import G from '../track-packs/tools/geometry.cjs';
+import * as G from '../track-packs/tools/geometry.ts';
 
 // Local millimetres. Only slot routes change; the manufactured road and its ends stay fixed.
 function supported(p) {

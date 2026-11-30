@@ -81,8 +81,8 @@ assert.equal(macBundle('/usr/bin/node'), null);
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
 assert.equal(
   pkg.version,
-  require('../app/integration.js').VERSION,
-  'package.json version must equal VERSION in app/integration.js'
+  require('../app/integration.ts').VERSION,
+  'package.json version must equal VERSION in app/integration.ts'
 );
 
 console.log('data-location tests passed');

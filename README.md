@@ -34,10 +34,10 @@ Visit each app's repository for its features, downloads and getting-started guid
 
 [![Track Builder showing a complete circuit inside a locked available-space guide](docs/screenshots/track-builder.png)](docs/screenshots/track-builder.png)
 
-| Track packs | Custom-piece editor | Export |
-| --- | --- | --- |
+| Track packs                                                                                                              | Custom-piece editor                                                                                                                         | Export                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | [![Built-in track packs and the custom pack editor](docs/screenshots/track-packs.png)](docs/screenshots/track-packs.png) | [![Custom curve editor with dimensions and matching radius families](docs/screenshots/custom-piece.png)](docs/screenshots/custom-piece.png) | [![Export page with track selection and PDF, SlotForge Timing, PNG and CSV options](docs/screenshots/export.png)](docs/screenshots/export.png) |
-| Browse branded packs or create your own. | Define dimensions, lane spacing and matching curves. | Choose a track and the format you need. |
+| Browse branded packs or create your own.                                                                                 | Define dimensions, lane spacing and matching curves.                                                                                        | Choose a track and the format you need.                                                                                                        |
 
 Click any screenshot to view it at full size. These pictures show an earlier interface under the SlotForge Track Builder name; the app is now SlotForge Circuit.
 
@@ -79,18 +79,18 @@ Under **Selection → Group, lock, replace & ramp**, group pieces for editing to
 
 Circuit includes ten manufacturer packs, alongside its routed wood tools and custom pack editor:
 
-| Track system | Model scale | Coverage |
-| --- | --- | --- |
-| Carrera Evolution / Digital | 1:32 / 1:24 | Core roads and borders, plus selected special pieces |
-| Scalextric Sport / Digital | 1:32 | Core roads and borders, plus selected special pieces |
-| Policar | 1:32 | Core roads and borders, plus selected special pieces |
-| ScaleAuto Pro Track | 1:32 | Core roads and borders, plus selected special pieces |
-| Ninco Classic / N-Digital | 1:32 | Core roads and borders, plus selected special pieces |
-| SCX Universal / Classic / Advance | 1:32 | Reference artwork and approximate visual planning |
-| AFX Racing / Tomy | HO / 1:64 | Flat straights and curves, with special-piece references |
-| Carrera GO!!! | 1:43 | Flat straights and R1/R2 curves, with special-piece references |
-| Carrera Hybrid | 1:50 | Approximate visual layouts with snapping, artwork and piece counts |
-| Fleischmann Auto-Rallye | 1:32 | Historic flat straights and three nested curve families |
+| Track system                      | Model scale | Coverage                                                           |
+| --------------------------------- | ----------- | ------------------------------------------------------------------ |
+| Carrera Evolution / Digital       | 1:32 / 1:24 | Core roads and borders, plus selected special pieces               |
+| Scalextric Sport / Digital        | 1:32        | Core roads and borders, plus selected special pieces               |
+| Policar                           | 1:32        | Core roads and borders, plus selected special pieces               |
+| ScaleAuto Pro Track               | 1:32        | Core roads and borders, plus selected special pieces               |
+| Ninco Classic / N-Digital         | 1:32        | Core roads and borders, plus selected special pieces               |
+| SCX Universal / Classic / Advance | 1:32        | Reference artwork and approximate visual planning                  |
+| AFX Racing / Tomy                 | HO / 1:64   | Flat straights and curves, with special-piece references           |
+| Carrera GO!!!                     | 1:43        | Flat straights and R1/R2 curves, with special-piece references     |
+| Carrera Hybrid                    | 1:50        | Approximate visual layouts with snapping, artwork and piece counts |
+| Fleischmann Auto-Rallye           | 1:32        | Historic flat straights and three nested curve families            |
 
 The **Track Packs** page brings built-in catalogues and your own packs together. Search by name or scale, filter by **Built-in** or **My packs**, browse pieces, and choose **Use in builder** without replacing your current layout.
 
@@ -203,20 +203,20 @@ Opening the HTML file directly uses browser storage instead of the installed dis
 
 The **Import & Export** page separates **Tracks** from **Track Packs**, with a selector for exactly what you want to export.
 
-**In the desktop app:** **File → Open track file…** and every export use your system's Open and Save dialogs, starting in the folder you used last. Track files are saved as **`.slotforge`** by default; double-click one to open it in Circuit. Choose *Track JSON for SlotForge Timing* in the Save dialog for a `.slotforge.json` file. Recently used files are listed in the **File** menu (and in the Windows jump list or macOS Dock menu).
+**In the desktop app:** **File → Open track file…** and every export use your system's Open and Save dialogs, starting in the folder you used last. Track files are saved as **`.slotforge`** by default; double-click one to open it in Circuit. Choose _Track JSON for SlotForge Timing_ in the Save dialog for a `.slotforge.json` file. Recently used files are listed in the **File** menu (and in the Windows jump list or macOS Dock menu).
 
 **To share an editable track:** choose your current builder track or a saved Track Library entry, then click **Export track JSON**. The `.slotforge.json` file carries the layout and its piece definitions. On another computer, choose **Import track JSON**, open the file, then **Save to Library** to keep a named copy. Importing offers a chance to export the current track before replacing it.
 
 **To share reusable pieces:** choose **Track Packs**, select a pack and click **Export pack JSON**. **Import pack JSON** adds a pack to My packs without replacing the track being built. Built-in pack exports contain supported piece definitions; some reference-only catalogue artwork is excluded.
 
-| Format | What you can do with it |
-| --- | --- |
-| Track JSON | Reopen and edit a complete design in Circuit, or transfer supported track data to SlotForge Timing |
-| Track pack JSON | Share a reusable collection of pieces |
-| PDF | Download a printer-friendly report with the track name, drawing, piece quantities and available calculated lengths; choose portrait or landscape |
-| PNG | Save a transparent track picture, with optional borders |
-| CSV | Open the parts list in a spreadsheet |
-| SVG / DXF | Take routed construction geometry into drawing and CAD software |
+| Format          | What you can do with it                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Track JSON      | Reopen and edit a complete design in Circuit, or transfer supported track data to SlotForge Timing                                               |
+| Track pack JSON | Share a reusable collection of pieces                                                                                                            |
+| PDF             | Download a printer-friendly report with the track name, drawing, piece quantities and available calculated lengths; choose portrait or landscape |
+| PNG             | Save a transparent track picture, with optional borders                                                                                          |
+| CSV             | Open the parts list in a spreadsheet                                                                                                             |
+| SVG / DXF       | Take routed construction geometry into drawing and CAD software                                                                                  |
 
 PDFs are generated **inside Circuit** and downloaded directly—there is no browser print dialog to configure.
 
@@ -248,13 +248,13 @@ Track artwork keeps its physical colours, and PDF reports remain printer-friendl
 
 Circuit is a desktop app for **Windows, macOS and Linux**. Pick the **installer** to add it to your computer, or the **portable app** to run it from any folder or USB stick without installing. Open the **[latest release](https://github.com/theDutchmanJames/SlotForgeCircuit/releases/latest)** and download the file for your system from its Assets:
 
-| System | Installer | Portable app |
-| --- | --- | --- |
-| Windows | `SlotForgeCircuit-<version>-Setup-x64.exe` | `SlotForgeCircuit-<version>-Portable-x64.exe` |
-| macOS (Intel and Apple Silicon) | `SlotForgeCircuit-<version>-mac-universal.dmg` | `SlotForgeCircuit-<version>-mac-universal.zip` |
-| Linux | `SlotForgeCircuit-<version>-linux-amd64.deb` | `SlotForgeCircuit-<version>-linux-x86_64.AppImage` |
+| System                          | Installer                                      | Portable app                                       |
+| ------------------------------- | ---------------------------------------------- | -------------------------------------------------- |
+| Windows                         | `SlotForgeCircuit-<version>-Setup-x64.exe`     | `SlotForgeCircuit-<version>-Portable-x64.exe`      |
+| macOS (Intel and Apple Silicon) | `SlotForgeCircuit-<version>-mac-universal.dmg` | `SlotForgeCircuit-<version>-mac-universal.zip`     |
+| Linux                           | `SlotForgeCircuit-<version>-linux-amd64.deb`   | `SlotForgeCircuit-<version>-linux-x86_64.AppImage` |
 
-- **Windows installer:** run Setup and choose where to install. It adds Start menu and desktop shortcuts and can be removed from *Settings → Apps*. Windows may show a SmartScreen warning because the app is not code-signed: choose **More info → Run anyway**.
+- **Windows installer:** run Setup and choose where to install. It adds Start menu and desktop shortcuts and can be removed from _Settings → Apps_. Windows may show a SmartScreen warning because the app is not code-signed: choose **More info → Run anyway**.
 - **Windows portable:** put the `.exe` in a folder of its own and double-click it.
 - **macOS installer:** open the DMG and drag **SlotForge Circuit** into **Applications**. The first time, right-click the app and choose **Open**, because it is not notarised by Apple.
 - **macOS portable:** unzip, then use Finder to move the folder holding **SlotForge Circuit** out of Downloads (for example to Documents or a USB drive) before opening it.
@@ -268,13 +268,13 @@ Circuit is a desktop app for **Windows, macOS and Linux**. Pick the **installer*
 
 **Updates:** Circuit tells you when a new version is published: a small **Circuit x.y.z is available** notice appears, with **Download** (opens the release page in your browser) and **Not now** (hides it until an even newer version appears). It asks GitHub for the newest version number about 15 seconds after starting and at most twice a day; nothing about you or your tracks is sent, and Circuit never downloads or installs anything by itself. **Settings → Updates** shows your version, has **Check now**, and turns the automatic check off. To update, download the new installer or portable app and run it as before; your saved work stays where it is.
 
-*Help → Show data folder* opens the folder in use. Close the browser edition (Storage → Stop local app) before opening the desktop app on the same data; Circuit warns you if it is still running.
+_Help → Show data folder_ opens the folder in use. Close the browser edition (Storage → Stop local app) before opening the desktop app on the same data; Circuit warns you if it is still running.
 
 ### Build the downloads yourself
 
 The installers and portable apps are built with Electron. On each system, with Node.js 24 or newer, run **Build Windows.cmd**, **Build macOS.command** or `sh "Build Linux.sh"`. Each one installs its build tools, runs the tests, builds the installer and portable app into `dist/desktop/v<version>/`, and checks that the built app starts.
 
-For development, `npm install` then `npm start` opens the app from the source files. The app is written as ES modules in `app/`; `npm run build` bundles them into the two scripts the page loads (`app/circuit.bundle.js` and `app/theme.bundle.js`, not kept in git), and `npm start`, the interface tests and the builders run it for you. Run `npm run build` yourself before opening `app/index.html` straight from a checkout, or use `npm run build:watch` while editing. `npm run typecheck` checks the types (see [docs/typescript.md](docs/typescript.md)). `npm test` runs the unit tests, `npm run test:ui` clicks through the real app in a hidden window (49 interface tests), and `npm run format` tidies the code with Prettier. The version number is set only in `app/integration.js`; `npm run version:sync` (and every build) copies it into `package.json`.
+For development, `npm install` then `npm start` opens the app from the source files. The app is written in TypeScript (ES modules in `app/`, run directly by Node and Electron); `npm run build` bundles them into the two scripts the page loads (`app/circuit.bundle.js` and `app/theme.bundle.js`, not kept in git), and `npm start`, the interface tests and the builders run it for you. Run `npm run build` yourself before opening `app/index.html` straight from a checkout, or use `npm run build:watch` while editing. `npm run typecheck` checks the types (see [docs/typescript.md](docs/typescript.md)). `npm test` runs the unit tests, `npm run test:ui` clicks through the real app in a hidden window (49 interface tests), and `npm run format` tidies the code with Prettier. The version number is set only in `app/integration.js`; `npm run version:sync` (and every build) copies it into `package.json`.
 
 ### Browser edition (previous installer)
 
@@ -284,11 +284,11 @@ The earlier browser-based setup is still available. It runs Circuit in your web 
 2. **Extract the entire ZIP** into a folder.
 3. Run the installer for your operating system:
 
-| System | File to run |
-| --- | --- |
-| Windows | Double-click **Install Windows.cmd** |
-| macOS | Open **Install macOS.command** |
-| Linux | Run `sh "Install Linux.sh"` in the extracted folder |
+| System  | File to run                                         |
+| ------- | --------------------------------------------------- |
+| Windows | Double-click **Install Windows.cmd**                |
+| macOS   | Open **Install macOS.command**                      |
+| Linux   | Run `sh "Install Linux.sh"` in the extracted folder |
 
 The installer opens Circuit in your browser. Choose a track pack or open **Routed Wood** or **FreeForm Drawing** to start designing.
 

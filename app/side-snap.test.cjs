@@ -1,7 +1,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
-  I = require('./integration.js');
+  F = require('./core.ts'),
+  I = require('./integration.ts');
 const straight = (id, length = 345, width = 200) =>
   F.validateDefinition({
     id,

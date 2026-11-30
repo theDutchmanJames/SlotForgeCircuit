@@ -45,9 +45,9 @@ if (from) {
 const extra = Number(arg('tracks') || 0);
 if (extra > 0) {
   const store = require('../app/sqlite-store.cjs'),
-    I = require('../app/integration.js'),
-    CP = require('../app/custom-packs.js'),
-    DL = require('../app/design-library.js'),
+    I = require('../app/integration.ts'),
+    CP = require('../app/custom-packs.ts'),
+    DL = require('../app/design-library.ts'),
     names = ['01-closed-oval', '02-reflected-oval', '03-open-layout', '04-lane-changer'],
     fixtures = names.map(n => I.prepare(require(`../integration/slotforge-timing/fixtures/${n}.slotforge.json`)));
   (async () => {

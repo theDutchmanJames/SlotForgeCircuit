@@ -1,7 +1,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
-  P = require('./power.js');
+  F = require('./core.ts'),
+  P = require('./power.ts');
 const def = (id, parameters) => F.validateDefinition({ id, name: id, family: 'test', parameters });
 const straight = def('test:straight', {
     type: 'straight',

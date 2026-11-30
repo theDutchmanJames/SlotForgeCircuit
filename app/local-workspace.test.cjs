@@ -28,7 +28,7 @@ function client(handler, extra = {}) {
       ...extra,
     };
   vm.runInNewContext(
-    script('local-workspace.js', 'LocalWorkspace', { './storage-upgrade.js': 'StorageUpgrade' }),
+    script('local-workspace.ts', 'LocalWorkspace', { './storage-upgrade.ts': 'StorageUpgrade' }),
     context
   );
   return { api: context.LocalWorkspace, calls };

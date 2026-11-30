@@ -88,4 +88,11 @@ function statementSource(source, start) {
   return source.slice(index);
 }
 
-module.exports = { functionSource, statementSource, closeOf };
+// An app source file as plain JavaScript: TypeScript files have their types replaced by spaces, so
+// positions match the .ts file and pieces cut from it run in node:vm.
+function appSource(file) {
+  const text = require('node:fs').readFileSync(require('node:path').join(__dirname, file), 'utf8');
+  return file.endsWith('.ts') ? require('node:module').stripTypeScriptTypes(text) : text;
+}
+
+module.exports = { functionSource, statementSource, closeOf, appSource };

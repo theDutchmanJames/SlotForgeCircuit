@@ -126,7 +126,7 @@ async function fixture(t) {
   await fs.mkdir(path.join(app, 'app'), { recursive: true });
   await fs.writeFile(path.join(home, 'active-app.json'), JSON.stringify({ directory: relative }));
   await fs.writeFile(path.join(app, '.ready.json'), '{}');
-  for (const name of ['disk-store.cjs', 'serve.cjs', 'storage-startup.cjs', 'integration.js'])
+  for (const name of ['disk-store.cjs', 'serve.cjs', 'storage-startup.cjs', 'integration.ts'])
     await fs.writeFile(
       path.join(app, 'app', name),
       'module.exports=require(' + JSON.stringify(path.join(source, name)) + ');'
@@ -203,7 +203,7 @@ test('An older helper using the same data folder blocks migration before any fil
     directory = path.join(home, 'data'),
     old = await new (require('../app/legacy-disk-store.cjs').DiskStore)(directory).init();
   await old.putDesign(
-    require('../app/integration.js').prepare(
+    require('../app/integration.ts').prepare(
       require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json')
     ),
     null
@@ -215,7 +215,7 @@ test('An older helper using the same data folder blocks migration before any fil
       res.end(
         JSON.stringify({
           app: 'SlotForgeTrackBuilder',
-          version: require('../app/integration.js').VERSION,
+          version: require('../app/integration.ts').VERSION,
           buildId: 'app/test-build',
           instanceId,
         })
@@ -235,7 +235,7 @@ test('An older helper using the same data folder blocks migration before any fil
 test('Launcher opens a legacy workspace with a visible startup gate before converting any data', async t => {
   const home = await fixture(t),
     old = await new (require('../app/legacy-disk-store.cjs').DiskStore)(path.join(home, 'data')).init(),
-    raw = require('../app/integration.js').prepare(
+    raw = require('../app/integration.ts').prepare(
       require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json')
     );
   await old.putDesign(raw, null);

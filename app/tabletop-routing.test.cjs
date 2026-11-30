@@ -2,12 +2,12 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   vm = require('node:vm'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   R = F.Routed,
   S = R.Spline,
-  C = require('./routed-checks.js'),
-  I = require('./integration.js'),
-  CAD = require('./cad-export.js');
+  C = require('./routed-checks.ts'),
+  I = require('./integration.ts'),
+  CAD = require('./cad-export.ts');
 const profile = mode =>
   R.settings({
     ...R.defaults,
@@ -36,7 +36,7 @@ const raw = d => ({
 });
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 test('Invalid circular preview clears the previous valid tabletop drawing', () => {
-  const source = fs.readFileSync(__dirname + '/routed-editor.js', 'utf8'),
+  const source = require('./test-source.cjs').appSource('routed-editor.ts'),
     start = source.indexOf(' function sectionPreview()'),
     end = source.indexOf(" $('routed-profile-form').oninput", start),
     nodes = new Map(),
@@ -262,7 +262,7 @@ test('Switching one connected section to tabletop keeps entry slots and the clos
   assert.equal(defs[b.id].parameters.routed.constructionMode, undefined);
 });
 test('Invalid curve feedback clears stale measurements and per-piece tabletop selection restores a valid draft', () => {
-  const source = fs.readFileSync(__dirname + '/routed-editor.js', 'utf8'),
+  const source = require('./test-source.cjs').appSource('routed-editor.ts'),
     start = source.indexOf(' function sectionPreview()'),
     end = source.indexOf(" $('routed-profile-form').oninput", start),
     nodes = new Map(),

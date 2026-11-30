@@ -11,9 +11,9 @@ const fs = require('node:fs'),
   { spawn } = require('node:child_process'),
   { DatabaseSync } = require('node:sqlite');
 const store = require('./sqlite-store.cjs'),
-  I = require('./integration.js'),
-  CP = require('./custom-packs.js'),
-  DL = require('./design-library.js'),
+  I = require('./integration.ts'),
+  CP = require('./custom-packs.ts'),
+  DL = require('./design-library.ts'),
   Legacy = require('./legacy-disk-store.cjs').DiskStore;
 const fixtures = ['01-closed-oval', '02-reflected-oval', '03-open-layout', '04-lane-changer'].map(name =>
   I.prepare(require(`../integration/slotforge-timing/fixtures/${name}.slotforge.json`), undefined, false)

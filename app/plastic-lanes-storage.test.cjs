@@ -4,9 +4,9 @@ const test = require('node:test'),
   os = require('node:os'),
   path = require('node:path'),
   { DiskStore } = require('./disk-store.cjs'),
-  F = require('./core.js'),
-  I = require('./integration.js'),
-  CP = require('./custom-packs.js');
+  F = require('./core.ts'),
+  I = require('./integration.ts'),
+  CP = require('./custom-packs.ts');
 test('adjusted plastic slots survive SQLite save, reopen and workspace backup', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-plastic-lanes-'));
   let store;

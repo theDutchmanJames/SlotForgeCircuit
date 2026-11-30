@@ -1,8 +1,8 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
-  A = require('./freeform-tools.js'),
-  I = require('./integration.js'),
+  F = require('./core.ts'),
+  A = require('./freeform-tools.ts'),
+  I = require('./integration.ts'),
   FF = F.FreeForm;
 const setup = () => {
   const profile = F.Routed.settings({ laneCount: 3, laneSpacingMm: 90, constructionMode: 'table' });
@@ -156,7 +156,7 @@ test('continuous spacing rejects malformed envelope metadata instead of normaliz
   assert.throws(() => I.importLayout(raw), /contract/);
 });
 test('continuous envelopes export regenerated slot paths to SVG and DXF without tracing images', () => {
-  const CAD = require('./cad-export.js'),
+  const CAD = require('./cad-export.ts'),
     { model, profile } = setup(),
     changed = A.spacing(model, profile, model.nodes[0].id, model.nodes[2].id, { mode: 'squeeze', spacingMm: 70 }),
     d = FF.definition(changed.model, profile),

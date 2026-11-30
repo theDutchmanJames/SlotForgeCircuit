@@ -1,8 +1,8 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  C = require('./custom-packs.js'),
-  F = require('./core.js'),
-  I = require('./integration.js');
+  C = require('./custom-packs.ts'),
+  F = require('./core.ts'),
+  I = require('./integration.ts');
 const base = { innerRadiusMm: 200, widthMm: 200, angleDeg: 45, laneCount: 2, laneSpacingMm: 100 };
 test('R1–R8 family shares touching road edges, equal angular spans and uniform slot spacing', () => {
   let previous;

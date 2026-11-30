@@ -1,0 +1,25 @@
+{
+  // Type check: `npm run typecheck` (tsc, nothing is emitted). See docs/typescript.md.
+  // Node runs the .ts files directly (type stripping) and esbuild bundles them for the page,
+  // so only erasable TypeScript is used and imports name the .ts files.
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": false,
+    "esModuleInterop": true,
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": false,
+    "noImplicitThis": true,
+    "strictBindCallApply": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["app/*.ts", "track-packs/tools/*.cjs"],
+  "exclude": ["app/vendor", "node_modules", "dist"]
+}

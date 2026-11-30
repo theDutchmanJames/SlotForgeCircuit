@@ -1,12 +1,12 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   R = F.Routed,
-  I = require('./integration.js'),
-  X = require('./track-exports.js'),
-  CAD = require('./cad-export.js'),
-  CP = require('./custom-packs.js'),
-  C = require('./routed-checks.js');
+  I = require('./integration.ts'),
+  X = require('./track-exports.ts'),
+  CAD = require('./cad-export.ts'),
+  CP = require('./custom-packs.ts'),
+  C = require('./routed-checks.ts');
 const profile = R.settings({
   laneCount: 4,
   laneSpacingMm: 100,

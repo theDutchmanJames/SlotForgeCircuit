@@ -1,7 +1,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
-  A = require('./reference-artwork.js');
+  F = require('./core.ts'),
+  A = require('./reference-artwork.ts');
 const curve = { type: 'curve', innerRadiusMm: 250, widthMm: 250, angleDeg: 60, artworkPaddingMm: 6 },
   straight = { type: 'straight', lengthMm: 433, widthMm: 250, artworkPaddingMm: 6 };
 function pixels(width = 80, height = 80) {

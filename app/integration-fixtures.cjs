@@ -1,5 +1,5 @@
-const F = require('./core.js'),
-  I = require('./integration.js');
+const F = require('./core.ts'),
+  I = require('./integration.ts');
 function oval(lanes = 2) {
   const width = lanes * 100,
     definitions = [

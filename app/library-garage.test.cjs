@@ -6,8 +6,8 @@ const test = require('node:test'),
   os = require('node:os'),
   { DatabaseSync } = require('node:sqlite');
 const { DiskStore } = require('./disk-store.cjs'),
-  I = require('./integration.js'),
-  DL = require('./design-library.js');
+  I = require('./integration.ts'),
+  DL = require('./design-library.ts');
 const raw = (title = 'Garage oval') =>
   I.prepare({ ...require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json'), title });
 async function store(t) {

@@ -6,8 +6,8 @@ const test = require('node:test'),
   { DatabaseSync } = require('node:sqlite');
 const { DiskStore } = require('./disk-store.cjs'),
   Legacy = require('./legacy-disk-store.cjs').DiskStore,
-  I = require('./integration.js'),
-  DL = require('./design-library.js');
+  I = require('./integration.ts'),
+  DL = require('./design-library.ts');
 const { spawnSync } = require('node:child_process');
 const raw = () => I.prepare(require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json'));
 async function setup(t) {

@@ -3,18 +3,18 @@ const test = require('node:test'),
   fs = require('node:fs'),
   vm = require('node:vm'),
   path = require('node:path'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   R = F.Routed,
-  I = require('./integration.js'),
-  C = require('./routed-checks.js'),
-  CAD = require('./cad-export.js');
-const source = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
+  I = require('./integration.ts'),
+  C = require('./routed-checks.ts'),
+  CAD = require('./cad-export.ts');
+const source = name => require('./test-source.cjs').appSource(name);
 const { functionSource } = require('./test-source.cjs');
 const { script } = require('./test-bundle.cjs');
 const close = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
 test('Track Packs Configure opens Routed Wood for regenerated packs', () => {
-  const app = source('app.js');
+  const app = source('app.ts');
   const element = () => ({
     children: [],
     dataset: {},
@@ -64,7 +64,7 @@ test('Regenerating catalogue defaults cannot alter placed imported template IDs'
     old = F.validateDefinition(routedPack.pieces[0]),
     defs = { [old.id]: old },
     routedState = R.workspace({ settings: { ...R.defaults, laneCount: 3 } }),
-    sync = functionSource(source('app.js'), 'syncRoutedPack');
+    sync = functionSource(source('app.ts'), 'syncRoutedPack');
   vm.runInNewContext(sync + ';syncRoutedPack();', {
     Object,
     F,
@@ -79,7 +79,7 @@ test('Regenerating catalogue defaults cannot alter placed imported template IDs'
   assert.equal(routedPack.pieces[0].geometry.lanePaths.length, 3);
 });
 test('Identical routed catalogue sections share inventory identity without changing earlier dimensions', () => {
-  const app = source('app.js'),
+  const app = source('app.ts'),
     defs = {},
     context = { F, defs },
     code = ['exportDefinition', 'routedCatalogueDefinition'].map(name => functionSource(app, name)).join('\n');
@@ -259,7 +259,7 @@ function editor(profile = R.settings()) {
     Error,
     structuredClone,
   };
-  vm.runInNewContext(script('routed-curve-editor.js', 'RoutedCurveEditor'), sandbox);
+  vm.runInNewContext(script('routed-curve-editor.ts', 'RoutedCurveEditor'), sandbox);
   const api = sandbox.RoutedCurveEditor.init({ change: () => changes++ }),
     s = profile,
     shape = { type: 'routed-spline', controlPointsMm: R.Spline.preset('s-bend', s) };
@@ -313,7 +313,7 @@ for (const button of [false, true])
     }
   );
 test('A failed routed pack write does not register a piece or replace the current library', async () => {
-  const CP = require('./custom-packs.js'),
+  const CP = require('./custom-packs.ts'),
     library = CP.empty(),
     defs = {},
     context = {
@@ -333,7 +333,7 @@ test('A failed routed pack write does not register a piece or replace the curren
       renderPlugins() {},
       catalogue() {},
     };
-  vm.runInNewContext(functionSource(source('app.js'), 'saveRoutedDefinition'), context);
+  vm.runInNewContext(functionSource(source('app.ts'), 'saveRoutedDefinition'), context);
   const d = R.definition(R.settings(), { type: 'straight', lengthMm: 500 });
   await assert.rejects(() => context.saveRoutedDefinition(d, false, 'new', 'Bench sections'), /Disk full/);
   assert.equal(context.customLibrary, library);
@@ -378,7 +378,7 @@ function saveForm(write) {
       $: id =>
         id === 'routed-section-form' ? form : id === 'routed-section-dialog' ? { close: () => calls.close++ } : error,
     },
-    app = source('routed-editor.js'),
+    app = source('routed-editor.ts'),
     start = app.indexOf("$('routed-section-form').onsubmit = async"),
     end = app.indexOf("for (const id of ['routed-add-section'", start);
   vm.runInNewContext(app.slice(start, end), context);
@@ -404,7 +404,7 @@ test('Save to pack persists a reusable section without placing it in the layout'
   assert.ok(e.controls.every(c => !c.disabled));
 });
 test('Adding a new section inside a saved routed pack inherits its profile without requiring a source piece', () => {
-  const app = source('routed-editor.js'),
+  const app = source('routed-editor.ts'),
     start = app.indexOf(' function openSection('),
     end = app.indexOf(' function sectionPreview()', start),
     fields = Object.fromEntries(
@@ -672,7 +672,7 @@ test('Losing window focus cancels a curve gesture without retaining partial edit
   assert.equal(e.controls.handle1X.value, before);
 });
 test('Ending a canvas gesture recalculates routed checks after clearing interaction state', () => {
-  const app = source('app.js'),
+  const app = source('app.ts'),
     start = app.indexOf('function finishDrag('),
     end = app.indexOf("$('canvas').addEventListener('pointerup'", start),
     reports = [],
@@ -692,13 +692,13 @@ test('Ending a canvas gesture recalculates routed checks after clearing interact
   assert.equal(context.history.length, 1);
 });
 test('A full layout rejects adding a section before checkpointing or discarding editor input', () => {
-  const add = functionSource(source('app.js'), 'add'),
+  const add = functionSource(source('app.ts'), 'add'),
     context = { items: Array(500), mirrorNew: false, CP: { preferredFlip: () => false }, say() {} };
   vm.runInNewContext(add + ';result=add({});', context);
   assert.equal(context.result, false);
 });
 test('Large portable JSON omits only regenerable geometry and round-trips all source and timing data', () => {
-  const X = require('./track-exports.js'),
+  const X = require('./track-exports.ts'),
     raw = structuredClone(
       require('../integration/slotforge-timing/routed-examples/closed-flowing-track.slotforge.json')
     ),

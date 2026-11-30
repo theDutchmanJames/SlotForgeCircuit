@@ -3,9 +3,9 @@ const test = require('node:test'),
   fs = require('node:fs'),
   path = require('node:path'),
   vm = require('node:vm'),
-  F = require('./core.js'),
-  I = require('./integration.js'),
-  D = require('./track-drawing.js');
+  F = require('./core.ts'),
+  I = require('./integration.ts'),
+  D = require('./track-drawing.ts');
 const dirs = ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-auto-rallye'],
   packs = dirs.map(dir => JSON.parse(fs.readFileSync(path.join(__dirname, '../track-packs', dir, 'pack.json'))));
 const def = (pack, code) => {

@@ -3,9 +3,9 @@ const test = require('node:test'),
   fs = require('node:fs'),
   path = require('node:path'),
   vm = require('node:vm'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   G = require('../track-packs/tools/geometry.cjs'),
-  T = require('./templates.js');
+  T = require('./templates.ts');
 
 // Load the built-in catalogue the way the app does.
 const context = { window: {} };
@@ -23,7 +23,7 @@ test('Every pack with standard straights and curves gets templates that close ex
       const items = T.place(template.definitionIds, defs, F);
       const joins = F.connections(items, defs);
       assert.equal(joins.open.length, 0, `${pack.name} · ${template.name} has open ends`);
-      const network = require('./integration.js').network(items, defs);
+      const network = require('./integration.ts').network(items, defs);
       assert.ok(network.closed, `${pack.name} · ${template.name} is not a closed circuit: ${network.reason}`);
       checked++;
     }

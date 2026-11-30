@@ -7,9 +7,9 @@ const test = require('node:test'),
   { spawnSync } = require('node:child_process');
 const { DiskStore } = require('./disk-store.cjs'),
   Legacy = require('./legacy-disk-store.cjs').DiskStore,
-  I = require('./integration.js'),
-  CP = require('./custom-packs.js'),
-  DL = require('./design-library.js');
+  I = require('./integration.ts'),
+  CP = require('./custom-packs.ts'),
+  DL = require('./design-library.ts');
 const base = () =>
   I.prepare(require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json'), undefined, false);
 async function setup(t) {

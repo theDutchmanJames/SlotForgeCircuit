@@ -1,8 +1,8 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   crypto = require('node:crypto');
-const F = require('./core.js'),
-  I = require('./integration.js');
+const F = require('./core.ts'),
+  I = require('./integration.ts');
 const { oval } = require('./integration-fixtures.cjs');
 test('Contract negotiation covers all serialized definitions, including unused tabletop and flowing definitions', () => {
   const raw = oval(),

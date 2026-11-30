@@ -1,12 +1,12 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   H = F.Elevation,
-  I = require('./integration.js'),
+  I = require('./integration.ts'),
   FF = F.FreeForm,
   R = F.Routed,
-  CAD = require('./cad-export.js'),
-  DL = require('./design-library.js');
+  CAD = require('./cad-export.ts'),
+  DL = require('./design-library.ts');
 const level = (start, end = start, thickness = 12, clearance = 50) => ({
   version: 1,
   startMm: start,

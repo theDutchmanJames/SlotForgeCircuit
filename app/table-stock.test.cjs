@@ -1,13 +1,13 @@
 require('./pdf-node.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  S = require('./table-stock.js'),
-  B = require('./table-boards.js'),
-  F = require('./core.js'),
-  I = require('./integration.js'),
-  P = require('./table-panel-export.js'),
-  C = require('./cad-export.js'),
-  PDF = require('./table-panel-pdf.js');
+  S = require('./table-stock.ts'),
+  B = require('./table-boards.ts'),
+  F = require('./core.ts'),
+  I = require('./integration.ts'),
+  P = require('./table-panel-export.ts'),
+  C = require('./cad-export.ts'),
+  PDF = require('./table-panel-pdf.ts');
 const b = (id, w, h, x = 0, y = 0) => ({ id, name: id, x, y, lengthMm: w, widthMm: h, locked: false }),
   settings = o => ({ ...S.defaults, ...o }),
   near = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);

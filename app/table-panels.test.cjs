@@ -1,11 +1,11 @@
 require('./pdf-node.cjs');
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
-  I = require('./integration.js'),
-  C = require('./cad-export.js'),
-  P = require('./table-panel-export.js'),
-  PDF = require('./table-panel-pdf.js'),
+  F = require('./core.ts'),
+  I = require('./integration.ts'),
+  C = require('./cad-export.ts'),
+  P = require('./table-panel-export.ts'),
+  PDF = require('./table-panel-pdf.ts'),
   T = F.Routed.Table,
   B = T.Boards;
 const close = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`),

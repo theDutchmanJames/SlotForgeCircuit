@@ -1,6 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  T = require('./theme-model.js');
+  T = require('./theme-model.ts');
 
 test('Legacy light/dark choices migrate; damaged preferences cannot inject CSS colours', () => {
   assert.deepEqual(T.read('light'), { theme: 'light', customColors: null });

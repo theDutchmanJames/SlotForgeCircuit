@@ -1,9 +1,9 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
-  T = require('./design-tools.js'),
-  I = require('./integration.js'),
-  D = require('./track-drawing.js');
+  F = require('./core.ts'),
+  T = require('./design-tools.ts'),
+  I = require('./integration.ts'),
+  D = require('./track-drawing.ts');
 const fixture = () =>
   structuredClone(require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json'));
 test('planning measurements, groups, locks and inventory survive layout round trips', () => {

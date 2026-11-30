@@ -3,10 +3,10 @@ const test = require('node:test'),
   fs = require('node:fs'),
   vm = require('node:vm'),
   path = require('node:path'),
-  F = require('./core.js'),
-  I = require('./integration.js'),
-  RA = require('./reference-artwork.js');
-const code = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8'),
+  F = require('./core.ts'),
+  I = require('./integration.ts'),
+  RA = require('./reference-artwork.ts');
+const code = require('./test-source.cjs').appSource('app.ts'),
   place = code.slice(code.indexOf('async function placeReference('), code.indexOf('function modify(')),
   image =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',

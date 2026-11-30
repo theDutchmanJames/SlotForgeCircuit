@@ -2,7 +2,7 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path'),
-  X = require('./track-exports.js');
+  X = require('./track-exports.ts');
 const fixture = () =>
   JSON.parse(
     fs.readFileSync(
@@ -110,7 +110,7 @@ test('Empty tracks have no fabricated lengths or inventory and reference rows ha
 });
 
 test('Invalid FreeForm inventories keep quantities but do not claim zero-length track', () => {
-  const F = require('./core.js'),
+  const F = require('./core.ts'),
     FF = F.FreeForm,
     s = F.Routed.settings({ laneCount: 1, constructionMode: 'table' });
   let m = FF.empty();

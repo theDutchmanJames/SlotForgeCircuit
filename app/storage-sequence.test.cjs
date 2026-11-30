@@ -13,9 +13,9 @@ const test = require('node:test'),
   os = require('node:os'),
   { DatabaseSync } = require('node:sqlite');
 const store = require('./sqlite-store.cjs'),
-  I = require('./integration.js'),
-  CP = require('./custom-packs.js'),
-  DL = require('./design-library.js');
+  I = require('./integration.ts'),
+  CP = require('./custom-packs.ts'),
+  DL = require('./design-library.ts');
 
 const STEPS = Number(process.env.CIRCUIT_SEQUENCE_STEPS || 80),
   SEEDS = process.env.CIRCUIT_SEQUENCE_SEED ? [Number(process.env.CIRCUIT_SEQUENCE_SEED)] : [1, 2];

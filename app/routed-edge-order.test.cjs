@@ -1,9 +1,9 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   R = F.Routed,
-  C = require('./routed-checks.js'),
-  CP = require('./custom-packs.js');
+  C = require('./routed-checks.ts'),
+  CP = require('./custom-packs.ts');
 const profile = R.settings({
     laneCount: 4,
     laneSpacingMm: 90,

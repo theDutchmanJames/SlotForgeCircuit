@@ -3,9 +3,9 @@ const test = require('node:test'),
   fs = require('node:fs'),
   vm = require('node:vm'),
   path = require('node:path'),
-  C = require('./catalogue-folders.js'),
-  D = require('./design-library.js'),
-  I = require('./integration.js');
+  C = require('./catalogue-folders.ts'),
+  D = require('./design-library.ts'),
+  I = require('./integration.ts');
 const fixture = () =>
   JSON.parse(
     fs.readFileSync(

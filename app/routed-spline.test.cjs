@@ -1,12 +1,12 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   R = F.Routed,
   S = R.Spline,
-  I = require('./integration.js'),
-  C = require('./routed-checks.js'),
-  X = require('./track-exports.js'),
-  D = require('./track-drawing.js');
+  I = require('./integration.ts'),
+  C = require('./routed-checks.ts'),
+  X = require('./track-exports.ts'),
+  D = require('./track-drawing.ts');
 const close = (a, b, tolerance = 0.05) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
 function flowing(profile = {}, preset = 's-bend') {
   const s = R.settings({ ...R.defaults, ...profile }),

@@ -1,6 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js');
+  F = require('./core.ts');
 const straight = F.validateDefinition({
   id: 'test:straight',
   name: 'Straight',

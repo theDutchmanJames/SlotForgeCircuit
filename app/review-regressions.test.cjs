@@ -3,10 +3,10 @@ const test = require('node:test'),
   fs = require('node:fs'),
   vm = require('node:vm'),
   path = require('node:path'),
-  F = require('./core.js'),
-  I = require('./integration.js'),
-  D = require('./design-library.js'),
-  Drawing = require('./track-drawing.js');
+  F = require('./core.ts'),
+  I = require('./integration.ts'),
+  D = require('./design-library.ts'),
+  Drawing = require('./track-drawing.ts');
 const raw = () =>
   JSON.parse(
     fs.readFileSync(

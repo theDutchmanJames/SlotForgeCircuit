@@ -1,6 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js');
+  F = require('./core.ts');
 
 test('Lap time adds up distance over speed along the lane', () => {
   const steady = F.lapTime(() => 1000, 2000);

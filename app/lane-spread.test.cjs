@@ -1,12 +1,12 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   R = F.Routed,
   S = R.Spline,
   FF = F.FreeForm,
-  I = require('./integration.js'),
-  CAD = require('./cad-export.js'),
-  CP = require('./custom-packs.js');
+  I = require('./integration.ts'),
+  CAD = require('./cad-export.ts'),
+  CP = require('./custom-packs.ts');
 const near = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
 const profile = (n = 4) =>
   R.settings({

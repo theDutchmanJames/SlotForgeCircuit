@@ -1651,7 +1651,7 @@ test('Print Shop: formats preview and save, packs and backups have their own fil
     const before = await h.js(`return (await window.DesignLibrary.summaries()).length;`);
     const name = await h.js(`return document.getElementById('track-name').value;`);
     const dropped = {
-      ...require('../app/integration.js').prepare(
+      ...require('../app/integration.ts').prepare(
         require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json')
       ),
       title: 'Dropped track',

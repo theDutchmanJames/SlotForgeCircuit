@@ -1,6 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  P = require('./elevation-profile.js');
+  P = require('./elevation-profile.ts');
 
 const flat = { parameters: { type: 'straight' }, geometry: {} };
 const defs = { s: flat };

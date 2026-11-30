@@ -61,7 +61,7 @@ function createHandler(directory, options = {}) {
           return json(200, {
             app: 'SlotForgeTrackBuilder',
             storageEngine: store.engine || 'json',
-            version: require('./integration.js').VERSION,
+            version: require('./integration.ts').VERSION,
             instanceId,
             buildId: options.buildId || null,
           });
@@ -70,7 +70,7 @@ function createHandler(directory, options = {}) {
           return json(200, {
             storage: 'disk',
             storageEngine: store.engine || 'json',
-            version: require('./integration.js').VERSION,
+            version: require('./integration.ts').VERSION,
             instanceId,
             dataDirectory: store.directory,
             token,

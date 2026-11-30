@@ -1,8 +1,8 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
-  I = require('./integration.js'),
-  CP = require('./custom-packs.js'),
+  F = require('./core.ts'),
+  I = require('./integration.ts'),
+  CP = require('./custom-packs.ts'),
   PL = F.PlasticLanes;
 const straight = { type: 'straight', lengthMm: 600, widthMm: 400, laneCount: 4, laneSpacingMm: 90 },
   curve = { type: 'curve', innerRadiusMm: 400, angleDeg: 180, widthMm: 400, laneCount: 4, laneSpacingMm: 90 };

@@ -1,7 +1,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
-  C = require('./piece-colours.js');
+  F = require('./core.ts'),
+  C = require('./piece-colours.ts');
 const d = (id, type, size, extra = {}) =>
   F.validateDefinition({
     id,

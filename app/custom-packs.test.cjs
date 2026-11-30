@@ -1,7 +1,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  C = require('./custom-packs.js'),
-  F = require('./core.js');
+  C = require('./custom-packs.ts'),
+  F = require('./core.ts');
 const piece = (id, type = 'straight') =>
   F.validateDefinition({
     id: 'custom:' + id,

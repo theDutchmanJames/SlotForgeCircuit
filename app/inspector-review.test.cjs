@@ -3,7 +3,7 @@ const test = require('node:test'),
   fs = require('node:fs'),
   vm = require('node:vm');
 test('Timing folder warns about a removed timing piece and recovers when undo restores it', () => {
-  const source = fs.readFileSync(require.resolve('./app.js'), 'utf8'),
+  const source = require('./test-source.cjs').appSource('app.ts'),
     code = require('./test-source.cjs').functionSource(source, 'updateTimingControls'),
     fields = new Map(),
     el = id => {

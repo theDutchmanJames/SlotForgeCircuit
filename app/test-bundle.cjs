@@ -2,10 +2,10 @@
 // Test helper: an app module bundled into a plain script, for tests that run a whole module in a
 // node:vm sandbox with stand-in browser globals (fetch, document, window …). Each run gets a fresh
 // copy of the module and its imports, as a page load would.
-//   vm.runInNewContext(script('local-workspace.js', 'LocalWorkspace'), context)
+//   vm.runInNewContext(script('local-workspace.ts', 'LocalWorkspace'), context)
 //   context.LocalWorkspace  -> the module's default export, or its named exports when it has none
 // `globals` swaps imported modules for objects the sandbox provides, so a test can stand in for them:
-//   script('local-workspace.js', 'LocalWorkspace', { './storage-upgrade.js': 'StorageUpgrade' })
+//   script('local-workspace.ts', 'LocalWorkspace', { './storage-upgrade.ts': 'StorageUpgrade' })
 //   imports storage-upgrade.js as the sandbox's own StorageUpgrade (an empty object when it has none).
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');

@@ -1,6 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  U = require('./units.js');
+  U = require('./units.ts');
 
 test('Imperial readouts convert millimetres, metres, sizes, ranges and speeds', () => {
   const cases = {

@@ -4,9 +4,9 @@ const test = require('node:test'),
   os = require('node:os'),
   path = require('node:path'),
   { DiskStore } = require('./disk-store.cjs'),
-  F = require('./core.js'),
-  I = require('./integration.js'),
-  A = require('./freeform-tools.js');
+  F = require('./core.ts'),
+  I = require('./integration.ts'),
+  A = require('./freeform-tools.ts');
 test('planning tools and continuous FreeForm spacing survive SQLite library reopen and workspace backups', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-design-tools-'));
   let store;

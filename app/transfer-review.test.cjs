@@ -3,7 +3,7 @@ const test = require('node:test'),
   fs = require('node:fs'),
   path = require('node:path'),
   vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+const source = require('./test-source.cjs').appSource('app.ts');
 const { functionSource, statementSource } = require('./test-source.cjs');
 const oneLine = name => functionSource(source, name);
 function node() {

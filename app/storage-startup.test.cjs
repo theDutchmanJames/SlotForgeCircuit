@@ -8,7 +8,7 @@ const { DiskStore } = require('./disk-store.cjs'),
   { DiskStore: Legacy } = require('./legacy-disk-store.cjs'),
   { createStorageStartup } = require('./storage-startup.cjs'),
   { createHandler } = require('./serve.cjs'),
-  I = require('./integration.js');
+  I = require('./integration.ts');
 async function fixture(t, { invalid = false } = {}) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-visible-upgrade-'));
   let server;

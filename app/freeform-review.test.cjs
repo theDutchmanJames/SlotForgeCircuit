@@ -1,11 +1,11 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const F = require('./core.js'),
+const F = require('./core.ts'),
   FF = F.FreeForm,
   R = F.Routed,
-  C = require('./routed-checks.js'),
-  I = require('./integration.js'),
-  CAD = require('./cad-export.js');
+  C = require('./routed-checks.ts'),
+  I = require('./integration.ts'),
+  CAD = require('./cad-export.ts');
 const settings = (n = 1, extra = {}) =>
   R.settings({ ...R.defaults, laneCount: n, constructionMode: 'table', ...extra });
 const elevation = (start, end = start) => ({

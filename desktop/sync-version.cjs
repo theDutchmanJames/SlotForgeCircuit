@@ -8,7 +8,7 @@ const path = require('node:path');
 function sync() {
   const file = path.join(__dirname, '..', 'package.json');
   const text = fs.readFileSync(file, 'utf8');
-  const version = require('../app/integration.js').VERSION;
+  const version = require('../app/integration.ts').VERSION;
   const current = JSON.parse(text).version;
   if (current === version) return { version, changed: false };
   fs.writeFileSync(file, text.replace(/("version"\s*:\s*")[^"]*(")/, `$1${version}$2`));

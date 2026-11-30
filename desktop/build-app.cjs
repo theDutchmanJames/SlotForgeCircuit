@@ -12,8 +12,8 @@ const esbuild = require('esbuild');
 const app = path.resolve(__dirname, '..', 'app');
 const options = {
   entryPoints: [
-    { in: path.join(app, 'theme.js'), out: 'theme.bundle' },
-    { in: path.join(app, 'main.js'), out: 'circuit.bundle' },
+    { in: path.join(app, 'theme.ts'), out: 'theme.bundle' },
+    { in: path.join(app, 'main.ts'), out: 'circuit.bundle' },
   ],
   outdir: app,
   bundle: true,

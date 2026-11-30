@@ -1,10 +1,10 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
-  R = require('./routed.js'),
-  C = require('./routed-checks.js'),
-  I = require('./integration.js'),
-  X = require('./track-exports.js');
+  F = require('./core.ts'),
+  R = require('./routed.ts'),
+  C = require('./routed-checks.ts'),
+  I = require('./integration.ts'),
+  X = require('./track-exports.ts');
 const close = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `${a} != ${b}`);
 function oval(profile = {}) {
   const s = R.settings({ ...R.defaults, ...profile }),

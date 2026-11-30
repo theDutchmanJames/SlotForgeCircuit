@@ -2,9 +2,9 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   vm = require('node:vm'),
-  CP = require('./custom-packs.js'),
-  F = require('./core.js'),
-  I = require('./integration.js');
+  CP = require('./custom-packs.ts'),
+  F = require('./core.ts'),
+  I = require('./integration.ts');
 function library() {
   const d = F.Routed.definition(F.Routed.settings(), { type: 'straight', lengthMm: 900 }),
     first = CP.addRouted(CP.empty(), d, { packName: 'Routed pieces' }),
@@ -70,7 +70,7 @@ test('Tracks embed their definitions and stay importable after the source piece 
   assert.equal(imported.pieces.length, 1);
 });
 test('Deletion commits only after successful storage and keeps definitions for builder undo', async () => {
-  const source = fs.readFileSync(require.resolve('./app.js'), 'utf8'),
+  const source = require('./test-source.cjs').appSource('app.ts'),
     code =
       source.slice(
         source.indexOf('function writeBrowserPacks('),
@@ -157,7 +157,7 @@ function deletionContext({ disk = false, stored = 'before', renderError = false 
         });
       return nodes.get(id);
     };
-  const source = fs.readFileSync(require.resolve('./app.js'), 'utf8'),
+  const source = require('./test-source.cjs').appSource('app.ts'),
     code =
       source.slice(
         source.indexOf('function writeBrowserPacks('),

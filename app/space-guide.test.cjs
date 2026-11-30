@@ -2,10 +2,10 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path'),
-  F = require('./core.js'),
-  I = require('./integration.js'),
-  D = require('./design-library.js'),
-  X = require('./track-exports.js');
+  F = require('./core.ts'),
+  I = require('./integration.ts'),
+  D = require('./design-library.ts'),
+  X = require('./track-exports.ts');
 const guide = () => ({ x: -300, y: 250, lengthMm: 3000, widthMm: 1500, locked: false });
 const fixture = () =>
   JSON.parse(

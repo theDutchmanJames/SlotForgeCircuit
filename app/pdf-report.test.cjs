@@ -3,9 +3,9 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path'),
-  P = require('./pdf-report.js'),
-  D = require('./track-drawing.js'),
-  I = require('./integration.js');
+  P = require('./pdf-report.ts'),
+  D = require('./track-drawing.ts'),
+  I = require('./integration.ts');
 const fixture = () =>
   JSON.parse(
     fs.readFileSync(
@@ -38,7 +38,7 @@ function media(result) {
   return [Number(m[1]), Number(m[2])];
 }
 test('FreeForm reports render closed circuits and unfinished drafts with the actual table', () => {
-  const F = require('./core.js'),
+  const F = require('./core.ts'),
     s = F.Routed.settings({ laneCount: 4, constructionMode: 'table' });
   for (const model of [
     F.FreeForm.oval(s),
@@ -163,7 +163,7 @@ test('Height-aware PDF exports preserve the source and paginate bridge notes', (
 });
 
 test('Invalid FreeForm PDF inventory labels unavailable lengths instead of zero millimetres', () => {
-  const F = require('./core.js'),
+  const F = require('./core.ts'),
     loaded = globalThis.jspdf,
     ActualPDF = loaded.jsPDF,
     texts = [];

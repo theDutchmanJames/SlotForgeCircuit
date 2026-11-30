@@ -1,12 +1,12 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   R = F.Routed,
   S = R.Spline,
-  I = require('./integration.js'),
-  CP = require('./custom-packs.js'),
-  CAD = require('./cad-export.js'),
-  C = require('./routed-checks.js');
+  I = require('./integration.ts'),
+  CP = require('./custom-packs.ts'),
+  CAD = require('./cad-export.ts'),
+  C = require('./routed-checks.ts');
 const near = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
 function section(overrides = {}, shape = null, profile = {}) {
   const s = R.settings({ ...R.defaults, laneCount: 4, innerClearanceMm: 50, outerClearanceMm: 75, ...profile });

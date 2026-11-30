@@ -4,8 +4,8 @@ const test = require('node:test'),
   path = require('node:path'),
   os = require('node:os'),
   { DiskStore, home } = require('./disk-store.cjs'),
-  I = require('./integration.js'),
-  CP = require('./custom-packs.js');
+  I = require('./integration.ts'),
+  CP = require('./custom-packs.ts');
 async function fixture() {
   return I.prepare(
     JSON.parse(

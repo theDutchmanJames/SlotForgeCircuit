@@ -1,8 +1,8 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   R = F.Routed,
-  C = require('./cad-export.js');
+  C = require('./cad-export.ts');
 const circular = () =>
   structuredClone(require('../integration/slotforge-timing/routed-examples/closed-routed-oval.slotforge.json'));
 const flowing = () =>
@@ -507,8 +507,8 @@ test('The figure eight exports spot heights: the bridge pass is above the lower 
   assert.ok(model.messages.some(m => m.includes('XY projection') && m.includes('SlotForge Foundry')));
 });
 test('Spot heights follow the road surface within 0.5 mm when interpolated between neighbours', () => {
-  const F = require('./core.js'),
-    X = require('./track-exports.js'),
+  const F = require('./core.ts'),
+    X = require('./track-exports.ts'),
     built = X.build(example('figure-eight-with-bridge')),
     heights = C.build(example('figure-eight-with-bridge')).heights,
     road = built.pieces.find(p => built.definitions[p.definitionId].parameters.type === 'freeform'),

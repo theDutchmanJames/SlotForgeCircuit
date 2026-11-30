@@ -1,12 +1,12 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
-  F = require('./core.js'),
+  F = require('./core.ts'),
   R = F.Routed,
   T = R.Table,
   FF = F.FreeForm,
-  I = require('./integration.js'),
-  CAD = require('./cad-export.js'),
-  C = require('./routed-checks.js');
+  I = require('./integration.ts'),
+  CAD = require('./cad-export.ts'),
+  C = require('./routed-checks.ts');
 const profile = (n = 4) => R.settings({ ...R.defaults, laneCount: n, constructionMode: 'table' }),
   table = (corner = 'top-right') =>
     F.validateSpaceGuide({

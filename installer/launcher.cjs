@@ -92,7 +92,7 @@ async function launch(home, { port = 8173, open = true, browserOpener = openBrow
   await fs.access(path.join(app, '.ready.json'));
   const { DiskStore } = require(path.join(app, 'app/disk-store.cjs')),
     { createHandler } = require(path.join(app, 'app/serve.cjs')),
-    I = require(path.join(app, 'app/integration.js')),
+    I = require(path.join(app, 'app/integration.ts')),
     store = new DiskStore(path.join(home, 'data')),
     instanceId = crypto.createHash('sha256').update(store.directory).digest('hex');
   // Check the launcher's candidate ports before touching/migrating saved data.

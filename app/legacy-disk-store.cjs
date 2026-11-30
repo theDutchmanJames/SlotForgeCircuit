@@ -4,9 +4,9 @@ const fs = require('node:fs/promises'),
   path = require('node:path'),
   os = require('node:os'),
   crypto = require('node:crypto'),
-  I = require('./integration.js'),
-  CP = require('./custom-packs.js'),
-  DL = require('./design-library.js');
+  I = require('./integration.ts'),
+  CP = require('./custom-packs.ts'),
+  DL = require('./design-library.ts');
 const NO_WRITE = Symbol('no-write'),
   MAX = 50 * 1024 * 1024,
   clone = x => structuredClone(x),

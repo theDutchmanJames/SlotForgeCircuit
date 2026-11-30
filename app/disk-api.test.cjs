@@ -67,7 +67,7 @@ test('Data directory is not exposed as static files and encoded API paths are on
 });
 test('Current-drawing API preserves the editor revision baseline separately from the layout contract', async t => {
   const { request } = await setup(t),
-    data = require('./integration.js').prepare(
+    data = require('./integration.ts').prepare(
       JSON.parse(
         await fs.readFile(
           path.join(__dirname, '../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json')
@@ -92,7 +92,7 @@ test('Current-drawing API preserves the editor revision baseline separately from
 
 test('Library page, summary and preview APIs are authenticated, bounded and omit full layouts', async t => {
   const { origin, request, store } = await setup(t),
-    raw = require('./integration.js').prepare(
+    raw = require('./integration.ts').prepare(
       require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json')
     ),
     saved = await store.putDesign(raw, null);
@@ -116,7 +116,7 @@ test('Library page, summary and preview APIs are authenticated, bounded and omit
 
 test('Track Library star and Bin APIs need the app session and work end to end', async t => {
   const { origin, request, store } = await setup(t),
-    raw = require('./integration.js').prepare(
+    raw = require('./integration.ts').prepare(
       require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json')
     ),
     saved = await store.putDesign(raw, null);

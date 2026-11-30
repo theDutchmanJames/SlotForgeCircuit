@@ -3,7 +3,7 @@ const test = require('node:test'),
   fs = require('node:fs'),
   vm = require('node:vm');
 test('Rejected FreeForm edits leave Undo and Redo histories unchanged', () => {
-  const source = fs.readFileSync(require.resolve('./freeform-editor.js'), 'utf8'),
+  const source = require('./test-source.cjs').appSource('freeform-editor.ts'),
     fn = source.slice(source.indexOf(' function act('), source.indexOf(' function refs('));
   const state = { value: 1, history: ['older'], future: ['redo'], message: null };
   const context = {
@@ -35,7 +35,7 @@ test('Rejected FreeForm edits leave Undo and Redo histories unchanged', () => {
 });
 
 test('Returning to FreeForm follows changed builder tracks only when the draft is clean', () => {
-  const source = fs.readFileSync(require.resolve('./freeform-editor.js'), 'utf8'),
+  const source = require('./test-source.cjs').appSource('freeform-editor.ts'),
     fn = source.slice(source.indexOf(' function enter('), source.indexOf(' function launch('));
   for (const changed of [false, true])
     for (const dirty of [false, true]) {
@@ -71,7 +71,7 @@ test('Returning to FreeForm follows changed builder tracks only when the draft i
 });
 
 test('Late library lookup cannot overwrite a newer Save dialog or a closed one', async () => {
-  const source = fs.readFileSync(require.resolve('./app.js'), 'utf8'),
+  const source = require('./test-source.cjs').appSource('app.ts'),
     fn = source.slice(source.indexOf('async function openDesignSave('), source.indexOf('async function saveDesign('));
   const elements = new Map(),
     get = id => {

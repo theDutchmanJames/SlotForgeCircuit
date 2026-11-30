@@ -2,10 +2,10 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path'),
-  F = require('./core.js'),
-  I = require('./integration.js'),
-  X = require('./track-exports.js'),
-  C = require('./custom-packs.js');
+  F = require('./core.ts'),
+  I = require('./integration.ts'),
+  X = require('./track-exports.ts'),
+  C = require('./custom-packs.ts');
 const hybrid = JSON.parse(fs.readFileSync(path.join(__dirname, '../track-packs/carrera-hybrid/pack.json'), 'utf8'));
 const image =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';

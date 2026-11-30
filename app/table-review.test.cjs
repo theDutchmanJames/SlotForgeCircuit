@@ -2,9 +2,9 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   vm = require('node:vm'),
-  T = require('./table-shape.js');
+  T = require('./table-shape.ts');
 function scaleHarness(mode = 'boards', locked = false) {
-  const source = fs.readFileSync(require.resolve('./table-shape-editor.js'), 'utf8'),
+  const source = require('./test-source.cjs').appSource('table-shape-editor.ts'),
     code = source.slice(source.indexOf(' function scale('), source.indexOf(' function open('));
   const fields = {
       shape: { value: mode },
@@ -56,7 +56,7 @@ test('Visible board scaling respects locks and changes every physical dimension 
   for (const factor of [0, -1, NaN, Infinity]) assert.throws(() => h.scale(factor));
 });
 test('Rejected Table Designer save leaves board state and undo history unchanged', () => {
-  const source = fs.readFileSync(require.resolve('./table-designer.js'), 'utf8'),
+  const source = require('./test-source.cjs').appSource('table-designer.ts'),
     start = source.indexOf('save: () => {'),
     body = source.indexOf('{', start),
     code =
@@ -99,7 +99,7 @@ test('Rejected Table Designer save leaves board state and undo history unchanged
   assert.equal(state.closed, true);
 });
 test('Closing or reopening the CAD dialog cancels pending panel exports without corrupting new dialog controls', async () => {
-  const source = fs.readFileSync(require.resolve('./cad-export-ui.js'), 'utf8'),
+  const source = require('./test-source.cjs').appSource('cad-export-ui.ts'),
     code = source.slice(
       source.indexOf(' async function allPanels('),
       source.indexOf(" dialog.addEventListener('close'")

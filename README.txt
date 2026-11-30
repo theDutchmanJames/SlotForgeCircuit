@@ -1,10 +1,15 @@
-SlotForge Circuit — editor iteration (v0.6.0)
+SlotForge Circuit — editor iteration (v0.7.0)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.7.0 — REBUILT IN TYPESCRIPT
+Circuit's code moved to TypeScript, which checks every value as it builds.
+Nothing changes on screen and saved tracks open as before. Fixed: catalogue
+pieces on a reopened track no longer show as "not used" in Track Packs.
 
 NEW IN v0.6.0 — POWER TAPS
 Mark the power base and extra feed wires on the track. Circuit checks every

@@ -1,8 +1,11 @@
+// @ts-check
 // Power panel in the Track Builder inspector, and the power marks drawn on the track.
 // The calculations live in power.js (TrackPower); this file only shows them and edits the marks.
 (function (root) {
   'use strict';
-  const $ = id => document.getElementById(id);
+  const $ = /** @type {<K extends string>(id: K) => SF.ById<K>} */ (
+    id => /** @type {any} */ (document.getElementById(id))
+  );
   const P = root.TrackPower;
   const esc = s =>
     String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -53,7 +56,7 @@
         s = host.power(),
         sel = host.selected();
       // Redrawing the panel keeps the field you are typing in, and the open test sheet.
-      const active = document.activeElement,
+      const active = /** @type {HTMLElement} */ (document.activeElement),
         keep = body.contains(active)
           ? active.id
             ? '#' + active.id
@@ -61,8 +64,8 @@
               ? `[data-lane="${active.dataset.lane}"][data-point="${active.dataset.point}"]`
               : null
           : null,
-        sheetOpen = $('power-test')?.open,
-        limitsOpen = $('power-limits')?.open;
+        sheetOpen = /** @type {HTMLDetailsElement} */ ($('power-test'))?.open,
+        limitsOpen = /** @type {HTMLDetailsElement} */ ($('power-limits'))?.open;
       badge.textContent =
         a.state === 'problems'
           ? a.problems.length + ' too long'
@@ -142,9 +145,9 @@
           should stay within 1 V of the power base while a car is running (BSCRA track standard).</p>
         </details>`;
       wire(a);
-      if (sheetOpen && $('power-test')) $('power-test').open = true;
-      if (limitsOpen && $('power-limits')) $('power-limits').open = true;
-      if (keep) body.querySelector(keep)?.focus({ preventScroll: true });
+      if (sheetOpen && $('power-test')) /** @type {HTMLDetailsElement} */ ($('power-test')).open = true;
+      if (limitsOpen && $('power-limits')) /** @type {HTMLDetailsElement} */ ($('power-limits')).open = true;
+      if (keep) /** @type {HTMLElement} */ (body.querySelector(keep))?.focus({ preventScroll: true });
     }
 
     function sheet(a, s) {
@@ -210,20 +213,20 @@
         });
       for (const id of ['power-metres', 'power-joints']) if ($(id)) $(id).onchange = setRules;
       $('power-print') && ($('power-print').onclick = () => host.print());
-      body
-        .querySelectorAll('[data-remove]')
-        .forEach(
-          b => (b.onclick = () => host.update(P.mark(host.power(), b.dataset.remove, null), 'Power mark removed.'))
-        );
-      body.querySelectorAll('[data-focus]').forEach(b => (b.onclick = () => host.focus([b.dataset.focus])));
-      body.querySelectorAll('[data-stretch]').forEach(
+      /** @type {NodeListOf<HTMLElement>} */ (body.querySelectorAll('[data-remove]')).forEach(
+        b => (b.onclick = () => host.update(P.mark(host.power(), b.dataset.remove, null), 'Power mark removed.'))
+      );
+      /** @type {NodeListOf<HTMLElement>} */ (body.querySelectorAll('[data-focus]')).forEach(
+        b => (b.onclick = () => host.focus([b.dataset.focus]))
+      );
+      /** @type {NodeListOf<HTMLElement>} */ (body.querySelectorAll('[data-stretch]')).forEach(
         b =>
           (b.onclick = () => {
             const x = a.stretches.find(x => x.from.pieceId === b.dataset.stretch);
             host.focus([x.from.pieceId, x.to.pieceId, x.test.pieceId]);
           })
       );
-      body.querySelectorAll('.power-sheet input').forEach(
+      /** @type {NodeListOf<HTMLInputElement>} */ (body.querySelectorAll('.power-sheet input')).forEach(
         input =>
           (input.onchange = () => {
             const v = number(input);

@@ -1,3 +1,4 @@
+// @ts-check
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./core.js'));
   else root.CustomPacks = factory(root.Forge);
@@ -162,6 +163,11 @@
       pieces: pack.pieces.filter(d => d.parameters).map(d => ({ ...definition(validatePiece(d)), pack: pack.name })),
     };
   }
+  /**
+   * @param {any} library
+   * @param {any} raw
+   * @param {{ packId?: string, packName?: string, flip?: boolean }} [options]
+   */
   function addRouted(library, raw, { packId, packName = 'My routed sections', flip = false } = {}) {
     const next = read(serialize(library));
     if (!raw?.parameters?.routed) throw Error('Choose a routed section to save.');

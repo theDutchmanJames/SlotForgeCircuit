@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   function init(h) {
@@ -293,7 +294,7 @@
       if (!Number.isInteger(count) || count < 1 || count > 8) return;
       for (let i = 1; i <= count; i++) {
         const o = document.createElement('option');
-        o.value = i;
+        o.value = String(i);
         o.textContent = 'Lane ' + i;
         $('ff-reference').append(o);
       }
@@ -1241,7 +1242,7 @@
       { passive: false }
     );
     dialog.addEventListener('keydown', e => {
-      if (e.target.closest('input,select,textarea,button,summary')) return;
+      if (/** @type {Element} */ (e.target).closest('input,select,textarea,button,summary')) return;
       if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         const key = e.key.toLowerCase();
         const tool = { d: 'draw', e: 'edit', i: 'insert' }[key];
@@ -1372,7 +1373,7 @@
       }
       const toolbar = dialog.querySelector('.ff-toolbar');
       toolbar.append($('ff-snap'));
-      const menu = dialog.querySelector('.ff-design-menu');
+      const menu = /** @type {HTMLDetailsElement} */ (dialog.querySelector('.ff-design-menu'));
       if (menu) {
         toolbar.append(menu);
         const summaryEl = menu.querySelector('summary');
@@ -1412,7 +1413,7 @@
       const legend = dialog.querySelector('.ff-curvature-legend');
       if (legend) dialog.querySelector('.ff-stage').append(legend);
       $('ff-start-reference').onclick = () =>
-        [...dialog.querySelectorAll('.ff-design-menu button')]
+        [.../** @type {NodeListOf<HTMLButtonElement>} */ (dialog.querySelectorAll('.ff-design-menu button'))]
           .find(b => /Reference image/.test(b.textContent))
           ?.click();
     }
@@ -1554,7 +1555,7 @@
         </div>`;
       stage.append(bar, drawer);
       bar.onclick = e => {
-        const b = e.target.closest('[data-step]');
+        const b = /** @type {HTMLElement} */ (/** @type {Element} */ (e.target).closest('[data-step]'));
         if (b) goStep(b.dataset.step);
       };
       $('ffd-back').onclick = () => goStep(guide.steps[Math.max(0, stepIndex() - 1)][0]);

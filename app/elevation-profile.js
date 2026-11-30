@@ -1,3 +1,4 @@
+// @ts-check
 // Side view of a lane: track height against distance along the lap.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./elevation.js'));

@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   function init(h) {
@@ -109,11 +110,11 @@
         for (const [i, port] of ports.entries()) {
           const label = document.createElementNS(ns, 'text');
           label.setAttribute('x', port.position[0]);
-          label.setAttribute('y', port.position[1] - 10 * u);
-          label.setAttribute('font-size', 12 * u);
+          label.setAttribute('y', String(port.position[1] - 10 * u));
+          label.setAttribute('font-size', String(12 * u));
           label.setAttribute('fill', 'var(--ink)');
           label.setAttribute('stroke', 'var(--panel)');
-          label.setAttribute('stroke-width', 3 * u);
+          label.setAttribute('stroke-width', String(3 * u));
           label.setAttribute('paint-order', 'stroke');
           label.textContent = (i ? 'B' : 'A') + ': ' + port.heightMm + ' mm';
           layer.append(label);
@@ -123,10 +124,10 @@
         const dot = document.createElementNS(ns, 'circle');
         dot.setAttribute('cx', issue.point[0]);
         dot.setAttribute('cy', issue.point[1]);
-        dot.setAttribute('r', 8 * u);
+        dot.setAttribute('r', String(8 * u));
         dot.setAttribute('fill', 'none');
         dot.setAttribute('stroke', issue.code === 'overpass' ? '#238447' : '#d44848');
-        dot.setAttribute('stroke-width', 2 * u);
+        dot.setAttribute('stroke-width', String(2 * u));
         layer.append(dot);
       }
     }

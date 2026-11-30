@@ -1,3 +1,4 @@
+// @ts-check
 // Colour validation and preferences following SlotForge Timing's App Theme.
 // Preset colours remain in slotforge-reference.css.
 (function (root, factory) {

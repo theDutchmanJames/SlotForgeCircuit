@@ -1,3 +1,4 @@
+// @ts-check
 // Loads the PDF library and its fonts (about 2 MB) the first time a PDF is made,
 // instead of on every start. PDF reports and panel assembly sheets call load() first.
 (function (root) {

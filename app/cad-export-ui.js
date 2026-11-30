@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   function init(host) {

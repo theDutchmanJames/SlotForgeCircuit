@@ -1,3 +1,4 @@
+// @ts-check
 // "A new version is available" in the desktop app. Circuit checks once when it starts; when a
 // newer version is published, a window shows it with the short What's new of the release, and
 // Skip or Download. Download saves the file that matches this copy (installer or portable app,
@@ -9,6 +10,7 @@
   const desktop = root.slotforgeDesktop;
   let state = null;
   let card = null;
+  /** @type {(text: string, error?: boolean) => void} */
   let say = () => {};
   let loading = null;
   let app = 'Circuit'; // the app's name in the words below
@@ -53,12 +55,12 @@
 
   // ---------------------------------------------------------------- the window
 
-  const dialog = () => document.getElementById('update-dialog');
+  const dialog = () => /** @type {HTMLDialogElement} */ (document.getElementById('update-dialog'));
 
   function ensureDialog() {
     let d = dialog();
     if (d) return d;
-    d = el('dialog', { id: 'update-dialog', className: 'update-dialog' });
+    d = /** @type {HTMLDialogElement} */ (el('dialog', { id: 'update-dialog', className: 'update-dialog' }));
     d.setAttribute('aria-labelledby', 'update-dialog-title');
     d.dataset.units = 'raw';
     d.addEventListener('close', () => state?.latest && dismissed.add(state.latest.version));
@@ -108,7 +110,7 @@
     // While downloading only the bar and its words change, so the focus stays on Cancel.
     const key = `${v}:${phase}`;
     if (phase === 'downloading' && d.dataset.rendered === key) {
-      const bar = d.querySelector('.update-progress progress');
+      const bar = /** @type {HTMLProgressElement} */ (d.querySelector('.update-progress progress'));
       bar.max = dl.total || 1;
       bar.value = dl.received || 0;
       d.querySelector('.update-progress span').textContent =
@@ -349,6 +351,9 @@
   }
 
   // appName: the app's name in the window ("Circuit"); keeps: what an update leaves alone.
+  /**
+   * @param {{ settings?: HTMLElement, before?: Node, say?: (text: string, error?: boolean) => void, appName?: string, keeps?: string }} [options]
+   */
   function start({ settings, before, say: message, appName, keeps } = {}) {
     if (!desktop?.updateCheck) return;
     say = message || say;

@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   const F = root.Forge,

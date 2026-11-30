@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   let mode = 'browser',
@@ -34,9 +35,7 @@
       throw Error('The local app returned an invalid response. Reload through its launcher.');
     }
     if (!response.ok) {
-      const error = Error(data?.error || 'Local disk request failed.');
-      error.status = response.status;
-      throw error;
+      throw Object.assign(Error(data?.error || 'Local disk request failed.'), { status: response.status });
     }
     return data;
   }

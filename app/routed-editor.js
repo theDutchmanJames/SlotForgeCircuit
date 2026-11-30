@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   function init(h) {
@@ -6,6 +7,7 @@
       C = root.RoutedChecks,
       $ = id => document.getElementById(id),
       G = F.G;
+    /** @type {[string, string, number, number, number][]} */
     const fields = [
       ['laneCount', 'Lanes', 1, 8, 1],
       ['laneSpacingMm', 'Slot spacing · mm', 10, 300, 0.1],

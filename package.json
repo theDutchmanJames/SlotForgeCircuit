@@ -11,6 +11,7 @@
     "start": "electron .",
     "start:portable": "electron . --portable-data-dir=.qa/portable",
     "test": "node desktop/run-tests.cjs",
+    "typecheck": "node desktop/dom-types.cjs --check && tsc -p jsconfig.json",
     "test:desktop": "node desktop/smoke.cjs",
     "format": "prettier --write \"app/*.{js,cjs,css,html}\" \"desktop/*.cjs\" \"installer/*.cjs\" \"track-packs/tools/*.cjs\" \"track-packs/custom-library.js\"",
     "format:check": "prettier --check \"app/*.{js,cjs,css,html}\" \"desktop/*.cjs\" \"installer/*.cjs\" \"track-packs/tools/*.cjs\" \"track-packs/custom-library.js\"",
@@ -24,9 +25,11 @@
     "test:monkey": "node desktop/monkey-runner.cjs"
   },
   "devDependencies": {
+    "@types/node": "24.19.4",
     "electron": "45.1.0",
     "electron-builder": "26.18.1",
-    "prettier": "3.6.2"
+    "prettier": "3.6.2",
+    "typescript": "7.0.2"
   },
   "build": {
     "appId": "nl.slotforge.circuit",
@@ -53,6 +56,7 @@
       "app/**/*",
       "!app/**/*.test.cjs",
       "!app/test-source.cjs",
+      "!app/**/*.d.ts",
       "!app/*.png",
       "app/icon.png",
       "!app/package-files.json",

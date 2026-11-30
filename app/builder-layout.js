@@ -1,3 +1,4 @@
+// @ts-check
 // Builder layout: rearranges the Track Builder once the app has built it.
 //  - Tools menu: the planning tools as one grouped menu in the top bar (Check, Measure, Plan …).
 //  - Inspector rail: the right sidebar as a column of pictures with one section at a time.
@@ -5,7 +6,9 @@
 // The existing elements are moved, not rebuilt, so the code that fills them keeps working.
 (function (root) {
   'use strict';
-  const $ = id => document.getElementById(id);
+  const $ = /** @type {<K extends string>(id: K) => SF.ById<K>} */ (
+    id => /** @type {any} */ (document.getElementById(id))
+  );
   const ICONS = {
     pointer: '<path d="M6 3l12 9-5 1 3 6-3 1-3-6-4 4z"/>',
     sheet: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
@@ -38,6 +41,7 @@
 
   // ---------------------------------------------------------------- Tools menu
 
+  /** @type {[string, string[]][]} */
   const GROUPS = [
     ['Check', ['Find problems…', 'Gap assistant…', 'Car clearance envelope…', 'Curvature colours']],
     ['Measure', ['Measure distance / angle', 'Saved measurements…']],
@@ -68,7 +72,11 @@
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-labelledby', 'tools-menu-button');
     menu.hidden = true;
-    const all = [...document.querySelectorAll('#planning-tools button, .selection-tools button')];
+    const all = [
+      .../** @type {NodeListOf<HTMLButtonElement>} */ (
+        document.querySelectorAll('#planning-tools button, .selection-tools button')
+      ),
+    ];
     const find = text => all.find(b => b.textContent.trim() === text);
     for (const [label, names] of GROUPS) {
       const found = names.map(find).filter(Boolean);
@@ -98,7 +106,7 @@
     tools.append(anchor);
     // Choosing an item closes the menu (the tools open their own windows or modes).
     menu.addEventListener('click', e => {
-      if (e.target.closest('[role="menuitem"]')) {
+      if (/** @type {Element} */ (e.target).closest('[role="menuitem"]')) {
         menu.hidden = true;
         button.setAttribute('aria-expanded', 'false');
       }
@@ -192,7 +200,7 @@
       new MutationObserver(followRouted).observe(routed.el, { attributes: true, attributeFilter: ['hidden'] });
     // In the rail a section is always open: its folder heading is a title, not a switch.
     insp.addEventListener('click', e => {
-      const summary = e.target.closest('summary');
+      const summary = /** @type {Element} */ (e.target).closest('summary');
       if (summary && summary.parentElement.matches('.inspector-folder')) e.preventDefault();
     });
 

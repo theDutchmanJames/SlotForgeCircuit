@@ -1,3 +1,4 @@
+// @ts-check
 // One dialog family: every window gets the same anatomy, whatever its markup.
 //   Head: an icon tile, a small label (eyebrow) above the title, and ×.
 //   Body: what the window is about.
@@ -122,7 +123,8 @@
     // Windows made later by other modules (the CAD window, for example) join when they appear.
     new MutationObserver(records => {
       for (const r of records)
-        for (const n of r.addedNodes) if (n.nodeType === 1 && n.tagName === 'DIALOG' && FAMILY[n.id]) arrange(n);
+        for (const n of /** @type {NodeListOf<HTMLElement>} */ (r.addedNodes))
+          if (n.nodeType === 1 && n.tagName === 'DIALOG' && FAMILY[n.id]) arrange(n);
     }).observe(document.body, { childList: true });
   }
   root.DialogFamily = { apply, watch, arrange, FAMILY };

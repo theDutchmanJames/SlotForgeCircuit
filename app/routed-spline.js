@@ -1,3 +1,4 @@
+// @ts-check
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.RoutedSpline = factory();
@@ -129,10 +130,10 @@
             : kind === 'conductor'
               ? `The conductor beside Lane ${lane} pinches or folds inside this bend. Widen the curve or reduce lane spacing; tabletop routing still needs room for the slot and conductor.`
               : `The piece edge beyond Lane ${lane} pinches or folds: the slot radius there is ${slotRadiusMm.toFixed(1)} mm, but that edge clearance is ${clearanceMm} mm. Widen the curve, shorten this clearance, or choose Tabletop routing if this section belongs to one continuous board.`;
-      const error = Error(message);
-      error.code = 'ROUTED_OFFSET_FOLD';
-      error.fold = { ...worst, lane, clearanceMm, slotRadiusMm, kind };
-      throw error;
+      throw Object.assign(Error(message), {
+        code: 'ROUTED_OFFSET_FOLD',
+        fold: { ...worst, lane, clearanceMm, slotRadiusMm, kind },
+      });
     }
     const out = [at(0)];
     function split(a, b, depth) {

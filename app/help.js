@@ -1,3 +1,4 @@
+// @ts-check
 // First-run welcome and the keyboard shortcut overview (press ? anywhere).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -107,9 +108,9 @@
               class: 'btn help-chip',
               type: 'button',
               onclick: () => {
-                document
-                  .querySelectorAll('dialog.help-dialog[open], dialog.welcome-dialog[open]')
-                  .forEach(x => x.close());
+                /** @type {NodeListOf<HTMLDialogElement>} */ (
+                  document.querySelectorAll('dialog.help-dialog[open], dialog.welcome-dialog[open]')
+                ).forEach(x => x.close());
                 go();
               },
             },
@@ -292,7 +293,7 @@
   if (typeof document !== 'undefined')
     document.addEventListener('keydown', e => {
       if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target.closest?.('input, select, textarea, [contenteditable="true"]')) return;
+      if (/** @type {Element} */ (e.target).closest?.('input, select, textarea, [contenteditable="true"]')) return;
       if (document.querySelector('dialog[open]:not(#shortcut-dialog)')) return;
       e.preventDefault();
       shortcuts();

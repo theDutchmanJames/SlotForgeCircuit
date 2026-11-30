@@ -1,3 +1,4 @@
+// @ts-check
 (function (root, factory) {
   if (typeof module === 'object' && module.exports)
     module.exports = factory(
@@ -37,6 +38,11 @@
   function direction(a, t) {
     return wrap(t.angle + (t.flip ? -a : a));
   }
+  /**
+   * A new placed piece for a definition, at (x, y) with no rotation.
+   * @param {{ id: string }} def
+   * @returns {SF.PlacedPiece}
+   */
   function pose(def, x = 0, y = 0) {
     return { id: uid(), definitionId: def.id, x, y, angle: 0, flip: false };
   }
@@ -676,6 +682,7 @@
     };
     base.planningConnectors = g.connectors.map(c => {
       const normal = rad(c.outwardAngleDeg + 90),
+        /** @type {SF.Point} */
         edge = [c.position[0] + Math.cos(normal) * q.widthMm, c.position[1] + Math.sin(normal) * q.widthMm];
       return {
         position: map(c.position),

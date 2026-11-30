@@ -1,3 +1,4 @@
+// @ts-check
 (function (root, factory) {
   if (typeof module === 'object' && module.exports)
     module.exports = factory(require('./routed.js'), require('./elevation.js'));
@@ -228,6 +229,7 @@
     a.out = sub(q[0], a.p);
     b.in = sub(q[2], b.p);
     a.mode = b.mode = 'manual';
+    /** @type {{ id: string, p: any, in: any, out: any, mode: string, locked: boolean, heightMm?: number, squeeze?: any }} */
     const node = {
       id: uid(),
       p,

@@ -1,3 +1,4 @@
+// @ts-check
 (function (root, factory) {
   if (typeof module === 'object' && module.exports)
     module.exports = factory(require('../track-packs/tools/geometry.cjs'));

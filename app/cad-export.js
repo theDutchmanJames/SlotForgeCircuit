@@ -1,3 +1,4 @@
+// @ts-check
 (function (root, factory) {
   if (typeof module === 'object' && module.exports)
     module.exports = factory(require('./core.js'), require('./track-exports.js'), require('./routed-checks.js'));
@@ -597,6 +598,7 @@
   function svgDisplayWeight(model) {
     return Math.max(0.25, (Math.max(model.bounds[2], model.bounds[3]) + 10) / 500);
   }
+  /** @param {number | 'compact'} [requested] scale denominator, or 'compact' for the smallest standard scale */
   function svgSize(model, requested = 1) {
     // Keep the complete visible stroke inside the page, including large tables.
     // Both appearances share a frame so changing colour never changes page size.

@@ -1,8 +1,10 @@
+// @ts-check
 (function (root) {
   'use strict';
   function init(prefix, host, size, context = {}) {
     const T = root.TableShape,
-      $ = id => document.getElementById(prefix + '-' + id),
+      // The fields here are inputs and selects; typed as inputs so .value and .disabled check.
+      $ = id => /** @type {HTMLInputElement} */ (document.getElementById(prefix + '-' + id)),
       box = document.createElement('div');
     let boards = null,
       lastGuide = null;

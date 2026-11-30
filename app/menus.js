@@ -1,3 +1,4 @@
+// @ts-check
 // Small accessible menus: a dropdown attached to a button, and a context menu
 // opened at a point. Keyboard: arrows move, Enter/Space choose, Escape closes.
 (function (root, factory) {
@@ -70,6 +71,8 @@
     });
   }
 
+  /** @typedef {HTMLButtonElement & { _action?: () => void }} MenuButton A context-menu item and what it does. */
+
   // Context menu at viewport point (x, y). entries: [{label, action, shortcut, disabled, danger} | 'separator'].
   function context(x, y, entries, label = 'Actions') {
     let menu = document.getElementById('context-menu');
@@ -80,7 +83,7 @@
       menu.setAttribute('role', 'menu');
       document.body.append(menu);
       menu.addEventListener('click', e => {
-        const item = e.target.closest('[role="menuitem"]');
+        const item = /** @type {MenuButton} */ (/** @type {Element} */ (e.target).closest('[role="menuitem"]'));
         if (!item || item.disabled) return;
         const action = item._action;
         closeOpen(false);
@@ -91,7 +94,7 @@
     menu.replaceChildren(
       ...entries.map(entry => {
         if (entry === 'separator') return document.createElement('hr');
-        const b = document.createElement('button');
+        const b = /** @type {MenuButton} */ (document.createElement('button'));
         b.type = 'button';
         b.setAttribute('role', 'menuitem');
         b.textContent = entry.label;

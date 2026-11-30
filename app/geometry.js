@@ -1,3 +1,4 @@
+// @ts-check
 (()=>{
 // Geometry authoring utilities, not an application/editor.
 // Coordinates are mm; +x right, +y down. Curves turn clockwise for positive angles.

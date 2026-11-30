@@ -1,3 +1,4 @@
+// @ts-check
 // Pit Wall (SlotForge Restyle): the main menu as one slim bar that never wraps. The page
 // links sit in two groups on a dark track (Design · Files), each with a line picture; the
 // open one is lifted with its picture in the accent. A status light says where Circuit
@@ -25,6 +26,7 @@
   const svg = name =>
     `<svg class="pw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
+  /** @param {HTMLElement} [header] */
   function mount(header = document.querySelector('.sf-header')) {
     const nav = header?.querySelector('nav');
     if (!nav || header.classList.contains('pitwall')) return null;
@@ -37,7 +39,7 @@
       box.setAttribute('role', 'group');
       box.setAttribute('aria-label', group.label);
       for (const key of group.sections) {
-        const a = nav.querySelector(`.sf-nav-link[data-section="${key}"]`);
+        const a = /** @type {HTMLElement} */ (nav.querySelector(`.sf-nav-link[data-section="${key}"]`));
         if (!a) continue;
         const text = a.textContent.trim();
         a.title = text;

@@ -1,3 +1,4 @@
+// @ts-check
 // Apply before drawing. Appearance belongs to this browser, not a track layout.
 (function () {
   'use strict';
@@ -6,7 +7,7 @@
     key = 'slotforge.appearance.v1',
     legacyKey = 'slotforge.theme.v1';
   const fileMode = location.protocol === 'file:',
-    packageRoot = new URL('../', document.currentScript.src);
+    packageRoot = new URL('../', /** @type {HTMLScriptElement} */ (document.currentScript).src);
   let state = T.read(null),
     ready = false,
     storageOK = true,
@@ -34,7 +35,7 @@
   }
   function updateLinks() {
     if (!fileMode) return;
-    document.querySelectorAll('a[href]').forEach(link => {
+    /** @type {NodeListOf<HTMLAnchorElement>} */ (document.querySelectorAll('a[href]')).forEach(link => {
       const href = link.getAttribute('href');
       if (!href || href.startsWith('#') || link.hasAttribute('download')) return;
       let url;
@@ -80,17 +81,17 @@
       }
     }
     if (ready) {
-      document
-        .querySelectorAll('[data-theme-choice],[data-pick-theme]')
-        .forEach(button =>
-          button.setAttribute(
-            'aria-pressed',
-            String((button.dataset.themeChoice || button.dataset.pickTheme) === state.theme)
-          )
-        );
-      document
-        .querySelectorAll('.theme-switch')
-        .forEach(group => (group.title = 'Current theme: ' + T.THEMES.find(([k]) => k === state.theme)[1]));
+      /** @type {NodeListOf<HTMLElement>} */ (
+        document.querySelectorAll('[data-theme-choice],[data-pick-theme]')
+      ).forEach(button =>
+        button.setAttribute(
+          'aria-pressed',
+          String((button.dataset.themeChoice || button.dataset.pickTheme) === state.theme)
+        )
+      );
+      /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.theme-switch')).forEach(
+        group => (group.title = 'Current theme: ' + T.THEMES.find(([k]) => k === state.theme)[1])
+      );
       updateUI();
       updateLinks();
     }
@@ -192,9 +193,9 @@
   document.addEventListener('DOMContentLoaded', () => {
     ready = true;
     mount();
-    document
-      .querySelectorAll('[data-theme-choice]')
-      .forEach(button => button.addEventListener('click', () => choose(button.dataset.themeChoice)));
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-theme-choice]')).forEach(button =>
+      button.addEventListener('click', () => choose(button.dataset.themeChoice))
+    );
     apply();
     document.addEventListener('click', updateLinks, true);
   });

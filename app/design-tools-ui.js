@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   const F = root.Forge,
@@ -128,6 +129,7 @@
       dialog.showModal();
       return body;
     }
+    /** @param {string | number} [value] */
     function field(host, label, type = 'number', value = '') {
       const lab = node('label', label, 'field'),
         input = node(type === 'select' ? 'select' : 'input');

@@ -1,3 +1,4 @@
+// @ts-check
 (function (root, factory) {
   if (typeof module === 'object' && module.exports)
     module.exports = factory(
@@ -42,8 +43,14 @@
     minRadiusMm: [10, 3000],
     allowancePct: [0, 100],
   };
+  /**
+   * Checks a routed-track profile; missing values take the defaults.
+   * @param {any} [raw]
+   * @returns {SF.RoutedProfile}
+   */
   function settings(raw = defaults) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid routed-track profile.');
+    /** @type {Partial<SF.RoutedProfile>} */
     const s = {};
     if (raw.constructionMode !== undefined && !['sections', 'table'].includes(raw.constructionMode))
       throw Error('Choose Individual piece or Tabletop routing.');
@@ -64,7 +71,7 @@
       throw Error('Edge clearance must contain the complete slot and conductor.');
     if (s.laneCount > 1 && s.laneSpacingMm <= 2 * half)
       throw Error('Lane spacing must leave room between adjacent conductors.');
-    return s;
+    return /** @type {SF.RoutedProfile} */ (s);
   }
   function workspace(raw) {
     if (raw == null) return { settings: settings(), display: 'surface' };
@@ -80,6 +87,12 @@
     const edges = S.clearances(s);
     return (s.laneCount - 1) * s.laneSpacingMm + edges.first + edges.last;
   }
+  /**
+   * Checks a routed shape from a pack, file or editor and returns the piece parameters for it.
+   * @param {any} s routing profile
+   * @param {any} [shape] { type: 'straight', lengthMm } | { type: 'curve', slotRadiusMm, angleDeg } | a flowing curve
+   * @returns {SF.PieceParameters}
+   */
   function parameters(s, shape = { type: 'straight', lengthMm: 1000 }) {
     s = settings(s);
     if (shape?.squeeze !== undefined && shape.type !== S.TYPE)
@@ -88,6 +101,7 @@
       throw Error('Choose a routed straight, circular corner or flowing curve.');
     if (shape.foldOverride !== undefined && (shape.foldOverride !== true || shape.type !== S.TYPE))
       throw Error('Fold override is supported only as true on a flowing routed planning piece.');
+    /** @type {SF.PieceParameters} */
     const p = {
       ...(shape.foldOverride ? { foldOverride: true } : {}),
       type: shape.type,
@@ -153,6 +167,13 @@
     }
     return g;
   }
+  /**
+   * @param {any} s routing profile
+   * @param {any} shape see parameters()
+   * @param {string} [id]
+   * @param {string} [name]
+   * @returns {SF.PieceDefinition}
+   */
   function definition(s, shape, id = 'routed:section', name) {
     const p = parameters(s, shape);
     return {
@@ -190,10 +211,13 @@
       name: 'Routed wood',
       gallery: '#routed',
       pieces: [1000, 500, 250]
-        .map(lengthMm => ({
-          ...definition(s, { type: 'straight', lengthMm }, 'routed:template-straight-' + lengthMm),
-          catalogueFlip: true,
-        }))
+        .map(
+          lengthMm =>
+            /** @type {SF.PieceDefinition} */ ({
+              ...definition(s, { type: 'straight', lengthMm }, 'routed:template-straight-' + lengthMm),
+              catalogueFlip: true,
+            })
+        )
         .concat(
           [base, base + 150, base + 300].flatMap(slotRadiusMm =>
             [45, 90].map(angleDeg =>

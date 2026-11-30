@@ -1,3 +1,4 @@
+// @ts-check
 // Power taps: where the power base and extra feed wires join the track, and whether every
 // stretch between two feeds stays within the usual limits. Rules of thumb, not measurements:
 //  - plastic track: a feed at least every 10 m, and every 15 joints (joints lose more than rail);
@@ -19,10 +20,15 @@
     LANE = /^[\w-]{1,40}$/;
   const volts = v => Number.isFinite(v) && v >= 0 && v <= 60;
 
+  /** @returns {SF.PowerData} */
   function empty() {
     return { version: 1, base: null, taps: [] };
   }
   // Validates saved power data; anything unknown is refused, like the other workspace parts.
+  /**
+   * @param {any} raw
+   * @returns {SF.PowerData}
+   */
   function settings(raw) {
     if (raw === undefined || raw === null) return empty();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.version !== 1)
@@ -34,6 +40,7 @@
     const taps = raw.taps ?? [];
     if (!Array.isArray(taps) || taps.length > 200 || taps.some(t => typeof t !== 'string' || !ID.test(t)))
       throw Error('Invalid power taps.');
+    /** @type {SF.PowerData} */
     const out = { version: 1, base: raw.base || null, taps: [...new Set(taps)].filter(t => t !== raw.base) };
     if (raw.rules !== undefined) {
       const r = raw.rules;
@@ -58,6 +65,7 @@
       for (const [lane, r] of Object.entries(lanes)) {
         if (!LANE.test(lane) || !r || typeof r !== 'object' || Array.isArray(r)) throw Error('Invalid power readings.');
         if (Object.keys(r).some(k => !['base', 'points'].includes(k))) throw Error('Invalid power readings.');
+        /** @type {SF.PowerLaneReadings} */
         const entry = {};
         if (r.base !== undefined) {
           if (!volts(r.base)) throw Error('Readings must be between 0 and 60 V.');
@@ -83,9 +91,15 @@
     return out;
   }
   // Drops feeds and readings for pieces that are no longer on the track.
+  /**
+   * @param {any} raw
+   * @param {Iterable<string>} pieceIds
+   * @returns {SF.PowerData}
+   */
   function prune(raw, pieceIds) {
     const s = settings(raw),
       has = new Set(pieceIds),
+      /** @type {SF.PowerData} */
       out = { version: 1, base: has.has(s.base) ? s.base : null, taps: s.taps.filter(t => has.has(t)) };
     if (s.rules) out.rules = s.rules;
     if (s.readings) {
@@ -100,11 +114,17 @@
     }
     return out;
   }
+  /** @param {SF.PowerData} s */
   function used(s) {
     return !!(s.base || s.taps.length || s.rules || s.readings);
   }
 
   // What the track is made of decides the usual limits.
+  /**
+   * @param {SF.PlacedPiece[]} items
+   * @param {Record<string, any>} defs piece definitions by id
+   * @returns {SF.PowerKind | null}
+   */
   function kind(items, defs) {
     if (!items.length) return null;
     const params = items.map(p => defs[p.definitionId]?.parameters || {});
@@ -113,11 +133,22 @@
     if (routed) return routed.routed.conductor === 'tape' ? 'tape' : 'braid';
     return 'plastic';
   }
+  /**
+   * @param {SF.PowerData} s
+   * @param {SF.PowerKind | null} k
+   * @returns {SF.PowerRules}
+   */
   function rules(s, k) {
     return s.rules || RULES[k] || RULES.plastic;
   }
 
-  // Marks or unmarks a piece. role: 'base' | 'tap' | null.
+  // Marks or unmarks a piece.
+  /**
+   * @param {any} raw
+   * @param {string} pieceId
+   * @param {SF.PowerRole} role
+   * @returns {SF.PowerData}
+   */
   function mark(raw, pieceId, role) {
     const s = settings(raw),
       out = { ...s, taps: s.taps.filter(t => t !== pieceId) };
@@ -128,6 +159,11 @@
     } else if (role === 'tap') out.taps = [...out.taps, pieceId];
     return settings(out);
   }
+  /**
+   * @param {SF.PowerData} s
+   * @param {string} pieceId
+   * @returns {SF.PowerRole}
+   */
   function role(s, pieceId) {
     return s.base === pieceId ? 'base' : s.taps.includes(pieceId) ? 'tap' : null;
   }

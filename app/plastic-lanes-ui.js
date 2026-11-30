@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   const F = root.Forge,
@@ -9,17 +10,20 @@
       '<legend>Lane spacing</legend><label class="lane-enable"><input type="checkbox"> Squeeze / Spread lanes only</label><div class="lane-options" hidden><div class="lane-field-row"><label class="field">Adjustment<select data-lane="mode"><option value="squeeze">Squeeze</option><option value="spread">Spread</option></select></label><label class="field">Spacing at the middle · mm<input data-lane="spacing" type="number" step="0.1" min="0.1" max="10000"></label></div><label class="field lane-anchor">Corner alignment<select data-lane="anchor"><option value="inner">Keep the innermost lane fixed</option><option value="centre">Move lanes around the centre</option></select></label><p class="fine lane-normal"></p><p class="fine">Smoothly changes slots and rails toward the middle, returning to normal at both ends. The road, borders and connections stay in place. Straights expand from the centre.</p></div>';
     host.append(box);
     const enabled = box.querySelector('input'),
-      mode = box.querySelector('[data-lane="mode"]'),
-      spacing = box.querySelector('[data-lane="spacing"]'),
-      anchor = box.querySelector('[data-lane="anchor"]'),
-      options = box.querySelector('.lane-options');
+      mode = /** @type {HTMLSelectElement} */ (box.querySelector('[data-lane="mode"]')),
+      spacing = /** @type {HTMLInputElement} */ (box.querySelector('[data-lane="spacing"]')),
+      anchor = /** @type {HTMLSelectElement} */ (box.querySelector('[data-lane="anchor"]')),
+      options = /** @type {HTMLElement} */ (box.querySelector('.lane-options'));
     let base = null,
       needsDefault = true;
     function display() {
       options.hidden = !enabled.checked;
-      box.querySelector('.lane-anchor').hidden = base?.type !== 'curve';
-      enabled.disabled = box.hidden;
-      for (const input of options.querySelectorAll('input,select')) input.disabled = box.hidden || !enabled.checked;
+      /** @type {HTMLElement} */ (box.querySelector('.lane-anchor')).hidden = base?.type !== 'curve';
+      enabled.disabled = /** @type {boolean} */ (box.hidden);
+      for (const input of /** @type {NodeListOf<HTMLInputElement | HTMLSelectElement>} */ (
+        options.querySelectorAll('input,select')
+      ))
+        input.disabled = /** @type {boolean} */ (box.hidden) || !enabled.checked;
     }
     enabled.onchange = () => {
       display();
@@ -29,7 +33,7 @@
       try {
         if (base) {
           const normal = PL.info(base).spacingMm;
-          spacing.value = Number((normal * (mode.value === 'spread' ? 1.15 : 0.8)).toFixed(1));
+          spacing.value = String(Number((normal * (mode.value === 'spread' ? 1.15 : 0.8)).toFixed(1)));
         }
       } catch {}
       onChange();
@@ -41,7 +45,7 @@
       set(z) {
         enabled.checked = !!z;
         mode.value = z?.mode || 'squeeze';
-        spacing.value = z?.spacingMm ?? '';
+        spacing.value = String(z?.spacingMm ?? '');
         needsDefault = !z;
         anchor.value = z?.anchor || 'inner';
         display();
@@ -58,7 +62,7 @@
           ' mm' +
           (p.laneOffsetsMm ? ' (average; individual gaps change proportionally).' : '.');
         if (needsDefault) {
-          spacing.value = Number((normal * 0.8).toFixed(1));
+          spacing.value = String(Number((normal * 0.8).toFixed(1)));
           needsDefault = false;
         }
         return enabled.checked
@@ -134,7 +138,11 @@
       preview();
       if (!draft) return;
       busy = true;
-      const buttons = [...dialog.querySelectorAll('button,input,select')];
+      const buttons = [
+        .../** @type {NodeListOf<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>} */ (
+          dialog.querySelectorAll('button,input,select')
+        ),
+      ];
       buttons.forEach(b => (b.disabled = true));
       try {
         await apply(draft, el('.lane-save input').checked ? el('.lane-pack').value : null, token);

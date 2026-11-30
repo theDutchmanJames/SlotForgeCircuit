@@ -1,9 +1,13 @@
+// @ts-check
 // Routed Wood, the joinery bench: groups the profile fields with one-line summaries, offers
 // starting profiles, draws the board in cross-section from the form, and turns the layout
 // starters into tiles. The profile form, its checks and Apply stay in routed-editor.js.
 (function (root) {
   'use strict';
-  const $ = id => document.getElementById(id);
+  const $ = /** @type {<K extends string>(id: K) => SF.ById<K>} */ (
+    id => /** @type {any} */ (document.getElementById(id))
+  );
+  /** @type {[string, string, string[]][]} */
   const GROUPS = [
     ['lanes', 'Lanes', ['laneCount', 'laneSpacingMm', 'innerClearanceMm', 'outerClearanceMm']],
     ['slot', 'Slot', ['slotWidthMm', 'slotDepthMm', 'minRadiusMm']],
@@ -194,7 +198,7 @@
     form.addEventListener(
       'invalid',
       e => {
-        const group = e.target.closest('details');
+        const group = /** @type {Element} */ (e.target).closest('details');
         if (group && !group.open) group.open = true;
       },
       true
@@ -264,11 +268,12 @@
     for (const p of start.querySelectorAll(':scope > p')) p.remove();
     // Summaries, the drawing and which profile matches, on every change.
     const update = () => {
-      for (const box of groups.children) box.querySelector('.rb-summary').textContent = summary(box.dataset.group, f);
+      for (const box of /** @type {HTMLCollectionOf<HTMLElement>} */ (groups.children))
+        box.querySelector('.rb-summary').textContent = summary(box.dataset.group, f);
       const drawn = section(f);
       $('rb-section').innerHTML = drawn.svg;
       $('rb-section-scale').textContent = drawn.scale;
-      for (const b of presets.children) {
+      for (const b of /** @type {HTMLCollectionOf<HTMLElement>} */ (presets.children)) {
         const p = PRESETS.find(x => x.id === b.dataset.preset);
         b.setAttribute(
           'aria-pressed',

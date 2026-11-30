@@ -1,3 +1,4 @@
+// @ts-check
 // Starting layouts for plastic track packs. Each template is built from the
 // pack's own standard straight and curves, so it closes exactly in that system.
 (function (root, factory) {

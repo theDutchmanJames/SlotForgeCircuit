@@ -1,3 +1,4 @@
+// @ts-check
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./core.js'));
   else root.SlotForgeIntegration = factory(root.Forge);
@@ -546,8 +547,10 @@
         })),
       },
     };
-    if (withGeometry)
-      result.preparedGeometry = {
+    if (!withGeometry) return result;
+    return {
+      ...result,
+      preparedGeometry: {
         closed: net.closed,
         boundsMm: F.bounds(pieces, defs),
         surfaces: pieces.map(p => ({
@@ -558,8 +561,8 @@
         })),
         routes: net.routes.map(r => ({ id: r.id, lengthMm: r.lengthMm, segments: r.segments, sections: r.sections })),
         alternateRoutes: F.alternateRoutes(pieces, defs),
-      };
-    return result;
+      },
+    };
   }
   function importLayout(raw) {
     const state = readState(raw),

@@ -1,3 +1,4 @@
+// @ts-check
 (function (root, factory) {
   if (typeof module === 'object' && module.exports)
     module.exports = factory(require('./cad-export.js'), require('./core.js'));
@@ -16,10 +17,10 @@
     let at;
     if (!bulge) {
       at = t => a.map((v, i) => v + (b[i] - v) * t);
-      for (const [axis, values] of [
+      for (const [axis, values] of /** @type {[number, number[]][]} */ ([
         [0, [r.x, r.x + r.lengthMm]],
         [1, [r.y, r.y + r.widthMm]],
-      ])
+      ]))
         if (Math.abs(b[axis] - a[axis]) > EPS)
           for (const v of values) {
             const t = (v - a[axis]) / (b[axis] - a[axis]);

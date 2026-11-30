@@ -1,3 +1,4 @@
+// @ts-check
 (async () => {
   'use strict';
   const F = window.Forge,
@@ -8,7 +9,11 @@
     XM = window.TrackExports,
     RA = window.ReferenceArtwork,
     G = F.G,
-    $ = id => document.getElementById(id),
+    $ = /** @type {<K extends string>(id: K) => SF.ById<K>} */ (id => /** @type {any} */ (document.getElementById(id))),
+    // The element under an event, or its nearest ancestor, matching a selector (the page's own elements).
+    nearest = /** @type {(e: Event, selector: string) => HTMLElement | null} */ (
+      (e, selector) => /** @type {any} */ (e.target).closest(selector)
+    ),
     E = G.attrs,
     NS = 'http://www.w3.org/2000/svg',
     STORAGE = 'slotforge.editor.v1',
@@ -198,7 +203,7 @@
   let saveTimer = 0;
   function persist() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(persistNow, SAVE_DELAY);
+    saveTimer = window.setTimeout(persistNow, SAVE_DELAY);
     saveState('busy', DS.disk ? 'Saving to disk…' : 'Saving…');
   }
   DS.deferred?.({ pending: () => !!saveTimer, run: persistNow });
@@ -391,8 +396,8 @@
     $('timing-badge').textContent = p ? 'Set' : ref ? 'Choose piece' : 'Not set';
     $('timing-badge').classList.toggle('has-issues', !!ref && !p);
     $('timing-position').disabled = !p;
-    $('timing-position').value = ref ? ref.fraction * 100 : 50;
-    $('travel-direction').value = integrationState.direction;
+    $('timing-position').value = String(ref ? ref.fraction * 100 : 50);
+    $('travel-direction').value = String(integrationState.direction);
     $('timing-lanes').replaceChildren();
     for (const [r, i] of network.routes.map((r, i) => [r, i])) {
       const label = document.createElement('label');
@@ -646,7 +651,7 @@
     $('guide-width').value = g.widthMm;
     $('guide-lock').checked = g.locked;
     $('guide-kind').value = g.kind || 'guide';
-    $('guide-scale').value = 100;
+    $('guide-scale').value = '100';
     $('guide-error').textContent = '';
     $('guide-remove').hidden = !spaceGuide;
     guideShape.fill(g);
@@ -665,7 +670,7 @@
         $('guide-kind').value = 'table';
       },
       boardMode: active => {
-        for (const id of ['guide-length', 'guide-width']) $(id).readOnly = active;
+        for (const id of /** @type {const} */ (['guide-length', 'guide-width'])) $(id).readOnly = active;
       },
       track: () =>
         '<g transform="translate(' +
@@ -706,7 +711,7 @@
       $('guide-length').value = g.lengthMm;
       $('guide-width').value = g.widthMm;
       guideShape.scale(factor);
-      $('guide-scale').value = 100;
+      $('guide-scale').value = '100';
       $('guide-error').textContent = '';
     } catch (e) {
       [$('guide-length').value, $('guide-width').value] = before;
@@ -838,9 +843,9 @@
     view.h = (view.w * (r.height || 650)) / (r.width || 1000);
     $('canvas').setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
     const radius = portRadius();
-    for (const dot of $('ports').children) dot.setAttribute('r', radius);
+    for (const dot of $('ports').children) dot.setAttribute('r', String(radius));
     for (const [k, v] of Object.entries({ x: view.x, y: view.y, width: view.w, height: view.h }))
-      $('grid-bg').setAttribute(k, v);
+      $('grid-bg').setAttribute(k, String(v));
     $('zoom-level').textContent = Math.round((100 * 1000) / view.w) + '%';
     renderSpaceGuide();
     renderPower(); // power labels keep their size on screen
@@ -934,14 +939,14 @@
     const ff = items.find(p => defOf(p).parameters.type === 'freeform'),
       invalidFreeform = ff && !defOf(ff).geometry.valid;
     $('length-total').nextElementSibling.textContent = ff ? 'Reference slot' : 'Track centreline';
-    $('piece-total').textContent = ff ? 1 : s.roads + s.planning;
+    $('piece-total').textContent = String(ff ? 1 : s.roads + s.planning);
     $('road-total-label').textContent = ff
       ? 'FreeForm circuit'
       : s.planning
         ? 'Road pieces · includes estimates'
         : 'Road pieces';
-    $('border-total').textContent = s.borders;
-    $('reference-total').textContent = s.references - s.planning;
+    $('border-total').textContent = String(s.borders);
+    $('reference-total').textContent = String(s.references - s.planning);
     $('length-total').classList.toggle('unknown-length', !!s.planning);
     $('length-total').textContent = invalidFreeform
       ? 'Not calculated'
@@ -995,17 +1000,17 @@
     $('layer-order').disabled = !group.length || group.length === items.length;
     $('selection-empty').hidden = !!p;
     $('selection').hidden = !p;
-    for (const id of ['rotate', 'mirror', 'duplicate', 'delete']) $(id).disabled = !p;
+    for (const id of /** @type {const} */ (['rotate', 'mirror', 'duplicate', 'delete'])) $(id).disabled = !p;
     if (p) {
       const d = defOf(p);
       $('selection-name').textContent = d.name;
       $('selection-code').textContent = `${d.pack} · ${d.sku || 'Custom piece'}`;
-      for (const [k, id] of [
+      for (const [k, id] of /** @type {const} */ ([
         ['x', 'pos-x'],
         ['y', 'pos-y'],
         ['angle', 'pos-angle'],
-      ])
-        if (document.activeElement !== $(id)) $(id).value = Number(p[k].toFixed(2));
+      ]))
+        if (document.activeElement !== $(id)) $(id).value = String(Number(p[k].toFixed(2)));
       const q = d.parameters;
       $('selection-details').textContent =
         `${q.foldOverride ? 'Planning-only fold override' : q.planning ? 'Visual planning · approximate magnetic ends' : q.type === 'reference' ? 'Reference picture · approximate display size' : d.status === 'user-defined' ? 'User-defined' : 'Nominal'} · ${q.type === 'reference' ? q.lengthMm + ' × ' + q.widthMm + ' mm display box' : q.widthMm + ' mm wide'}${q.laneCount ? ' · ' + q.laneCount + ' lanes' : ''}${q.laneSpacingMm ? ' · ' + q.laneSpacingMm + ' mm slot spacing' : ''}${p.flip ? ' · reflected' : ''}${q.laneChange ? ' · lane changer · straight-through preview' : ''}`;
@@ -1018,15 +1023,23 @@
       $('add-borders').hidden = $('add-borders').disabled = !group.some(p =>
         ['straight', 'curve'].includes(defOf(p).parameters.type)
       );
-      document.querySelector('.position-grid').hidden = group.length > 1;
+      /** @type {HTMLElement} */ (document.querySelector('.position-grid')).hidden = group.length > 1;
       $('custom-from').hidden = group.length > 1 || d.parameters.type === 'reference';
       $('reference-resize').hidden = group.length > 1 || d.parameters.type !== 'reference';
     }
     const locked = group.some(p => p.locked);
     $('selection-badge').textContent = group.length ? group.length + ' selected' + (locked ? ' · Locked' : '') : 'None';
-    for (const id of ['rotate', 'mirror', 'delete', 'pos-x', 'pos-y', 'pos-angle', 'layer-order'])
+    for (const id of /** @type {const} */ ([
+      'rotate',
+      'mirror',
+      'delete',
+      'pos-x',
+      'pos-y',
+      'pos-angle',
+      'layer-order',
+    ]))
       if (locked) $(id).disabled = true;
-    for (const id of ['pos-x', 'pos-y', 'pos-angle']) if (!locked) $(id).disabled = false;
+    for (const id of /** @type {const} */ (['pos-x', 'pos-y', 'pos-angle'])) if (!locked) $(id).disabled = false;
     $('inspector-selection').classList.toggle('has-selection', !!p);
     $('position-folder').hidden = group.length > 1;
     $('parts-badge').textContent = String(items.length);
@@ -1359,7 +1372,7 @@
         b.append(m, document.createTextNode(q.name + (q.inLibrary === false ? ' (draft)' : '')));
         b.onclick = () => {
           $('pack').value = q.id;
-          $('pack').onchange();
+          $('pack').onchange(undefined);
         };
         menu.append(b);
       }
@@ -1748,7 +1761,7 @@
     $('reference-image').onload = () => {
       const image = $('reference-image');
       if (!display.lengthMm && image.naturalWidth && image.naturalHeight)
-        $('reference-height').value = +((350 * image.naturalHeight) / image.naturalWidth).toFixed(1);
+        $('reference-height').value = String(+((350 * image.naturalHeight) / image.naturalWidth).toFixed(1));
     };
     updateReferenceForm();
     $('reference-dialog').showModal();
@@ -2153,6 +2166,7 @@
     }
     $('cars').innerHTML = body.join('');
   }
+  /** @type {[key: string, name: string, min: number, max: number, step: number, label: (v: number) => string][]} */
   const sliderSpecs = [
     ['speed', 'Top speed', 200, 3000, 50, v => (v / 1000).toFixed(2) + ' m/s'],
     ['acceleration', 'Acceleration', 100, 4000, 100, v => (v / 1000).toFixed(1) + ' m/s²'],
@@ -2165,11 +2179,11 @@
       d = F.PreviewCar.dimensions(s),
       custom = s.scale === 'custom';
     $('preview-car-scale').value = s.scale;
-    for (const [key, id] of [
+    for (const [key, id] of /** @type {const} */ ([
       ['lengthMm', 'preview-car-length'],
       ['widthMm', 'preview-car-width'],
-    ]) {
-      $(id).value = Number(d[key].toFixed(6));
+    ])) {
+      $(id).value = String(Number(d[key].toFixed(6)));
       $(id).disabled = !custom;
     }
     $('preview-car-apply').hidden = !custom;
@@ -2214,7 +2228,7 @@
   function updateSliders() {
     for (const [k, , min, max, step, label] of sliderSpecs) {
       if ($('tune-' + k)) {
-        $('tune-' + k).value = profile[k];
+        /** @type {HTMLInputElement} */ ($('tune-' + k)).value = String(profile[k]);
         $('value-' + k).textContent = label(profile[k]);
       }
     }
@@ -2233,9 +2247,9 @@
       lab.append(output);
       const input = document.createElement('input');
       input.type = 'range';
-      input.min = min;
-      input.max = max;
-      input.step = step;
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
       input.id = 'tune-' + k;
       input.setAttribute('aria-label', name);
       input.oninput = () => {
@@ -2398,7 +2412,7 @@
       curve = f.type.value.startsWith('curve'),
       border = f.type.value.endsWith('border'),
       isSwitch = f.type.value.startsWith('lane-');
-    if (isSwitch) f.laneCount.value = 2;
+    if (isSwitch) f.laneCount.value = '2';
     for (const [field, show] of [
       ['length', !curve],
       ['radius', curve],
@@ -2409,9 +2423,12 @@
       ['switch-start', isSwitch],
       ['switch-end', isSwitch],
     ]) {
-      const el = document.querySelector(`[data-field="${field}"]`);
+      const el = /** @type {HTMLElement} */ (document.querySelector(`[data-field="${field}"]`));
       el.hidden = !show;
-      for (const input of el.querySelectorAll('input,select')) input.disabled = !show;
+      for (const input of /** @type {NodeListOf<HTMLInputElement | HTMLSelectElement>} */ (
+        el.querySelectorAll('input,select')
+      ))
+        input.disabled = !show;
     }
     $('measured-slots').hidden = !customSlotOffsets || border;
     $('measured-slots-note').textContent = customSlotOffsets
@@ -2462,11 +2479,12 @@
       for (const [k, v] of Object.entries(from.parameters)) if (f[k]) f[k].value = v;
       if (from.parameters.laneChange) f.type.value = 'lane-' + from.parameters.laneChange;
       if (customSlotOffsets) {
-        f.laneCount.value = customSlotOffsets.length;
-        f.laneSpacingMm.value =
+        f.laneCount.value = String(customSlotOffsets.length);
+        f.laneSpacingMm.value = String(
           customSlotOffsets.length > 1
             ? (customSlotOffsets.at(-1) - customSlotOffsets[0]) / (customSlotOffsets.length - 1)
-            : 100;
+            : 100
+        );
       }
       if (![...f.family.options].some(o => o.value === from.family)) {
         const o = document.createElement('option');
@@ -2670,7 +2688,7 @@
     e.preventDefault();
     if (drag) return;
     const mod = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl',
-      id = e.target.closest('[data-id]')?.getAttribute('data-id');
+      id = nearest(e, '[data-id]')?.getAttribute('data-id');
     const openFolder = folderId => {
       $('tab-layout').click();
       window.BuilderLayout?.reveal(folderId); // the inspector rail shows that folder's section
@@ -2756,16 +2774,16 @@
   $('canvas').addEventListener('pointerdown', e => {
     if (drag || (e.button !== 0 && e.button !== 1)) return;
     $('canvas').focus({ preventScroll: true });
-    if (e.target.closest('.car')) return;
+    if (nearest(e, '.car')) return;
     const pos = world(e),
-      id = e.target.closest('[data-id]')?.getAttribute('data-id');
+      id = nearest(e, '[data-id]')?.getAttribute('data-id');
     if (space || e.button === 1) {
       drag = { type: 'pan', startClient: [e.clientX, e.clientY], view: { ...view } };
-    } else if (!spaceGuide?.locked && e.target.closest('[data-guide]')) {
+    } else if (!spaceGuide?.locked && nearest(e, '[data-guide]')) {
       stop();
       drag = {
         type: 'guide',
-        resize: e.target.closest('[data-guide]').dataset.guide === 'resize',
+        resize: nearest(e, '[data-guide]').dataset.guide === 'resize',
         start: pos,
         original: { ...spaceGuide },
         snapshot: snapshot(),
@@ -2889,7 +2907,6 @@
         renderCanvas();
       }
       const box = $('selection-box');
-      box.hidden = false;
       box.style.display = 'block';
       for (const [k, v] of Object.entries({
         x: Math.min(pos[0], drag.start[0]),
@@ -2897,7 +2914,7 @@
         width: Math.abs(pos[0] - drag.start[0]),
         height: Math.abs(pos[1] - drag.start[1]),
       }))
-        box.setAttribute(k, v);
+        box.setAttribute(k, String(v));
       $('status').textContent = selectedIds.size + ' pieces selected';
       return;
     }
@@ -3007,7 +3024,7 @@
       document.body.dataset.section !== 'builder' ||
       document.querySelector('dialog[open]') ||
       Menus.isOpen() ||
-      e.target.closest('input,select,textarea,[contenteditable="true"]')
+      nearest(e, 'input,select,textarea,[contenteditable="true"]')
     )
       return;
     if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -3124,7 +3141,7 @@
   });
   Menus.attach($('undo-history'), $('undo-menu'));
   $('undo-menu').addEventListener('click', e => {
-    if (e.target.closest('[role="menuitem"]')) {
+    if (nearest(e, '[role="menuitem"]')) {
       $('undo-menu').hidden = true;
       $('undo-history').setAttribute('aria-expanded', 'false');
     }
@@ -3152,7 +3169,7 @@
   $('delete').onclick = remove;
   $('snap').onclick = () => {
     snapEnabled = !snapEnabled;
-    $('snap').setAttribute('aria-pressed', snapEnabled);
+    $('snap').setAttribute('aria-pressed', String(snapEnabled));
     $('snap').textContent = snapEnabled ? 'Snap on' : 'Snap off';
   };
   $('zoom-in').onclick = () => zoom(0.8);
@@ -3225,10 +3242,11 @@
       const open = menu.hidden;
       menu.hidden = !open;
       button.setAttribute('aria-expanded', String(open));
-      if (open) menu.querySelector('input, button')?.focus();
+      if (open) /** @type {HTMLElement | null} */ (menu.querySelector('input, button'))?.focus();
     };
     document.addEventListener('pointerdown', e => {
-      if (!menu.hidden && !menu.contains(e.target) && !button.contains(e.target)) close(false);
+      const target = /** @type {Node} */ (e.target);
+      if (!menu.hidden && !menu.contains(target) && !button.contains(target)) close(false);
     });
     menu.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
@@ -3240,14 +3258,14 @@
     $('mirror-new').addEventListener('change', updateFilterBadge);
   }
   $('catalogue-tabs').onclick = e => {
-    const b = e.target.closest('[data-folder]');
+    const b = nearest(e, '[data-folder]');
     if (!b) return;
     catalogueTab = b.dataset.folder;
     try {
       localStorage.setItem('slotforge.catalogue-tab.v1', catalogueTab);
     } catch {}
     catalogue();
-    $('catalogue-tabs').querySelector('[aria-selected="true"]')?.focus();
+    /** @type {HTMLElement | null} */ ($('catalogue-tabs').querySelector('[aria-selected="true"]'))?.focus();
   };
   // The track sheet: it skips its work while hidden and catches up when it is shown.
   // On the next frame: redrawing inside the observer resizes the sheet again, which the
@@ -3263,7 +3281,7 @@
     };
   $('ts-edit-heights').onclick = () => BuilderLayout.rail()?.select('heights', true);
   $('ts-find-problems').onclick = () =>
-    [...document.querySelectorAll('#tools-menu [role=menuitem]')]
+    [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#tools-menu [role=menuitem]'))]
       .find(b => /^Find problems/.test(b.textContent))
       ?.click();
   $('ts-copy-list').onclick = async () => {
@@ -3299,10 +3317,11 @@
   $('custom-from').onclick = () => current() && openCustom(defOf(current()));
   $('piece-form').oninput = updateCustom;
   $('piece-form').onchange = e => {
-    if (e.target.name === 'type' && e.target.value.startsWith('lane-')) {
+    const target = /** @type {HTMLInputElement | HTMLSelectElement} */ (e.target);
+    if (target.name === 'type' && target.value.startsWith('lane-')) {
       const f = $('piece-form').elements;
-      f.switchStartMm.value = Number(f.lengthMm.value) * 0.2;
-      f.switchEndMm.value = Number(f.lengthMm.value) * 0.8;
+      f.switchStartMm.value = String(Number(f.lengthMm.value) * 0.2);
+      f.switchEndMm.value = String(Number(f.lengthMm.value) * 0.8);
       if (f.name.value === 'My straight') f.name.value = 'My lane changer';
     }
     updateCustom();
@@ -3383,16 +3402,16 @@
     updateInspector();
     persist();
   };
-  for (const [k, id] of [
+  for (const [k, id] of /** @type {const} */ ([
     ['x', 'pos-x'],
     ['y', 'pos-y'],
     ['angle', 'pos-angle'],
-  ])
+  ]))
     $(id).onchange = () => {
       const v = $(id).value.trim() === '' ? NaN : Number($(id).value);
       if (!Number.isFinite(v) || Math.abs(v) > 1000000) {
         say('Enter a finite coordinate within ±1,000,000.', true);
-        if (current()) $(id).value = current()[k];
+        if (current()) $(id).value = String(current()[k]);
         updateInspector();
         return;
       }
@@ -3401,12 +3420,12 @@
   for (const id of ['layout', 'tune'])
     $('tab-' + id).onclick = () => {
       for (const n of ['layout', 'tune']) {
-        $('tab-' + n).setAttribute('aria-selected', id === n);
+        $('tab-' + n).setAttribute('aria-selected', String(id === n));
         $('tab-' + n).tabIndex = id === n ? 0 : -1;
         $(n + '-panel').hidden = id !== n;
       }
     };
-  document.querySelector('.inspector-tabs').addEventListener('keydown', e => {
+  document.querySelector('.inspector-tabs').addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
     const id =
@@ -3428,7 +3447,9 @@
       persist();
     }
   };
-  document.querySelectorAll('[data-close]').forEach(b => (b.onclick = () => $(b.dataset.close).close()));
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-close]')).forEach(
+    b => (b.onclick = () => /** @type {HTMLDialogElement} */ ($(b.dataset.close)).close())
+  );
   $('confirm-cancel').onclick = () => $('confirm-dialog').close();
   $('confirm-save').onclick = save;
   $('confirm-go').onclick = () => {
@@ -3722,7 +3743,7 @@
     const own = customLibrary.packs;
     host.replaceChildren(...packs.map(tab), ...(own.length ? [wbEl('span', 'wb-pack-gap')] : []), ...own.map(tab));
     // Bring the chosen tab into view without scrolling the page itself.
-    const on = host.querySelector('[aria-selected="true"]');
+    const on = /** @type {HTMLElement | null} */ (host.querySelector('[aria-selected="true"]'));
     if (on) {
       const left = on.offsetLeft - host.offsetLeft,
         right = left + on.offsetWidth;
@@ -3917,9 +3938,9 @@
     const list = renderWbBin(p),
       d = list.find(x => x.id === wbView.piece) || list[0] || null;
     wbView.piece = d?.id || '';
-    $('wb-bin')
-      .querySelectorAll('[data-piece]')
-      .forEach(b => b.setAttribute('aria-selected', String(b.dataset.piece === wbView.piece)));
+    /** @type {NodeListOf<HTMLElement>} */ ($('wb-bin').querySelectorAll('[data-piece]')).forEach(b =>
+      b.setAttribute('aria-selected', String(b.dataset.piece === wbView.piece))
+    );
     renderWbPiece(p, d);
     keepWbView();
   }
@@ -4012,7 +4033,7 @@
     const show = !$('design-copy-label').hidden && !$('design-copy').disabled,
       copy = $('design-copy').checked;
     $('design-save-choices').hidden = !show;
-    for (const b of $('design-save-choices').querySelectorAll('[data-copy]'))
+    for (const b of /** @type {NodeListOf<HTMLElement>} */ ($('design-save-choices').querySelectorAll('[data-copy]')))
       b.setAttribute('aria-checked', String((b.dataset.copy === 'true') === copy));
     if (existing)
       $('design-save-update-note').textContent =
@@ -4212,6 +4233,7 @@
   };
   function garageChips() {
     const host = $('garage-chips'),
+      /** @type {[key: string, label: string, count: number][]} */
       chips = [['all', 'All', garageAll.length]],
       favourites = garageAll.filter(r => r.favourite).length;
     if (favourites) chips.push(['fav', '★ Favourites', favourites]);
@@ -4239,7 +4261,7 @@
         b.setAttribute('aria-pressed', String(key === garageView.filter && !garageBinOpen));
         const count = document.createElement('span');
         count.className = 'garage-chip-count';
-        count.textContent = n;
+        count.textContent = String(n);
         b.append(label, count);
         return b;
       })
@@ -4426,7 +4448,7 @@
       garageMenu(r, e.clientX, e.clientY);
     };
     card.onkeydown = e => {
-      if (e.target.closest('input, select, textarea')) return;
+      if (nearest(e, 'input, select, textarea')) return;
       if (e.key === 'F2') {
         e.preventDefault();
         garageRename(r);
@@ -4752,12 +4774,10 @@
     if (kind === 'tracks' && shopKind() !== 'track') exportChoice = 'current';
   }
   function exportButtons(disabled) {
-    document
-      .querySelectorAll('[data-track-export]')
-      .forEach(
-        b =>
-          (b.disabled = disabled || !exportTrackAvailable || (b.hasAttribute('data-cad-export') && !exportCadAvailable))
-      );
+    /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-track-export]')).forEach(
+      b =>
+        (b.disabled = disabled || !exportTrackAvailable || (b.hasAttribute('data-cad-export') && !exportCadAvailable))
+    );
   }
   function shopPack() {
     return exportChoice.startsWith('pack:') ? allPacks().find(p => p.id === exportChoice.slice(5)) : null;
@@ -5210,9 +5230,9 @@
     exportCadAvailable = false;
     shopModel = null;
     $('export-source-error').textContent = '';
-    $('shop-sources')
-      .querySelectorAll('[data-choice]')
-      .forEach(b => b.setAttribute('aria-selected', String(b.dataset.choice === exportChoice)));
+    /** @type {NodeListOf<HTMLElement>} */ ($('shop-sources').querySelectorAll('[data-choice]')).forEach(b =>
+      b.setAttribute('aria-selected', String(b.dataset.choice === exportChoice))
+    );
     renderShopTabs();
     renderShopOptions();
     updateShopSave();
@@ -5501,7 +5521,7 @@
     stop();
     document.body.dataset.section = section;
     $('builder-view').hidden = section !== 'builder';
-    document.querySelector('.projectbar').hidden = section !== 'builder';
+    /** @type {HTMLElement} */ (document.querySelector('.projectbar')).hidden = section !== 'builder';
     $('export-view').hidden = section !== 'export';
     $('packs-view').hidden = section !== 'packs';
     $('library-view').hidden = section !== 'library';
@@ -5510,7 +5530,7 @@
     $('freeform-view').hidden = section !== 'freeform';
     if (section !== 'packs') undockPieceForm();
     if (section === 'freeform' && freeformUI) freeformUI.enter();
-    document.querySelectorAll('.sf-nav-link').forEach(a => {
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.sf-nav-link')).forEach(a => {
       // Editing a custom pack happens inside Track Packs.
       if (a.dataset.section === section) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -5532,7 +5552,7 @@
         renderCanvas();
       });
   }
-  document.querySelectorAll('.sf-header a').forEach(a => {
+  /** @type {NodeListOf<HTMLAnchorElement>} */ (document.querySelectorAll('.sf-header a')).forEach(a => {
     a.onclick = e => {
       e.preventDefault();
       location.hash = a.dataset.section || 'builder';
@@ -5551,7 +5571,7 @@
   };
   // Track Packs workbench: pick a pack, pick a piece; ＋ New piece edits in place.
   $('wb-packs').onclick = e => {
-    const b = e.target.closest('[data-pack]');
+    const b = nearest(e, '[data-pack]');
     if (!b || b.dataset.pack === wbView.pack) return;
     wbView.pack = b.dataset.pack;
     wbView.piece = '';
@@ -5559,7 +5579,7 @@
     renderWorkbench();
   };
   $('wb-bin').onclick = e => {
-    const b = e.target.closest('[data-piece]');
+    const b = nearest(e, '[data-piece]');
     if (!b) return;
     wbView.piece = b.dataset.piece;
     // Picking a piece only moves the selection and redraws the stage; the bin's thumbnails stay.
@@ -5567,20 +5587,20 @@
       d = p?.pieces.find(x => x.id === wbView.piece);
     if (wbEditing() || !p || !d) renderWorkbench();
     else {
-      $('wb-bin')
-        .querySelectorAll('[data-piece]')
-        .forEach(x => x.setAttribute('aria-selected', String(x.dataset.piece === wbView.piece)));
+      /** @type {NodeListOf<HTMLElement>} */ ($('wb-bin').querySelectorAll('[data-piece]')).forEach(x =>
+        x.setAttribute('aria-selected', String(x.dataset.piece === wbView.piece))
+      );
       renderWbPiece(p, d);
       keepWbView();
     }
-    $('wb-bin')
-      .querySelector(`[data-piece="${CSS.escape(wbView.piece)}"]`)
-      ?.focus({ preventScroll: true });
+    /** @type {HTMLElement | null} */ ($('wb-bin').querySelector(`[data-piece="${CSS.escape(wbView.piece)}"]`))?.focus({
+      preventScroll: true,
+    });
   };
   $('wb-bin').onkeydown = e => {
     if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
-    const list = [...$('wb-bin').querySelectorAll('[data-piece]')],
-      at = list.indexOf(document.activeElement);
+    const list = [.../** @type {NodeListOf<HTMLElement>} */ ($('wb-bin').querySelectorAll('[data-piece]'))],
+      at = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
     if (at < 0) return;
     e.preventDefault();
     list[Math.max(0, Math.min(list.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))].click();
@@ -5591,21 +5611,21 @@
     else openCustom();
   };
   $('wb-editor').addEventListener('click', e => {
-    if (e.target.closest('[data-close="piece-dialog"]')) undockPieceForm();
+    if (nearest(e, '[data-close="piece-dialog"]')) undockPieceForm();
   });
   $('wb-editor').addEventListener('keydown', e => {
     if (e.key === 'Escape') undockPieceForm();
   });
   $('shop-sources').onclick = e => {
-    const b = e.target.closest('[data-choice]');
+    const b = nearest(e, '[data-choice]');
     if (!b || b.dataset.choice === exportChoice) return;
     exportChoice = b.dataset.choice;
     loadExportTrack();
   };
   $('shop-sources').onkeydown = e => {
     if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
-    const list = [...$('shop-sources').querySelectorAll('[data-choice]')],
-      at = list.indexOf(document.activeElement);
+    const list = [.../** @type {NodeListOf<HTMLElement>} */ ($('shop-sources').querySelectorAll('[data-choice]'))],
+      at = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
     if (at < 0) return;
     e.preventDefault();
     const next = list[Math.max(0, Math.min(list.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
@@ -5613,7 +5633,7 @@
     next.click();
   };
   $('shop-formats').onclick = e => {
-    const b = e.target.closest('[data-format]');
+    const b = nearest(e, '[data-format]');
     if (!b || shopKind() !== 'track' || b.dataset.format === shopView.format) return;
     shopView.format = b.dataset.format;
     keepShopView();
@@ -5713,7 +5733,7 @@
   $('save-design').onclick = openDesignSave;
   $('library-save-current').onclick = openDesignSave;
   $('design-library-empty').onclick = e => {
-    const action = e.target.closest('[data-empty]')?.dataset.empty;
+    const action = nearest(e, '[data-empty]')?.dataset.empty;
     if (action === 'save') openDesignSave();
     else if (action === 'open') openTrackFile();
     else if (action === 'template') $('open-template').click();
@@ -5730,7 +5750,7 @@
     renderDesignLibrary(false);
   };
   $('garage-chips').onclick = e => {
-    const chip = e.target.closest('[data-filter]');
+    const chip = nearest(e, '[data-filter]');
     if (!chip) return;
     garageView.filter = chip.dataset.filter;
     garageBinOpen = false;
@@ -5802,7 +5822,7 @@
     syncSaveChoices();
   };
   $('design-save-choices').onclick = e => {
-    const b = e.target.closest('[data-copy]');
+    const b = nearest(e, '[data-copy]');
     if (!b) return;
     $('design-copy').checked = b.dataset.copy === 'true';
     $('design-copy').dispatchEvent(new Event('change'));
@@ -6412,9 +6432,9 @@
   // Coming back to Settings: the switches follow changes made in the builder or FreeForm.
   function syncSettingsDashboard() {
     if (!$('sd-work')) return;
-    $('sd-piece-colours').checked = colourByPiece;
-    $('sd-ff-snap').checked = $('ff-snap')?.getAttribute('aria-pressed') === 'true';
-    $('sd-welcome').checked = !sdWelcomeSeen();
+    /** @type {HTMLInputElement} */ ($('sd-piece-colours')).checked = colourByPiece;
+    /** @type {HTMLInputElement} */ ($('sd-ff-snap')).checked = $('ff-snap')?.getAttribute('aria-pressed') === 'true';
+    /** @type {HTMLInputElement} */ ($('sd-welcome')).checked = !sdWelcomeSeen();
     $('sd-building')
       .querySelectorAll('[aria-label="Rotate step"] button')
       .forEach(b => b.setAttribute('aria-pressed', String(parseFloat(b.textContent) === rotateStep)));

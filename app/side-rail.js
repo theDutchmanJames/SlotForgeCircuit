@@ -1,3 +1,4 @@
+// @ts-check
 // Paddock Rail (SlotForge Restyle): a page with its sections in a side list on the left
 // and one section at a time on the right. The page's existing elements are moved into the
 // shell, so the code that fills them keeps working.
@@ -26,6 +27,13 @@
   const icon = name =>
     `<svg class="rail-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
+  /**
+   * @typedef {{ key: string, text: string, icon?: string, sections: HTMLElement[] }} RailItem
+   * @typedef {{ label?: string, items: RailItem[] }} RailGroup
+   * @param {HTMLElement} view
+   * @param {{ title?: string, label?: string, groups?: RailGroup[], storageKey?: string, initial?: string,
+   *   onSelect?: (key: string, fromUser: boolean) => void }} [options]
+   */
   function mount(view, { title, label, groups, storageKey, initial, onSelect } = {}) {
     const items = groups.flatMap(g => g.items).filter(i => i.sections.some(Boolean));
     if (!view || !items.length) return null;

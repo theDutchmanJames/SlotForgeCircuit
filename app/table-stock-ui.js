@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   function open(shape, commit, track = '') {
@@ -37,7 +38,7 @@
       else field(k).value = v;
     }
     function read() {
-      const v = { version: 1 };
+      const v = /** @type {Parameters<typeof S.settings>[0]} */ ({ version: 1 });
       for (const k of Object.keys(initial))
         if (k !== 'version')
           v[k] = k === 'allowRotation' ? field(k).checked : field(k).value.trim() === '' ? NaN : Number(field(k).value);
@@ -130,7 +131,7 @@
         select.replaceChildren();
         for (const sheet of plan.sheets) {
           const o = document.createElement('option');
-          o.value = sheet.number - 1;
+          o.value = String(sheet.number - 1);
           o.textContent = 'Sheet ' + sheet.number + ' of ' + plan.sheets.length;
           select.append(o);
         }
@@ -169,14 +170,15 @@
       }
     }
     dialog.addEventListener('input', e => {
-      if (e.target.matches('[data-setting]')) {
+      if (/** @type {Element} */ (e.target).matches('[data-setting]')) {
         dirty = true;
         apply.disabled = true;
         $('.stock-summary').textContent = 'Settings changed. Update the preview before applying.';
       }
     });
     dialog.addEventListener('click', e => {
-      const action = e.target.closest('[data-action]')?.dataset.action;
+      const action = /** @type {HTMLElement} */ (/** @type {Element} */ (e.target).closest('[data-action]'))?.dataset
+        .action;
       if (action === 'cancel') dialog.close();
       else if (action === 'suggest') preview(true);
       else if (action === 'arrange') preview(false);

@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   function init({ change }) {
@@ -65,10 +66,10 @@
       }))
         f[key].value = Number(value.toFixed(6));
       if (angles) {
-        for (const [key, value] of [
+        for (const [key, value] of /** @type {[string, number][]} */ ([
           ['startDirection', (Math.atan2(points[1][1], points[1][0]) * 180) / Math.PI],
           ['endDirection', (Math.atan2(points[3][1] - points[2][1], points[3][0] - points[2][0]) * 180) / Math.PI],
-        ]) {
+        ])) {
           const exact = Math.abs(value) < 1e-9 ? 0 : value * mirrorSign(),
             shown = Number(exact.toFixed(4));
           directions[key] = { exact, shown };
@@ -137,10 +138,12 @@
       lastShape = next;
       const active = f.shape.value === S.TYPE;
       fields.hidden = !active;
-      for (const input of fields.querySelectorAll('input,select'))
+      for (const input of /** @type {NodeListOf<HTMLInputElement | HTMLSelectElement>} */ (
+        fields.querySelectorAll('input,select')
+      ))
         input.disabled = !active || (fixed && ['lockTangents', 'flowPreset'].includes(input.name));
       $('routed-use-preset').disabled = fixed || f.flowPreset.value === 'custom';
-      fields.querySelector('.routed-preset-row').hidden = fixed;
+      /** @type {HTMLElement} */ (fields.querySelector('.routed-preset-row')).hidden = fixed;
       return active;
     }
     function open(shape, s, fixEnds = false) {

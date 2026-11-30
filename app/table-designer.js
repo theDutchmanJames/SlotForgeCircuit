@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   const B = root.TableBoards,
@@ -297,7 +298,7 @@
       },
     };
     dialog.addEventListener('click', e => {
-      const a = e.target.closest('[data-action]')?.dataset.action;
+      const a = /** @type {HTMLElement} */ (/** @type {Element} */ (e.target).closest('[data-action]'))?.dataset.action;
       if (a) actions[a]();
     });
     field('board').onchange = () => {

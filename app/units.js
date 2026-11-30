@@ -1,3 +1,4 @@
+// @ts-check
 // Display units. Circuit stores and calculates everything in millimetres.
 // With Imperial chosen, measurements shown on screen and in the PDF report are
 // converted to inches and feet as they are displayed; number fields stay in mm

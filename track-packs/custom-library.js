@@ -1,7 +1,8 @@
 // The gallery shares the editor's local pack library on the same browser origin.
 (() => {
   'use strict';
-  const host = document.getElementById('saved-custom-packs');
+  // A page that loads this script provides the element.
+  const host = /** @type {HTMLElement} */ (document.getElementById('saved-custom-packs'));
   let generation = 0,
     loading = Promise.resolve();
   async function render() {

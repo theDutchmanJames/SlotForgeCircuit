@@ -12,7 +12,7 @@
     "verbatimModuleSyntax": false,
     "esModuleInterop": true,
     "allowJs": true,
-    "checkJs": false,
+    "checkJs": true,
     "noEmit": true,
     "strict": true,
     "noUnusedLocals": true,
@@ -31,7 +31,9 @@
     "track-packs/tools/*.cts",
     "integration/slotforge-timing/*.ts",
     "integration/slotforge-timing/*.cts",
-    "designs/*.cts"
+    "designs/*.cts",
+    "app/catalogue.js",
+    "track-packs/custom-library.js"
   ],
   "exclude": ["app/vendor", "node_modules", "dist"]
 }

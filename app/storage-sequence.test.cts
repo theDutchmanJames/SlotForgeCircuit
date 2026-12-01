@@ -230,6 +230,7 @@ async function sequence(seed: number, steps: number) {
       const binned = (await call('trash'))[0];
       assert.equal(binned.id, id);
       model.trash = [...model.trash, { id, deletedAt: binned.deletedAt }].slice(-20);
+      return true;
     },
     async staleRemove() {
       if (!model.designs.size) return false;
@@ -254,6 +255,7 @@ async function sequence(seed: number, steps: number) {
       } else assert.equal(back.id, entry.id);
       model.trash = model.trash.filter(t => t !== entry);
       model.designs.set(back.id, { revision: back.revision, title: back.layout.title, favourite: !!before!.favourite });
+      return true;
     },
     async restoreMissing() {
       await assert.rejects(call('restore', 'no-such-track', 'never'), { status: 404 });
@@ -265,6 +267,7 @@ async function sequence(seed: number, steps: number) {
         result = await call('purge', entry.id, entry.deletedAt);
       assert.equal(result.removed, 1);
       model.trash = model.trash.filter(t => t !== entry);
+      return true;
     },
     async purgeAll() {
       const result = await call('purge', null, null);

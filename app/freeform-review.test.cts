@@ -1,5 +1,4 @@
 import type { RoutedConnection } from './routed-checks.ts';
-import type { PolylineSegment } from './routed-spline.ts';
 import type { SpaceGuide } from './core.ts';
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');

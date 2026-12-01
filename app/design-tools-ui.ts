@@ -98,7 +98,7 @@ function init(h: DesignToolsHost) {
     h.message(measuring ? 'Click two points on the canvas. Escape cancels.' : 'Measurement cancelled.');
   });
   measureButton.id = 'measure-tool';
-  const measureList = action('Saved measurements…', measurements);
+  action('Saved measurements…', measurements);
   action('Reference image…', reference);
   action('Find problems…', problems);
   action('Owned pieces / shopping list…', inventory);

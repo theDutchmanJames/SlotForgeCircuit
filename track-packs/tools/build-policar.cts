@@ -1,4 +1,4 @@
-import type { Artwork, PackPiece, PieceOptions, Product, ProductComponent, Source } from './pack-types.d.ts';
+import type { Artwork, PackPiece, PieceOptions, Product, Source } from './pack-types.d.ts';
 // Design catalogue authoring only. No editor or plugin runtime is implemented.
 const fs = require('node:fs'),
   path = require('node:path'),

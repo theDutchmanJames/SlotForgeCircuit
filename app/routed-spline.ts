@@ -274,12 +274,12 @@ function derive(p: SplineParameters): SF.PieceGeometry {
       d: path(segment.points),
     };
   });
-  const conductors = lanePaths.map((l, i) => {
+  const conductors = lanePaths.map((_l, i) => {
     const d = -span / 2 + i * s.laneSpacingMm + shift,
       delta = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm / 2;
     return [-1, 1].map(sign => path(qs.map(q => offset(q, d + sign * delta))));
   });
-  const minRadiiMm = lanePaths.map((l, i) => {
+  const minRadiiMm = lanePaths.map((_l, i) => {
     const d = -span / 2 + i * s.laneSpacingMm + shift;
     let max = 0;
     for (let j = 0; j <= 2048; j++) {

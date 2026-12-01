@@ -83,12 +83,6 @@ function finish(L = 345) {
       s += rect(L * 0.57 + x * 20, y, 20, 20, (x + y / 20) % 2 ? '#e8e6e1' : '#242425', 'none');
   return s;
 }
-function gridMark(L = 345) {
-  let s = '';
-  for (let x = 45; x < L - 35; x += 85)
-    for (const y of [50, 150]) s += G.path(`M ${x} ${y - 24} h 34 v 48 h -34`, 'none', '#e8e6e1', 2);
-  return s;
-}
 function add(id: string, name: string, group: string, visual: Visual, opts: PieceOptions<SourceRef> = {}) {
   const sku = opts.sku ?? id.split('-')[0],
     entry = {

@@ -55,12 +55,8 @@ export interface LaneSample {
   points: LanePoint[];
 }
 
-const clone = <T>(v: T): T => structuredClone(v),
-  distance = F.dist,
-  add = (a: Vec, b: Vec) => a.map((v, i) => v + b[i]),
-  sub = (a: Vec, b: Vec) => a.map((v, i) => v - b[i]),
-  mul = (p: Vec, t: number) => p.map(v => v * t),
-  unit = (p: Vec) => mul(p, 1 / (Math.hypot(...p) || 1));
+const distance = F.dist,
+  sub = (a: Vec, b: Vec) => a.map((v, i) => v - b[i]);
 function expanded(items: SF.PlacedPiece[], ids: string[]): string[] {
   const chosen = new Set(ids),
     groups = new Set(items.filter(p => chosen.has(p.id) && p.groupId).map(p => p.groupId));
@@ -150,7 +146,7 @@ function replace(items: SF.PlacedPiece[], defs: SF.Definitions, id: string, repl
   };
 }
 function gapSuggestions(
-  items: SF.PlacedPiece[],
+  _items: SF.PlacedPiece[],
   defs: SF.Definitions,
   start: Port,
   end: Port,

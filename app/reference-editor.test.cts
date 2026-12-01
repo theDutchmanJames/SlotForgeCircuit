@@ -1,8 +1,6 @@
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
-  fs: typeof import('node:fs') = require('node:fs'),
   vm: typeof import('node:vm') = require('node:vm'),
-  path: typeof import('node:path') = require('node:path'),
   F: typeof import('./core.ts') = require('./core.ts'),
   I: typeof import('./integration.ts') = require('./integration.ts'),
   RA: typeof import('./reference-artwork.ts') = require('./reference-artwork.ts');

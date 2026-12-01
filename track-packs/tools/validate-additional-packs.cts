@@ -1,4 +1,4 @@
-import type { CheckResult, TrackPack } from './pack-types.d.ts';
+import type { TrackPack } from './pack-types.d.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),

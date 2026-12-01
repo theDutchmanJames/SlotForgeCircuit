@@ -43,7 +43,7 @@ test('Track Packs Configure opens Routed Wood for regenerated packs', () => {
       {
         $: get,
         document: { createElement: element },
-        wbEl: (tag: string, className: string, text: string) =>
+        wbEl: (_tag: string, className: string, text: string) =>
           Object.assign(element(), { className, textContent: text }),
         F,
         pack,

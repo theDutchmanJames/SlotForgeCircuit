@@ -243,7 +243,6 @@ interface SelectDrag {
     mirrorNew = false,
     integrationState: IntegrationState = I.newState();
   let customPieceSelection = new Set<string>(),
-    customSelectionPack: string | null = null,
     deletePackPieces: { packId: string; ids: string[] } | null = null,
     deletePackBusy = false,
     // The pack text last read or written in the browser: null when there was none, unset if unknown.
@@ -2404,7 +2403,7 @@ interface SelectDrag {
     });
 
   function updateSliders() {
-    for (const [k, , min, max, step, label] of sliderSpecs) {
+    for (const [k, , , , , label] of sliderSpecs) {
       if ($('tune-' + k)) {
         ($('tune-' + k) as HTMLInputElement).value = String(profile[k]);
         $('value-' + k).textContent = label(profile[k]);
@@ -2417,7 +2416,7 @@ interface SelectDrag {
     renderLapTimes();
   }
   function initSliders() {
-    for (const [k, name, min, max, step, label] of sliderSpecs) {
+    for (const [k, name, min, max, step] of sliderSpecs) {
       const lab = document.createElement('label');
       lab.className = 'slider-label';
       lab.htmlFor = 'tune-' + k;
@@ -2734,26 +2733,6 @@ interface SelectDrag {
         p.name + ' imported as one pack with ' + p.pieces.length + ' ' + (p.pieces.length === 1 ? 'piece.' : 'pieces.')
       );
   }
-  function populateExportSelect(id: 'pack-export-choice', preferred: string) {
-    const el = $(id),
-      old = preferred || el.value || activePack().id;
-    el.replaceChildren();
-    for (const p of allPacks()) {
-      const n = p.pieces.filter(d => d.parameters).length,
-        o = document.createElement('option');
-      o.value = p.id;
-      o.textContent =
-        p.name +
-        ' · ' +
-        n +
-        ' ' +
-        (n === 1 ? 'piece' : 'pieces') +
-        (n < p.pieces.length ? ' (supported definitions only)' : '');
-      o.disabled = !n;
-      el.append(o);
-    }
-    el.value = allPacks().some(p => p.id === old) ? old : activePack().id;
-  }
   function updateExportNote(id: 'pack-export-choice', note: 'pack-export-note', button: 'pack-export-download') {
     const p = allPacks().find(p => p.id === $(id).value),
       count = p?.pieces.filter(d => d.parameters).length || 0,
@@ -2764,17 +2743,6 @@ interface SelectDrag {
       (count === 1 ? 'piece definition will be exported.' : 'piece definitions will be exported together.') +
       (excluded ? ' ' + excluded + ' reference-only items have no parametric geometry and are excluded.' : '');
     $(button).disabled = !count;
-  }
-  function exportPack(preferred?: unknown) {
-    const id =
-      typeof preferred === 'string'
-        ? preferred
-        : document.body.dataset.section === 'builder'
-          ? $('pack').value
-          : activePack().id;
-    populateExportSelect('pack-export-choice', id);
-    updateExportNote('pack-export-choice', 'pack-export-note', 'pack-export-download');
-    $('pack-export-dialog').showModal();
   }
   function downloadPack(id: string) {
     try {
@@ -4148,7 +4116,6 @@ interface SelectDrag {
     if (document.body.dataset.section === 'packs') renderWorkbench();
   }
 
-  function updateCustomSelection() {}
   function askDeletePackPieces(ids: string[]) {
     const pack = activePack(),
       chosen = new Set(ids),
@@ -4211,7 +4178,6 @@ interface SelectDrag {
       $('delete-pack-pieces-confirm').disabled = $('delete-pack-pieces-cancel').disabled = false;
     }
   }
-  let customPage = 0;
   // The old "Edit your pack" page is now part of the Track Packs workbench.
   function renderCustomLibrary() {}
   function syncSaveChoices(existing?: DesignSummary) {
@@ -4311,36 +4277,6 @@ interface SelectDrag {
   }
   function designDownload(record: SavedDesign) {
     downloadTrack(record.layout);
-  }
-  function pageControls(
-    host: HTMLElement,
-    offset: number,
-    total: number,
-    limit: number,
-    change: (offset: number) => void
-  ) {
-    host.replaceChildren();
-    host.hidden = total <= limit;
-    if (host.hidden) return;
-    const previous = document.createElement('button'),
-      next = document.createElement('button'),
-      label = document.createElement('span');
-    // Control Strip pager: quiet square buttons around the page count.
-    previous.className = next.className = 'btn ghost sm icon';
-    previous.textContent = '‹';
-    next.textContent = '›';
-    previous.setAttribute('aria-label', 'Previous page');
-    next.setAttribute('aria-label', 'Next page');
-    previous.title = 'Previous page';
-    next.title = 'Next page';
-    label.className = 'strip-page';
-    previous.disabled = offset === 0;
-    next.disabled = offset + limit >= total;
-    previous.onclick = () => change(Math.max(0, offset - limit));
-    next.onclick = () => change(offset + limit);
-    label.textContent = 'Page ' + (Math.floor(offset / limit) + 1) + ' of ' + Math.ceil(total / limit);
-    label.setAttribute('aria-live', 'polite');
-    host.append(label, previous, next);
   }
   // ---------------------------------------------------------------- Track Library: the Garage
   // What's on the bench (the builder's track) on top, then every saved track as a picture card,

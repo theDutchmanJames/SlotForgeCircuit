@@ -79,7 +79,7 @@ class DiskStore {
         worker.unref();
       };
       worker.on('error', failed);
-      worker.on('exit', code => {
+      worker.on('exit', () => {
         if (this.worker === worker)
           failed(Error('Storage worker stopped. Reload before retrying; download unsaved work first.'));
       });

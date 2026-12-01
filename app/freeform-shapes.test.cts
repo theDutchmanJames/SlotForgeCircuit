@@ -125,7 +125,7 @@ function straight(n = 4, reference = 2, side = 1) {
 }
 test('FreeForm straight squeeze keeps the drawn lane fixed and reaches minimum spacing only at midpoint', () => {
   for (const side of [1, -1]) {
-    const { s, m, d } = straight(4, 2, side),
+    const { m, d } = straight(4, 2, side),
       g = d.geometry;
     assert.equal(g.valid, true);
     const ref = g.lanePaths[1].segments[0] as SF.PolylineSegment;

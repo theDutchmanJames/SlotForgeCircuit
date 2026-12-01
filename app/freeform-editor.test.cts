@@ -1,6 +1,5 @@
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
-  fs: typeof import('node:fs') = require('node:fs'),
   vm: typeof import('node:vm') = require('node:vm');
 test('Rejected FreeForm edits leave Undo and Redo histories unchanged', () => {
   const source = require('./test-source.cts').appSource('freeform-editor.ts'),

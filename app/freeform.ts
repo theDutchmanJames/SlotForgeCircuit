@@ -359,7 +359,7 @@ function oval(profile: SF.RoutedProfile): FreeformModel {
     [r, 0],
     [0, r],
     [-r, 0],
-  ].map(([x, y], i) => {
+  ].map(([x, y]) => {
     const p = add(c, [x, y]),
       v = [-y * k, x * k];
     return { id: uid(), p, in: mul(v, -1), out: v, mode: 'smooth', locked: false };

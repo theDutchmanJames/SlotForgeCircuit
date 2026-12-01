@@ -83,7 +83,7 @@ const grain =
   '<defs><pattern id="sc-grain" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#252b2e"/><circle cx="2" cy="4" r=".32" fill="#3d4447"/></pattern></defs>';
 function tabs(g: SF.PieceGeometry) {
   let s = '';
-  for (const [i, c] of g.connectors.entries()) {
+  for (const c of g.connectors) {
     const a = c.outwardAngleDeg;
     s += `<g transform="translate(${c.position}) rotate(${a})">${rect(0, -66, 10, 15, C.road, C.edge, 5)}${rect(4, -62, 3, 7, '#101719')}${rect(0, 5, 8, 14, C.road, C.edge, 1)}</g>`;
   }

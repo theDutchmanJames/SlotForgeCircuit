@@ -118,7 +118,6 @@ function strips(p: SF.PlacedPiece, d: SF.PieceDefinition, F: typeof Forge): Stri
       put(F.G.pt(q.innerRadiusMm!, a), F.G.pt(q.innerRadiusMm! + q.widthMm, a), i / n);
     }
   } else if (q.type === 'reference' && q.planning) {
-    const pts = d.geometry.sampledOutline;
     const b = d.geometry.boundsMm;
     /* Reference artwork is only a conservative display footprint. */ put([b[0], b[1]], [b[0], b[1] + b[3]], 0);
     put([b[0] + b[2], b[1]], [b[0] + b[2], b[1] + b[3]], 1);

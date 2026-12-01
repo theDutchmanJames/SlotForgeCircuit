@@ -187,6 +187,7 @@ function createHandler(directory: string, options: HandlerOptions = {}) {
         'Cross-Origin-Resource-Policy': 'same-origin',
       });
       res.end(req.method === 'HEAD' ? undefined : data);
+      return undefined;
     } catch {
       return end(400, 'Bad request');
     }

@@ -1,7 +1,5 @@
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
-  fs: typeof import('node:fs') = require('node:fs'),
-  path: typeof import('node:path') = require('node:path'),
   vm: typeof import('node:vm') = require('node:vm');
 const source = require('./test-source.cts').appSource('app.ts');
 const { functionSource, statementSource } = require('./test-source.cts');

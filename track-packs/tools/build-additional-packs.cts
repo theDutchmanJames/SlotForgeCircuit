@@ -13,7 +13,6 @@ const fs = require('node:fs'),
   G: typeof import('./geometry.ts') = require('./geometry.ts'),
   publish = require('./design-gallery.cts');
 const base = path.resolve(__dirname, '..'),
-  E = G.attrs,
   P = G.path;
 const rect = (x: number, y: number, w: number, h: number, fill: string, stroke = 'none') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}"/>`;

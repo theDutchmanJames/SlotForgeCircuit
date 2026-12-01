@@ -265,7 +265,7 @@ async function save(
 }
 async function remove(id: string, expectedRevision: string | null = null): Promise<unknown> {
   if (backend) return backend.remove(id, expectedRevision);
-  await transaction('readwrite', (store, done, fail) => {
+  await transaction('readwrite', (store, _done, fail) => {
     store.get(id).onsuccess = e => {
       try {
         checkRevision((e.target as IDBRequest).result, expectedRevision);
@@ -276,11 +276,12 @@ async function remove(id: string, expectedRevision: string | null = null): Promi
       }
     };
   });
+  return undefined;
 }
 // The star on a card. It does not change the design's revision, so an open copy stays in step.
 async function favourite(id: string, on: boolean): Promise<unknown> {
   if (backend) return backend.favourite(id, !!on);
-  await transaction('readwrite', (store, done, fail) => {
+  await transaction('readwrite', (store, _done, fail) => {
     store.get(id).onsuccess = e => {
       const record: SavedDesign | undefined = (e.target as IDBRequest).result;
       if (!record) return fail(Error('This design is no longer in the library.'));
@@ -290,6 +291,7 @@ async function favourite(id: string, on: boolean): Promise<unknown> {
       store.transaction.objectStore(SUMMARIES).put(summarize(record));
     };
   });
+  return undefined;
 }
 // The Bin: deleted tracks the disk workspace keeps (the last 20). Browser storage has no Bin.
 const hasBin = () => !!backend?.trash;

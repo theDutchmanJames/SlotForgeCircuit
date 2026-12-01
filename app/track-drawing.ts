@@ -3,8 +3,7 @@ import * as XM from './track-exports.ts';
 import type { TrackExportModel } from './track-exports.ts';
 import type { PlanningData } from './planning-data.ts';
 
-const G = F.G,
-  NS = 'http://www.w3.org/2000/svg';
+const NS = 'http://www.w3.org/2000/svg';
 function transform(p: SF.Pose): string {
   return `translate(${p.x} ${p.y}) rotate(${p.angle}) scale(1 ${p.flip ? -1 : 1})`;
 }

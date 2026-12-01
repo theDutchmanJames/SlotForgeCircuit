@@ -1,6 +1,5 @@
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
-  fs: typeof import('node:fs') = require('node:fs'),
   vm: typeof import('node:vm') = require('node:vm'),
   CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
   F: typeof import('./core.ts') = require('./core.ts'),
@@ -195,7 +194,7 @@ function deletionContext({ disk = false, stored = 'before' as string | null, ren
     },
     localStorage: {
       getItem: () => state.stored,
-      setItem: (k: string, v: string) => {
+      setItem: (_k: string, v: string) => {
         state.writes++;
         state.stored = v;
       },

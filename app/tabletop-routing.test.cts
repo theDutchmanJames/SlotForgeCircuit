@@ -1,6 +1,5 @@
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
-  fs: typeof import('node:fs') = require('node:fs'),
   vm: typeof import('node:vm') = require('node:vm'),
   F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,

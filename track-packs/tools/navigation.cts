@@ -4,7 +4,7 @@ const fs = require('node:fs'),
 function themeTools(appPath: string, active?: string) {
   return `<div class="sf-header-tools"><a class="sf-settings-link sf-nav-link" data-section="settings" href="${appPath}#settings" aria-label="Settings"${active === 'settings' ? ' aria-current="page"' : ''}><span aria-hidden="true">⚙</span><span class="settings-label">Settings</span></a><div class="theme-switch" role="group" aria-label="Quick colour themes"><button type="button" data-theme-choice="light" aria-pressed="false"><span aria-hidden="true">☀</span> Light</button><button type="button" data-theme-choice="dark" aria-pressed="true"><span aria-hidden="true">☾</span> Dark</button></div><span class="sf-version">v${(require('../../app/integration.ts') as typeof import('../../app/integration.ts')).VERSION}</span></div>`;
 }
-function header(appPath: string, packsPath: string, active = 'packs') {
+function header(appPath: string, _packsPath: string, active = 'packs') {
   const links = [
     ['builder', 'Track Builder', appPath + '#builder'],
     ['routed', 'Routed Wood', appPath + '#routed'],

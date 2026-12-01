@@ -830,7 +830,7 @@ function validateDefinition(raw: any): SF.PieceDefinition {
     !['straight', 'curve', 'routed-spline', 'straight-border', 'curve-border', 'reference'].includes(p.type)
   )
     throw Error('Only straight, curve, border and reference templates are supported.');
-  for (const [k, v] of Object.entries(p))
+  for (const v of Object.values(p))
     if (typeof v === 'number' && (!Number.isFinite(v) || Math.abs(v) > 10000))
       throw Error('Dimensions must be finite and no larger than 10,000 mm.');
   if (p.laneCount > 8) throw Error('At most 8 lanes are supported.');

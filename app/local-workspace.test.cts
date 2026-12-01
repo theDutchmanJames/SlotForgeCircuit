@@ -1,8 +1,6 @@
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
-  fs: typeof import('node:fs') = require('node:fs'),
   vm: typeof import('node:vm') = require('node:vm'),
-  path: typeof import('node:path') = require('node:path'),
   { script } = require('./test-bundle.cts');
 // A request the fake fetch saw; body is the parsed JSON.
 interface Call {
@@ -82,6 +80,7 @@ test('Queued saves snapshot data and source at invocation, including when anothe
             data: { revision: call.body.data.title, data: call.body.data, librarySource: call.body.librarySource },
           };
         }
+        return undefined;
       })
     );
   await api.init();
@@ -161,6 +160,7 @@ test('Shutdown also drains saves appended while an earlier save is still pending
           await (call.body.data.title === 'First' ? firstGate : secondGate);
           return { data: { revision: call.body.data.title, data: call.body.data } };
         }
+        return undefined;
       })
     );
   await api.init();

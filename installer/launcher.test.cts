@@ -75,7 +75,7 @@ test('A Linux opener that stays attached to the browser is accepted without a fa
   child.unref = () => (unreferenced = true);
   await openBrowser('http://127.0.0.1:8173/app/', {
     platform: 'linux',
-    spawnProcess: (command: string, args: string[], options: Record<string, any>) => {
+    spawnProcess: (_command: string, _args: string[], options: Record<string, any>) => {
       detached = options.detached;
       return child;
     },
@@ -188,7 +188,7 @@ test('A failed browser handoff keeps the app available and supplies an address a
       browserOpener: async () => {
         throw Error('Browser association broken');
       },
-      notifyUser: (home: string, message: string) => messages.push(message),
+      notifyUser: (_home: string, message: string) => messages.push(message),
     });
   t.after(async () => {
     a.server.closeAllConnections();
@@ -216,7 +216,7 @@ test('An older helper using the same data folder blocks migration before any fil
   );
   const bytes = await fs.readFile(old.file),
     instanceId = require('node:crypto').createHash('sha256').update(directory).digest('hex'),
-    server = require('node:http').createServer((req: IncomingMessage, res: ServerResponse) => {
+    server = require('node:http').createServer((_req: IncomingMessage, res: ServerResponse) => {
       res.setHeader('Content-Type', 'application/json');
       res.end(
         JSON.stringify({

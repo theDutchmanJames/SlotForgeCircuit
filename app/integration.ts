@@ -288,7 +288,7 @@ function travelPlan(route: F.LaneRoute, profile: F.DriveProfile, offset = 0, dir
   const sections: F.RouteSection[] = [],
     segments: SF.LaneSegment[] = [];
   let total = 0;
-  const order = direction === 1 ? route.sections.map((s, i) => i) : route.sections.map((s, i) => i).reverse();
+  const order = direction === 1 ? route.sections.map((_s, i) => i) : route.sections.map((_s, i) => i).reverse();
   for (const i of order) {
     const s = route.sections[i],
       old = route.segments[i],

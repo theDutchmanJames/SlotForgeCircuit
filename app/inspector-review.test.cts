@@ -1,6 +1,5 @@
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
-  fs: typeof import('node:fs') = require('node:fs'),
   vm: typeof import('node:vm') = require('node:vm');
 test('Timing folder warns about a removed timing piece and recovers when undo restores it', () => {
   const source = require('./test-source.cts').appSource('app.ts'),

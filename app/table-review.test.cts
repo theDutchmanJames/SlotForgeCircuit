@@ -1,6 +1,5 @@
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
-  fs: typeof import('node:fs') = require('node:fs'),
   vm: typeof import('node:vm') = require('node:vm'),
   T: typeof import('./table-shape.ts') = require('./table-shape.ts');
 function scaleHarness(mode = 'boards', locked = false) {

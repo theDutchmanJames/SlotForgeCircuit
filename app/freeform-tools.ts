@@ -110,7 +110,7 @@ function smooth(model: FreeformModel, ids: string[]): FreeformModel {
   }
   return FF.validate(m);
 }
-function ramp(model: FreeformModel, profile: SF.RoutedProfile, start: string, end: string, z0: number, z1: number) {
+function ramp(model: FreeformModel, _profile: SF.RoutedProfile, start: string, end: string, z0: number, z1: number) {
   if (![z0, z1].every(z => Number.isFinite(z) && Math.abs(z) <= 5000)) throw Error('Heights must be within ±5,000 mm.');
   let m = clone(model),
     indices = span(m, start, end);
@@ -148,15 +148,14 @@ function ramp(model: FreeformModel, profile: SF.RoutedProfile, start: string, en
     const c = FF.controls(m, i),
       dz = m.nodes[(i + 1) % m.nodes.length].heightMm! - m.nodes[i].heightMm!;
     for (let j = 0; j <= 32; j++) {
-      const q = S.evaluate(c, j / 32),
-        v = [
-          3 * (1 - j / 32) ** 2 * (c[1][0] - c[0][0]) +
-            6 * (1 - j / 32) * (j / 32) * (c[2][0] - c[1][0]) +
-            3 * (j / 32) ** 2 * (c[3][0] - c[2][0]),
-          3 * (1 - j / 32) ** 2 * (c[1][1] - c[0][1]) +
-            6 * (1 - j / 32) * (j / 32) * (c[2][1] - c[1][1]) +
-            3 * (j / 32) ** 2 * (c[3][1] - c[2][1]),
-        ];
+      const v = [
+        3 * (1 - j / 32) ** 2 * (c[1][0] - c[0][0]) +
+          6 * (1 - j / 32) * (j / 32) * (c[2][0] - c[1][0]) +
+          3 * (j / 32) ** 2 * (c[3][0] - c[2][0]),
+        3 * (1 - j / 32) ** 2 * (c[1][1] - c[0][1]) +
+          6 * (1 - j / 32) * (j / 32) * (c[2][1] - c[1][1]) +
+          3 * (j / 32) ** 2 * (c[3][1] - c[2][1]),
+      ];
       max = Math.max(max, (Math.abs(dz) / (len(v) || 0.000001)) * 100);
     }
   }

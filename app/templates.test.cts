@@ -8,11 +8,12 @@ const test: typeof import('node:test') = require('node:test'),
   T: typeof import('./templates.ts') = require('./templates.ts');
 
 // Load the built-in catalogue the way the app does.
+// any: the vm sandbox fills this in
 const context: { window: Record<string, any> } = { window: {} };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), context);
-/** A catalogue pack as catalogue.js has it. */
-type Pack = Record<string, any> & { pieces: ({ id: string } & Record<string, any>)[] };
+/** A catalogue pack as catalogue.js has it: only the fields these tests read. */
+type Pack = { name: string; pieces: { id: string; parameters?: SF.PieceParameters }[] };
 const packs: Pack[] = context.window.TRACK_PACKS,
   defs: SF.Definitions = {};
 for (const pack of packs)

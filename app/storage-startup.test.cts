@@ -48,8 +48,7 @@ async function fixture(t: TestContext, { invalid = false } = {}) {
   });
   return { dir, legacy, original, store, startup, options, session, request };
 }
-// storage-startup.cts is untyped: the startup object only needs status() here.
-async function finish(startup: { status(): Record<string, any> }) {
+async function finish(startup: Pick<NonNullable<import('./storage-startup.cts').StorageStartup>, 'status'>) {
   for (let i = 0; i < 100 && ['waiting', 'running'].includes(startup.status().phase); i++)
     await new Promise(r => setTimeout(r, 20));
   return startup.status();
@@ -57,7 +56,7 @@ async function finish(startup: { status(): Record<string, any> }) {
 test('Visible migration waits for startup request, blocks editing, runs once and retains originals', async t => {
   const f = await fixture(t);
   assert.equal(f.session.startup.phase, 'waiting');
-  await assert.rejects(fs.stat(f.store.file), (e: any) => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(f.store.file), (e: NodeJS.ErrnoException) => e.code === 'ENOENT');
   assert.equal((await f.request('current')).status, 503);
   assert.equal((await f.request('current', 'PUT', { data: {} })).status, 503);
   const starts = await Promise.all([
@@ -67,8 +66,8 @@ test('Visible migration waits for startup request, blocks editing, runs once and
   assert.ok(starts.every(x => x.status === 200));
   const result = await finish(f.startup);
   assert.equal(result.phase, 'ready');
-  assert.equal(result.result.tracks, 1);
-  assert.equal(result.result.migrated, true);
+  assert.equal(result.result!.tracks, 1);
+  assert.equal(result.result!.migrated, true);
   assert.equal((await f.request('design-page')).data.total, 1);
   assert.deepEqual(await fs.readFile(f.legacy.file), f.original);
   assert.equal(createStorageStartup(f.store), null);
@@ -83,7 +82,7 @@ test('Failed visible migration keeps JSON, publishes no SQLite and blocks normal
   assert.equal(result.phase, 'error');
   assert.ok(result.error);
   assert.equal((await f.request('current')).status, 503);
-  await assert.rejects(fs.stat(f.store.file), (e: any) => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(f.store.file), (e: NodeJS.ErrnoException) => e.code === 'ENOENT');
   assert.deepEqual(await fs.readFile(f.legacy.file), f.original);
 });
 test('Stopping a pending visible migration drains conversion before terminating the worker', async t => {

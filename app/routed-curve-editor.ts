@@ -10,7 +10,6 @@ export interface RoutedCurveEditorHost {
 export interface RoutedShape {
   type: string;
   controlPointsMm?: number[][];
-  [key: string]: any;
 }
 
 type FlowingKey =

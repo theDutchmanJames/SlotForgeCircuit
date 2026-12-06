@@ -732,8 +732,8 @@ function init(h: RoutedEditorHost) {
     try {
       const model = h.get(),
         s = read(),
-        replacements = new Map<any, any>(),
-        byDefinition = new Map<any, any>();
+        replacements = new Map<string, SF.PieceDefinition>(),
+        byDefinition = new Map<string, SF.PieceDefinition>();
       if ($('routed-update-all').checked)
         for (const p of model.items) {
           const old = model.defs[p.definitionId],
@@ -743,7 +743,7 @@ function init(h: RoutedEditorHost) {
           const shape = R.shapeOf(q);
           if (!byDefinition.has(old.id))
             byDefinition.set(old.id, F.validateDefinition(R.definition(s, shape, 'routed:' + F.uid(), old.name)));
-          replacements.set(p.id, byDefinition.get(old.id));
+          replacements.set(p.id, byDefinition.get(old.id)!);
         }
       // No selection (null) works as no anchor, the same as undefined.
       const result = replacements.size

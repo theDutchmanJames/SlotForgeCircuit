@@ -734,6 +734,7 @@ function lapTime(
 }
 // Drawing-only magnets never supply slot routes or measured circuit lengths.
 
+// any: untrusted planning shape from a saved or imported piece, checked field by field here
 function validatePlanning(raw: any): SF.PlanningArtwork {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !['straight', 'curve'].includes(raw.type))
     throw Error('Choose a straight or curved visual planning shape.');
@@ -754,7 +755,7 @@ function validatePlanning(raw: any): SF.PlanningArtwork {
   if (!Number.isFinite(padding) || padding < 0 || padding > 100) throw Error('Invalid artwork padding.');
   return { ...q, reflectX: raw.reflectX === true, artworkPaddingMm: padding };
 }
-function planningSize(raw: any): { lengthMm: number; widthMm: number } {
+function planningSize(raw: unknown): { lengthMm: number; widthMm: number } {
   const q = validatePlanning(raw),
     g = G.derive({ ...q, laneCount: 1, laneSpacingMm: 0 }),
     pad = q.artworkPaddingMm;
@@ -794,6 +795,7 @@ function referenceGeometry(p: SF.PieceParameters): SF.PieceGeometry {
   base.outlineSvgPath = 'M ' + base.planningOutline.map(v => v.join(' ')).join(' L ') + ' Z';
   return base;
 }
+// any: untrusted piece definition from a file, pack or storage, checked field by field here
 function validateDefinition(raw: any): SF.PieceDefinition {
   if (raw && raw.mirror !== undefined && typeof raw.mirror !== 'boolean')
     throw Error('Piece reflection support must be true or false.');
@@ -935,6 +937,7 @@ export interface SpaceGuide {
   kind?: 'table';
   shape?: SF.TableShape;
 }
+// any: untrusted space guide from a saved or imported layout, checked field by field here
 function validateSpaceGuide(raw: any): SpaceGuide | null {
   if (raw === undefined || raw === null) return null;
   if (typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid available-space guide.');
@@ -956,7 +959,7 @@ function validateSpaceGuide(raw: any): SpaceGuide | null {
     ...(raw.shape !== undefined ? { shape: R.Table.shape(raw.shape, raw.lengthMm, raw.widthMm) } : {}),
   };
 }
-function resizeSpaceGuide(raw: any, dx: number, dy: number, proportional = false): SpaceGuide {
+function resizeSpaceGuide(raw: unknown, dx: number, dy: number, proportional = false): SpaceGuide {
   const g = validateSpaceGuide(raw);
   if (!g) throw Error('Add a space guide first.');
   if (g.locked) return g;
@@ -985,7 +988,7 @@ function resizeSpaceGuide(raw: any, dx: number, dy: number, proportional = false
     R.Table.resized(g, Math.max(10, Math.min(50000, g.lengthMm + dx)), Math.max(10, Math.min(50000, g.widthMm + dy)))
   )!;
 }
-function moveSpaceGuide(raw: any, dx: number, dy: number): SpaceGuide {
+function moveSpaceGuide(raw: unknown, dx: number, dy: number): SpaceGuide {
   const g = validateSpaceGuide(raw);
   if (!g) throw Error('Add a space guide first.');
   return g.locked
@@ -1010,6 +1013,7 @@ export interface ValidLayout {
   definitions: Record<string, SF.PieceDefinition>;
   profile: DriveProfile;
 }
+// any: untrusted layout JSON from a file or storage, checked field by field here
 function validateLayout(raw: any): ValidLayout {
   if (raw?.format !== 'slotforge.layout' || raw.version !== 1) throw Error('Choose a SlotForge v1 layout JSON file.');
   if (
@@ -1026,6 +1030,7 @@ function validateLayout(raw: any): ValidLayout {
     defs[def.id] = def;
   }
   const ids = new Set<string>();
+  // any: untrusted placed piece, checked here
   const pieces: SF.PlacedPiece[] = raw.pieces.map((p: any): SF.PlacedPiece => {
     if (!p || typeof p !== 'object' || typeof p.definitionId !== 'string') throw Error('Invalid placed piece.');
     if (!defs[p.definitionId]) throw Error('A placed piece has no embedded definition.');

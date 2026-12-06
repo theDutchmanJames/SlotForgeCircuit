@@ -27,6 +27,7 @@ function info(p: SF.PieceParameters): { offsets: number[]; spacingMm: number } {
   const offsets = G.resolve(p).laneOffsetsMm!; // settings() and geometry() take supported() pieces, which have lanes
   return { offsets, spacingMm: (offsets.at(-1)! - offsets[0]) / (offsets.length - 1) };
 }
+// any: untrusted saved lane adjustment settings, checked here
 function settings(raw: any, p: SF.PieceParameters): SF.PlasticLaneAdjustment {
   if (!supported(p))
     throw Error('Lane adjustment needs a straight or circular corner with at least two lanes, without a lane changer.');

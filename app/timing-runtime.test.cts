@@ -27,6 +27,7 @@ test('The Timing runtime builds', () => {
 
 test('As a page script it sets the globals the copied runtime files set, with the same results', () => {
   // The browser globals the runtime uses; a page has them.
+  // any: the vm sandbox fills this in
   const page: Record<string, any> = { structuredClone, crypto: globalThis.crypto, TextEncoder, TextDecoder };
   vm.createContext(page);
   vm.runInContext(fs.readFileSync(path.join(out, 'slotforge-circuit-runtime.js'), 'utf8'), page);

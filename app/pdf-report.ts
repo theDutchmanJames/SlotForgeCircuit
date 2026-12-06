@@ -16,7 +16,7 @@ export interface ReportDiagram {
 
 const metres = (n: number) => (n / 1000).toFixed(2) + ' m';
 function create(
-  raw: any,
+  raw: unknown,
   diagram: ReportDiagram,
   { orientation = 'portrait', date = new Date().toLocaleDateString() } = {}
 ) {

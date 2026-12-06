@@ -23,6 +23,7 @@ const packs = catalogue.packs.map((ref: { name: string; path: string; gallery: s
       p.sourceIssues?.map((i: { field: string; detail: string }) => i.field + ': ' + i.detail).join(' ') || '',
     color,
     gallery: '../track-packs/' + ref.gallery,
+    // any: piece entries from a track-pack JSON file, copied field by field here
     pieces: p.pieces.map((d: Record<string, any>) => ({
       id: d.id,
       name: d.name,

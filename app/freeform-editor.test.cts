@@ -43,6 +43,7 @@ test('Returning to FreeForm follows changed builder tracks only when the draft i
     fn = source.slice(source.indexOf(' function enter('), source.indexOf(' function launch('));
   for (const changed of [false, true])
     for (const dirty of [false, true]) {
+      // any: the vm sandbox fills this in
       const note: Record<string, any> = {},
         opened: { id: string }[] = [],
         context = {
@@ -92,6 +93,7 @@ test('Late library lookup cannot overwrite a newer Save dialog or a closed one',
       return elements.get(id);
     },
     pending: { resolve: (value: unknown) => void; reject: (reason: Error) => void }[] = [];
+  // any: the vm sandbox fills this in
   const context: Record<string, any> = {
     designSaveGeneration: 0,
     stop: () => {},

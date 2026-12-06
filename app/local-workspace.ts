@@ -3,8 +3,10 @@ import type * as DesignLibrary from './design-library.ts';
 
 // What the local app's /api endpoints send back (app/serve.cts, app/sqlite-store.cts).
 /** A saved drawing or custom library as stored: checked by the layout and pack code when read. */
+// any: saved drawings and libraries from the local server (saved storage), checked when read
 type RawData = any;
 /** Where the current drawing came from in the Track Library (checked by DesignLibrary.validateSource). */
+// any: saved with the drawing (saved storage), checked by DesignLibrary.validateSource
 export type LibrarySource = Record<string, any> | null;
 export interface MigrationResult {
   migrated: boolean;
@@ -278,7 +280,7 @@ const LocalWorkspace = {
     return request<WorkspaceTransfer>('export-workspace');
   },
   /** `value`: a workspace-transfer file as read from disk (raw); the server checks it. */
-  importBundle: async (value: any) => {
+  importBundle: async (value: unknown) => {
     await flush();
     return request<ImportResult>('import-workspace', 'POST', value);
   },

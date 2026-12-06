@@ -12,6 +12,7 @@ type Pt = number[];
  * @param w table width
 
  */
+// any: an untrusted saved table shape, checked here
 function shape(raw: any, l: number, w: number): SF.TableShape | undefined {
   if (raw?.type === 'boards') return B.validate(raw, l, w);
   if (raw === undefined) return undefined;

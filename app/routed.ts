@@ -53,6 +53,7 @@ const limits = {
 
 
  */
+// any: an untrusted saved or imported routing profile, checked here
 function settings(raw: any = defaults): SF.RoutedProfile {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid routed-track profile.');
 
@@ -79,6 +80,7 @@ function settings(raw: any = defaults): SF.RoutedProfile {
     throw Error('Lane spacing must leave room between adjacent conductors.');
   return s as SF.RoutedProfile;
 }
+// any: the untrusted saved routed workspace, checked here
 function workspace(raw?: any): { settings: SF.RoutedProfile; display: string } {
   if (raw == null) return { settings: settings(), display: 'surface' };
   if (
@@ -99,6 +101,7 @@ function width(s: SF.RoutedProfile) {
  * @param [shape] { type: 'straight', lengthMm } | { type: 'curve', slotRadiusMm, angleDeg } | a flowing curve
 
  */
+// any: an untrusted profile and shape from a pack, file or editor, checked here
 function parameters(s: any, shape: any = { type: 'straight', lengthMm: 1000 }): SF.PieceParameters {
   s = settings(s);
   if (shape?.squeeze !== undefined && shape.type !== S.TYPE) throw Error('Squeeze requires a flowing routed section.');
@@ -179,6 +182,7 @@ function geometry(p: SF.PieceParameters): SF.PieceGeometry {
 
 
  */
+// any: an untrusted profile and shape, checked by parameters()
 function definition(s: any, shape: any, id: string = 'routed:section', name?: string): SF.PieceDefinition {
   const p = parameters(s, shape);
   return {
@@ -203,6 +207,7 @@ function definition(s: any, shape: any, id: string = 'routed:section', name?: st
 // Building the pack shapes the flowing-curve templates (tens of milliseconds), and Circuit asks
 // for it at start and whenever the routing profile is shown; the same profile gives the same pack.
 let lastPack: { key: string; value: RoutedPack } | null = null;
+// any: an untrusted saved routing profile, checked by settings()
 function pack(s: any): RoutedPack {
   s = settings(s);
   const key = JSON.stringify(s);
@@ -374,7 +379,7 @@ export interface RoutedShape {
   angleDeg?: number;
   controlPointsMm?: number[][];
   foldOverride?: boolean;
-  squeeze?: any;
+  squeeze?: SF.PieceParameters['squeeze'];
 }
 function shapeOf(p: SF.PieceParameters): RoutedShape {
   return p.type === S.TYPE
@@ -398,6 +403,7 @@ function minimumRadii(d: SF.PieceDefinition): (number | null)[] {
 }
 // Circles number lanes from inside out. A negative reference turn plus the
 // opposite placement reflection preserves those lane and edge assignments.
+// any: an untrusted profile and corner shape, checked by settings() and parameters()
 function flowingFromCurve(s: any, shape: any, flip = false) {
   s = settings(s);
   parameters(s, shape);

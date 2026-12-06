@@ -4,7 +4,11 @@ const test: typeof import('node:test') = require('node:test'),
 test('Timing folder warns about a removed timing piece and recovers when undo restores it', () => {
   const source = require('./test-source.cts').appSource('app.ts'),
     code = require('./test-source.cts').functionSource(source, 'updateTimingControls'),
-    fields = new Map<string, Record<string, any>>(),
+    // The stand-in elements the sandboxed code changes.
+    fields = new Map<
+      string,
+      { textContent: string; disabled?: boolean; classList: Record<string, unknown>; replaceChildren(): void }
+    >(),
     el = (id: string) => {
       if (!fields.has(id))
         fields.set(id, {
@@ -20,6 +24,7 @@ test('Timing folder warns about a removed timing piece and recovers when undo re
     };
   const piece = { id: 'start' },
     ref = { pieceId: 'start', fraction: 0.5 },
+    // any: the vm sandbox fills this in
     state: Record<string, any> = {
       items: [piece],
       defs: {},

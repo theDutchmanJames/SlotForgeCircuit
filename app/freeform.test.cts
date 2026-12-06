@@ -1,6 +1,6 @@
 interface Issue {
   code: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
@@ -280,7 +280,7 @@ test('Contradictory derived parameters and unknown authoring data are rejected',
     p => (p.routed.constructionMode = 'sections'),
     p => (p.freeform.futureFeature = true),
     p => (p.freeform.nodes[0].unknown = 1),
-    // Deliberately invalid edits, so the parameters are loose here.
+    // any: deliberately invalid edits, to test the validator
   ] satisfies ((p: Record<string, any>) => unknown)[]) {
     const bad = structuredClone(d);
     mutate(bad.parameters);

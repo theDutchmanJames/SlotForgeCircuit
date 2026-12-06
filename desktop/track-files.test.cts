@@ -10,19 +10,27 @@ const { createTrackFiles, TRACK } = require('./track-files.cts');
 type TestContext = import('node:test').TestContext;
 
 // An IPC handler or listener as Electron calls it: the event, then what the page sent.
+// any: IPC: what the page sent, and what the handler answers
 type Handler = (event: unknown, ...args: any[]) => any;
-// The stand-in desktop a test drives; track-files.cts is untyped, so make() gives back `any`.
+// What Circuit sends the window about a track file.
+interface TrackMessage {
+  name?: string;
+  text?: string;
+  error?: string;
+}
+// The stand-in desktop a test drives.
 interface Desktop {
   dir: string;
-  sent: { channel: string; payload: any }[];
+  sent: { channel: string; payload: TrackMessage }[];
   win: { minimized: boolean; focused: number; webContents: { send(channel: string, payload: unknown): unknown } };
   recentDocs: string[];
   window: unknown;
   dialogAnswer: { canceled: boolean; filePaths: string[] };
   logged: string[];
-  lastDialog?: any;
-  app: Record<string, (...args: any[]) => unknown>;
-  make?: () => any;
+  lastDialog?: { defaultPath?: string };
+  app: Record<string, (...args: never[]) => unknown>;
+  make?: () => import('./track-files.cts').TrackFiles;
+  // any: IPC: what the handler answers
   invoke?: (channel: string, ...args: unknown[]) => Promise<any>;
   ready?: () => void;
   file?: (name: string, text?: string) => string;
@@ -42,7 +50,9 @@ function desktop(t: TestContext, { automated = false } = {}) {
     win = {
       minimized: false,
       focused: 0,
-      webContents: { send: (channel: string, payload: unknown) => sent.push({ channel, payload }) },
+      webContents: {
+        send: (channel: string, payload: unknown) => sent.push({ channel, payload: payload as TrackMessage }),
+      },
       isMinimized() {
         return this.minimized;
       },
@@ -71,7 +81,10 @@ function desktop(t: TestContext, { automated = false } = {}) {
     createTrackFiles({
       app: env.app,
       dialog: {
-        showOpenDialog: async (_w: unknown, options: unknown) => ((env.lastDialog = options), env.dialogAnswer),
+        showOpenDialog: async (_w: unknown, options: unknown) => (
+          (env.lastDialog = options as Desktop['lastDialog']),
+          env.dialogAnswer
+        ),
       },
       ipcMain: {
         on: (channel: string, fn: Handler) => (listeners[channel] = fn),
@@ -172,9 +185,9 @@ test('files too big or unreadable arrive as a clear message instead of a crash',
   env.ready();
   files.deliver(big);
   files.deliver(path.join(env.dir, 'Gone.slotforge'));
-  assert.match(env.sent[0].payload.error, /smaller than 5 MB/);
+  assert.match(env.sent[0].payload.error!, /smaller than 5 MB/);
   assert.equal(env.sent[0].payload.text, undefined);
-  assert.match(env.sent[1].payload.error, /Could not open this file/);
+  assert.match(env.sent[1].payload.error!, /Could not open this file/);
   assert.ok(!fs.existsSync(path.join(env.dir, 'recent-files.json')), 'a failed file is not remembered');
 });
 
@@ -183,13 +196,13 @@ test('the Open dialog starts in the last folder and returns the file, nothing wh
     files = env.make(),
     file = env.file('Club/Oval.slotforge');
   assert.equal(await env.invoke('track:open-dialog'), null);
-  assert.equal(env.lastDialog.defaultPath, env.dir, 'no last folder yet: Documents');
+  assert.equal(env.lastDialog!.defaultPath, env.dir, 'no last folder yet: Documents');
   env.dialogAnswer = { canceled: false, filePaths: [file] };
   const opened = await env.invoke('track:open-dialog');
   assert.equal(opened.name, 'Oval.slotforge');
   assert.equal(opened.path, file);
   await env.invoke('track:open-dialog');
-  assert.equal(env.lastDialog.defaultPath, path.dirname(file), 'the next dialog starts where the file was');
+  assert.equal(env.lastDialog!.defaultPath, path.dirname(file), 'the next dialog starts where the file was');
   env.dialogAnswer = { canceled: false, filePaths: [path.join(env.dir, 'Missing.slotforge')] };
   assert.match((await env.invoke('track:open-dialog')).error, /Could not open/);
   assert.equal(files.fromArgs([file]).length, 1);
@@ -229,7 +242,7 @@ test('downloads: track files are offered as .slotforge in the last folder; other
     const item = new EventEmitter();
     Object.assign(item, {
       getFilename: () => name,
-      setSaveDialogOptions: (o: Record<string, any>) => (item.options = o),
+      setSaveDialogOptions: (o: unknown) => (item.options = o),
       setSavePath: (p: string) => (item.path = p),
       getSavePath: () => savedAs,
     });

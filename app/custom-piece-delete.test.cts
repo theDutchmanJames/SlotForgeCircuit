@@ -110,6 +110,7 @@ test('Deletion commits only after successful storage and keeps definitions for b
         writes++;
         if (fail) throw Error('Storage unavailable');
       };
+      // any: the vm sandbox fills this in
       const state: Record<string, any> = {
         CP,
         customLibrary: lib,
@@ -174,6 +175,7 @@ function deletionContext({ disk = false, stored = 'before' as string | null, ren
         source.indexOf('async function confirmDeletePackPieces('),
         source.indexOf('function renderCustomLibrary(')
       );
+  // any: the vm sandbox fills this in
   const state: Record<string, any> = {
     CP,
     customLibrary: lib,

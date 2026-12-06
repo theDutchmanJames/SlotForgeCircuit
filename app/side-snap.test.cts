@@ -223,13 +223,14 @@ test('Published nested curve families in the built-in catalogues use their real 
   const fs: typeof import('node:fs') = require('node:fs'),
     path: typeof import('node:path') = require('node:path'),
     vm: typeof import('node:vm') = require('node:vm'),
+    // any: the vm sandbox fills this in
     ctx: { window: Record<string, any> } = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), ctx);
   let pairs = 0;
   for (const pack of ctx.window.TRACK_PACKS) {
     const curves: SF.PieceDefinition[] = pack.pieces
-      .filter((d: Record<string, any>) => d.parameters?.type === 'curve')
-      .map((d: Record<string, any>) => F.validateDefinition(JSON.parse(JSON.stringify(d))));
+      .filter((d: { parameters?: { type?: string } }) => d.parameters?.type === 'curve')
+      .map((d: unknown) => F.validateDefinition(JSON.parse(JSON.stringify(d))));
     const all = Object.fromEntries(curves.map(d => [d.id, d]));
     for (const inner of curves)
       for (const outer of curves) {

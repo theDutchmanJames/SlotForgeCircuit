@@ -63,8 +63,14 @@ npm run typecheck
 
 This runs the TypeScript compiler (`tsc -p tsconfig.json`) in check-only mode; nothing is emitted.
 
-- Every app file is checked, apart from the generated `catalogue.js`. Types follow the imports, so each file sees the
-  real types of the modules it uses.
+- **One config checks everything:** the app, the desktop shell, the installer, the track-pack tools, the Timing
+  hand-off, every test and every script. Types follow the imports, so each file sees the real types of the modules it
+  uses. The other SlotForge apps keep their tests and scripts in a `tsconfig.tools.json`; Circuit doesn't need one,
+  because its tests import the page modules (which need the DOM types) and run under the same settings.
+- **The two JavaScript files that stay are checked too** (`checkJs`): `app/catalogue.js`, the pack data
+  `app/build-data.cts` generates, which stays a plain script so the page also opens from disk; and
+  `track-packs/custom-library.js`, a plain page script that no page loads any more (only a test runs it).
+  `app/vendor/` (jsPDF and its fonts) is third-party and not checked.
 - **Only erasable TypeScript** (`erasableSyntaxOnly`): types, interfaces, `as`, `satisfies`. No enums, no namespaces
   with code, no parameter properties: those would need a compiler, and Node only strips types.
 - Shared data shapes are in `app/types.d.ts`, in the `SF` namespace: placed piece, piece definition, parameters and
@@ -79,8 +85,13 @@ This runs the TypeScript compiler (`tsc -p tsconfig.json`) in check-only mode; n
   `host.querySelectorAll('[data-piece]') as NodeListOf<HTMLElement>`. In `app.ts`, `nearest(e, selector)` finds the
   element an event happened on.
 - **`strict` is on** (including `noImplicitAny` and `strictNullChecks`): every parameter and variable has a type,
-  and a value that can be `null`/`undefined` must be handled. Raw input that a function validates (file contents,
-  JSON, saved data) is `any` on purpose; elsewhere `any` is rare.
+  and a value that can be `null`/`undefined` must be handled.
+- **And the four extra checks** the other SlotForge apps use: `noUnusedLocals`, `noUnusedParameters`,
+  `noImplicitReturns` and `noFallthroughCasesInSwitch`. A parameter that a signature needs but the code doesn't read
+  starts with `_`.
+- **`any` only for untrusted input:** raw input that a function validates (file contents, JSON, saved data, the
+  network, a value out of a test sandbox) may be `any`, and each one says why with a comment in the form all the
+  SlotForge apps use: `// any: <reason>`. Everything else has a real type or `unknown`.
 - **Non-null `!`** is used where the code itself guarantees a value (a `Map.get` after `has`, an element that is in
   `index.html`, a lookup of an id taken from the same list); where that isn't obvious a short comment says why.
   Comments starting `// NOTE: possibly` mark places where a value might really be missing; see below.

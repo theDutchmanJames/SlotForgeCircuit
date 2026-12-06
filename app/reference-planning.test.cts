@@ -10,7 +10,7 @@ const hybrid = JSON.parse(fs.readFileSync(path.join(__dirname, '../track-packs/c
 const image =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
 function definition(code: string) {
-  const source = hybrid.pieces.find((p: Record<string, any>) => p.id === 'carrera-hybrid:' + code),
+  const source = hybrid.pieces.find((p: { id: string }) => p.id === 'carrera-hybrid:' + code),
     planning = F.validatePlanning(source.referencePlan);
   return F.validateDefinition({
     id: source.id,
@@ -179,7 +179,7 @@ test('Invalid planning inputs reject before import or autosave and old picture-o
     { ...d.parameters.planning, lengthMm: Infinity },
     { ...d.parameters.planning, reflectX: 'true' },
     { ...d.parameters.planning, artworkPaddingMm: 1000 },
-  ] as any[]) // deliberately malformed planning artwork
+  ] as any[]) // any: deliberately malformed planning artwork, to test the validator
     assert.throws(() => F.validateDefinition({ ...d, parameters: { ...d.parameters, planning } }));
   assert.throws(() =>
     F.validateDefinition({

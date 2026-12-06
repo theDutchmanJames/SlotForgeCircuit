@@ -70,6 +70,7 @@ const EPS = 1e-7,
     transportLengthMm: 2440,
     transportWidthMm: 1220,
   };
+// any: untrusted saved stock-sheet settings, checked here
 function settings(raw: any = defaults): StockSettings {
   if (
     !raw ||
@@ -93,7 +94,7 @@ function settings(raw: any = defaults): StockSettings {
 }
 function checkBoards(boards: Board[]) {
   if (!Array.isArray(boards) || !boards.length || boards.length > 128) throw Error('Plan between 1 and 128 panels.');
-  const ids = new Set<any>();
+  const ids = new Set<string>();
   for (const b of boards) {
     if (
       !b ||
@@ -122,7 +123,7 @@ function issues(b: Board, s: StockSettings) {
   if (!fits(b.lengthMm, b.widthMm, s.transportLengthMm, s.transportWidthMm)) out.push('exceeds the transport limits');
   return out;
 }
-function suggest(boards: Board[], raw: any) {
+function suggest(boards: Board[], raw: unknown) {
   checkBoards(boards);
   const s = settings(raw),
     out: Board[] = [],
@@ -186,7 +187,7 @@ function suggest(boards: Board[], raw: any) {
   }
   return { boards: out, changed, blocked, settings: s };
 }
-function pack(boards: Board[], raw: any): StockPlan {
+function pack(boards: Board[], raw: unknown): StockPlan {
   checkBoards(boards);
   const s = settings(raw),
     usableW = s.sheetLengthMm - 2 * s.marginMm,

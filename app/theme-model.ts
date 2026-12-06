@@ -49,6 +49,7 @@ function colors(value: Record<string, unknown> | null | undefined): ThemeColors 
   return Object.fromEntries(COLORS.map(([key]) => [key, hex(value?.[key]) || DEFAULT[key]])) as ThemeColors;
 }
 /** The saved theme (a preset name, JSON text or an object); anything unreadable is the dark theme. */
+// any: the untrusted saved theme (text or parsed JSON), checked here
 function read(value: any): ThemeState {
   if (typeof value === 'string') {
     if (validTheme(value)) return { theme: value, customColors: null };

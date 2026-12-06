@@ -2,7 +2,7 @@
 // starting profiles, draws the board in cross-section from the form, and turns the layout
 // starters into tiles. The profile form, its checks and Apply stay in routed-editor.js.
 
-const $ = (id => document.getElementById(id) as any) as <K extends string>(id: K) => SF.ById<K>;
+const $ = (id => document.getElementById(id) as HTMLElement) as <K extends string>(id: K) => SF.ById<K>;
 
 const GROUPS: [string, string, string[]][] = [
   ['lanes', 'Lanes', ['laneCount', 'laneSpacingMm', 'innerClearanceMm', 'outerClearanceMm']],

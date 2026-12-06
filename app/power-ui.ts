@@ -3,7 +3,7 @@
 import * as TrackPower from './power.ts';
 import * as Units from './units.ts';
 
-const $ = (id => document.getElementById(id) as any) as <K extends string>(id: K) => SF.ById<K>;
+const $ = (id => document.getElementById(id) as HTMLElement) as <K extends string>(id: K) => SF.ById<K>;
 const P = TrackPower;
 const esc = (s: unknown) =>
   String(s).replace(

@@ -105,6 +105,7 @@ function newState(): TimingState {
     requiresLaneRemap: false,
   };
 }
+// any: an untrusted layout file (parsed JSON), checked here
 function validateEnvelope(raw: any): void {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Choose a SlotForge v1 layout JSON object.');
   if (Object.hasOwn(raw, 'units') && raw.units !== 'mm')
@@ -171,6 +172,7 @@ function validateEnvelope(raw: any): void {
     if (Object.hasOwn(meta, key) && (typeof meta[key] !== 'string' || !meta[key].trim() || meta[key].length > 200))
       throw Error('Invalid integration metadata: ' + key + ' must be a non-empty string of at most 200 characters.');
 }
+// any: an untrusted layout file (parsed JSON), checked here
 function readState(raw: any): TimingState {
   validateEnvelope(raw);
   const state = newState();
@@ -456,7 +458,7 @@ function definition(d: SF.PieceDefinition): Omit<SF.PieceDefinition, 'geometry'>
 }
 /** The layout as exported for Timing: checked, with its design revision, routes and (withGeometry) drawing. */
 // withGeometry is a type parameter too, so prepare(raw) and prepare(raw, s, true) are typed with preparedGeometry.
-function prepare<G extends boolean = true>(raw: any, state?: TimingState, withGeometry: G = true as G) {
+function prepare<G extends boolean = true>(raw: unknown, state?: TimingState, withGeometry: G = true as G) {
   const incoming = readState(raw),
     clean = F.validateLayout(raw),
     pieces = clean.pieces,
@@ -598,14 +600,14 @@ function prepare<G extends boolean = true>(raw: any, state?: TimingState, withGe
     },
   };
 }
-function importLayout(raw: any) {
+function importLayout(raw: unknown) {
   const state = readState(raw),
     clean = F.validateLayout(raw);
   return { ...clean, state: reconcile(state, network(clean.pieces, clean.definitions)) };
 }
 /** The layout as an SVG picture at most maxDimension pixels across. */
 function picture(
-  raw: any,
+  raw: unknown,
   {
     borders = true,
     maxDimension = 1600,

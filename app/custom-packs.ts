@@ -43,6 +43,7 @@ function definition(d: SF.PieceDefinition): Omit<SF.PieceDefinition, 'geometry'>
     ...(d.catalogueFlip ? { catalogueFlip: true } : {}),
   };
 }
+// any: untrusted piece from a saved or imported pack, checked by validateDefinition() and here
 function validatePiece(d: any): SF.PieceDefinition {
   const clean = F.validateDefinition(d);
   if (clean.parameters.type === 'freeform')
@@ -74,6 +75,7 @@ function empty(): CustomLibrary {
     packs: [{ id: 'custom', name: 'Custom / unbranded', inLibrary: true, pieces: [] }],
   };
 }
+// any: untrusted custom library from saved storage, checked field by field here
 function read(raw: any): CustomLibrary {
   if (raw == null) return empty();
   if (Array.isArray(raw))
@@ -94,6 +96,7 @@ function read(raw: any): CustomLibrary {
   const ids = new Set<string>(),
     pieceIds = new Set<string>();
   let total = 0;
+  // any: untrusted saved pack, checked here
   const packs: CustomPack[] = raw.packs.map((p: any): CustomPack => {
     if (
       !p ||
@@ -107,7 +110,7 @@ function read(raw: any): CustomLibrary {
     ids.add(p.id);
     total += p.pieces.length;
     if (total > 500) throw Error('The custom library supports up to 500 pieces.');
-    const pieces = p.pieces.map((d: any) => {
+    const pieces = p.pieces.map((d: unknown) => {
       const clean = validatePiece(d);
       if (!clean.id.startsWith('custom:') || pieceIds.has(clean.id))
         throw Error('Invalid or duplicate custom piece ID.');
@@ -137,6 +140,7 @@ function serialize(library: CustomLibrary) {
     packs: library.packs.map(p => ({ ...p, pieces: p.pieces.map(definition) })),
   };
 }
+// any: untrusted pack JSON from an imported file, checked field by field here
 function importPack(raw: any, library: CustomLibrary): CustomPack {
   if (
     raw?.format !== 'slotforge.custom-pack' ||
@@ -181,7 +185,7 @@ function exportPack(pack: Pick<CustomPack, 'name' | 'pieces' | 'curveFamily'>) {
 
 function addRouted(
   library: CustomLibrary,
-  raw: any,
+  raw: SF.PieceDefinition | null | undefined,
   { packId, packName = 'My routed sections', flip = false }: { packId?: string; packName?: string; flip?: boolean } = {}
 ) {
   const next = read(serialize(library));

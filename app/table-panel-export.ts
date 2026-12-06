@@ -118,6 +118,7 @@ function clipPath(path: C.CadPath, r: Rect): C.CadPath[] {
       out.push({ ...segment, layer: path.layer });
   return C.join(out).paths;
 }
+// any: an untrusted layout, checked by validateSpaceGuide and validateLayout
 function table(raw: any): PanelTable {
   const g = F.validateSpaceGuide(raw.workspace?.spaceGuide) as PanelTable;
   if (g?.kind !== 'table' || g.shape?.type !== 'boards')
@@ -126,7 +127,7 @@ function table(raw: any): PanelTable {
   if (problems.length) throw Error('Resolve overlapping boards before exporting: ' + problems.join(' '));
   return g;
 }
-function prepare(raw: any, config?: any): PreparedPanels {
+function prepare(raw: unknown, config?: Record<string, unknown>): PreparedPanels {
   const g = table(raw),
     clean = F.validateLayout(raw);
   if (

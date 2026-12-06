@@ -72,7 +72,7 @@ function mount(
   view.append(shell);
   view.classList.add('has-rail');
 
-  const buttons = new Map<any, any>();
+  const buttons = new Map<string, HTMLButtonElement>();
   for (const group of groups!) {
     const shown = group.items.filter(i => items.includes(i));
     if (!shown.length) continue;
@@ -102,7 +102,7 @@ function mount(
         e.preventDefault();
         const key = keys[(next + keys.length) % keys.length];
         select(key, true);
-        buttons.get(key).focus();
+        buttons.get(key)!.focus();
       };
       buttons.set(item.key, b);
       box.append(b);
@@ -134,7 +134,7 @@ function mount(
   select(saved || initial);
   // A small number on the right of an item (for example how many packs it shows).
   function count(key: string, value: string | number | null) {
-    const badge = buttons.get(key)?.querySelector('.rail-count');
+    const badge = buttons.get(key)?.querySelector<HTMLElement>('.rail-count');
     if (!badge) return;
     badge.hidden = value == null || value === '';
     badge.textContent = badge.hidden ? '' : String(value);

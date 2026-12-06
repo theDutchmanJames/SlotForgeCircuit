@@ -106,6 +106,7 @@ function whatsNew(body: unknown): ReleaseNote[] {
 }
 
 /** Keeps only well-formed, short notes (also for notes read back from the settings file). */
+// any: untrusted release notes from GitHub or the settings file, checked here
 function clean(notes: any): ReleaseNote[] {
   if (!Array.isArray(notes)) return [];
   const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
@@ -120,6 +121,7 @@ function clean(notes: any): ReleaseNote[] {
 }
 
 /** The release's downloads for this version: a safe name, a size and (when GitHub has one) a SHA-256. */
+// any: an untrusted asset list from GitHub or the settings file, checked here
 function assets(list: any, version: string, prefix = PREFIX): ReleaseAsset[] {
   if (!Array.isArray(list)) return [];
   const named = new RegExp(`^${prefix}-${version.replace(/\./g, '\\.')}-[A-Za-z0-9_-]+\\.[A-Za-z0-9.]+$`);
@@ -132,6 +134,7 @@ function assets(list: any, version: string, prefix = PREFIX): ReleaseAsset[] {
 }
 
 /** Validates GitHub's "latest release" answer and keeps only what the app shows. */
+// any: untrusted release JSON from GitHub, checked here
 function release(json: any, prefix = PREFIX): Release {
   if (!json || typeof json !== 'object') throw fault('GitHub sent an unexpected answer.', 'BAD_RESPONSE');
   if (json.draft || json.prerelease) throw fault('GitHub sent an unpublished release.', 'BAD_RESPONSE');
@@ -239,6 +242,7 @@ class UpdateCheck {
   }
 
   load() {
+    // any: the update settings file (JSON.parse), checked field by field below
     let saved: any = null;
     try {
       saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
@@ -260,6 +264,7 @@ class UpdateCheck {
         );
         latest.notes = clean(saved.latest.notes);
         latest.assets = assets(
+          // any: a saved asset from the settings file, checked by assets()
           (Array.isArray(saved.latest.assets) ? saved.latest.assets : []).map((a: any) => ({
             ...a,
             digest: a?.sha256 ? `sha256:${a.sha256}` : undefined,

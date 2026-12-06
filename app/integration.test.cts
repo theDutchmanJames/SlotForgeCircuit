@@ -252,7 +252,7 @@ test('explicit unsupported units reject at every integration boundary, before no
   const valid = oval();
   for (const units of ['inches', 'cm', 'MM', '', null, 1, {}, [], false, undefined]) {
     const raw = { ...valid, units };
-    for (const parse of [I.importLayout, I.prepare, (r: any) => I.prepare(r, I.newState()), I.picture])
+    for (const parse of [I.importLayout, I.prepare, (r: unknown) => I.prepare(r, I.newState()), I.picture])
       assert.throws(() => parse(raw), /Unsupported layout units/);
   }
 });
@@ -271,7 +271,7 @@ test('unsupported and malformed contract versions reject before timing metadata'
   const valid = oval();
   for (const version of ['99.0.0', '1.0.0', '', null, 1, {}, [], false, undefined]) {
     const raw = { ...valid, integration: { ...valid.integration, contractVersion: version }, timing: { version: 99 } };
-    for (const parse of [I.importLayout, I.prepare, (r: any) => I.prepare(r, I.newState()), I.picture])
+    for (const parse of [I.importLayout, I.prepare, (r: unknown) => I.prepare(r, I.newState()), I.picture])
       assert.throws(() => parse(raw), /integration contract version/i);
   }
 });
@@ -292,7 +292,7 @@ test('malformed integration objects and known metadata fields reject', () => {
     { status: 'x'.repeat(201) },
   ]) {
     const raw = { ...valid, integration };
-    for (const parse of [I.importLayout, I.prepare, (r: any) => I.prepare(r, I.newState()), I.picture])
+    for (const parse of [I.importLayout, I.prepare, (r: unknown) => I.prepare(r, I.newState()), I.picture])
       assert.throws(() => parse(raw), /Invalid integration metadata/);
   }
 });
@@ -320,7 +320,7 @@ test('supported contract, unversioned v0.1.3 and missing integration metadata al
 test('explicit state cannot bypass unknown timing versions or rewrite the incoming declaration', () => {
   const raw = oval();
   raw.timing.version = 99;
-  for (const parse of [I.importLayout, I.prepare, (r: any) => I.prepare(r, I.newState())])
+  for (const parse of [I.importLayout, I.prepare, (r: unknown) => I.prepare(r, I.newState())])
     assert.throws(() => parse(raw), /Unsupported timing/);
   const unsupported = oval();
   unsupported.units = 'inches';
@@ -355,6 +355,7 @@ test('ScaleAuto grid markings survive save/reopen and appear in regenerated pict
 test('Every buildable catalogue starting-grid variant has markings after validation and export', () => {
   const fs: typeof import('node:fs') = require('node:fs'),
     vm: typeof import('node:vm') = require('node:vm'),
+    // any: the vm sandbox fills this in
     context: { window: Record<string, any> } = { window: {} };
   vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, 'catalogue.js'), 'utf8'), context);
   const grids = context.window.TRACK_PACKS.flatMap((p: { pieces: SF.PieceDefinition[] }) => p.pieces).filter(

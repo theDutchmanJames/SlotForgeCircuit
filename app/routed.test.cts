@@ -25,7 +25,7 @@ const raw = (m: ReturnType<typeof oval>) => ({
   format: 'slotforge.layout',
   version: 1,
   title: 'Routed test',
-  definitions: Object.values<any>(m.defs),
+  definitions: Object.values(m.defs),
   pieces: m.items,
   workspace: {
     routed: R.workspace({ settings: m.s, display: 'slots' }),
@@ -196,7 +196,8 @@ test('Routed metadata and table settings survive autosave/library/JSON normaliza
 test('Routed construction data is sanitized; unsupported workspace and contract values are rejected', () => {
   const m = oval(),
     r = raw(m);
-  r.definitions[0].parameters.routed.unknown = '<script>';
+  // An unknown field, for the validator to strip.
+  (r.definitions[0].parameters.routed as unknown as Record<string, unknown>).unknown = '<script>';
   const clean = I.prepare(r);
   assert.equal('unknown' in clean.definitions.find(d => d.id === r.definitions[0].id)!.parameters.routed!, false);
   assert.throws(() => I.prepare({ ...r, workspace: { routed: { display: 'invalid' } } }));

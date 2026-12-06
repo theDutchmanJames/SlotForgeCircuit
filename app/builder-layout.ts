@@ -5,7 +5,7 @@
 // The existing elements are moved, not rebuilt, so the code that fills them keeps working.
 import * as Menus from './menus.ts';
 
-const $ = (id => document.getElementById(id) as any) as <K extends string>(id: K) => SF.ById<K>;
+const $ = (id => document.getElementById(id) as HTMLElement) as <K extends string>(id: K) => SF.ById<K>;
 const ICONS: Record<string, string> = {
   pointer: '<path d="M6 3l12 9-5 1 3 6-3 1-3-6-4 4z"/>',
   sheet: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',

@@ -7,8 +7,10 @@ const path: typeof import('node:path') = require('node:path');
 const U = require('./update-check.cts');
 type TestContext = import('node:test').TestContext;
 
-// A request the fake fetch saw (init: the options update-check passed to fetch).
-type FetchCall = { url: string; init: any };
+// The options update-check passes to fetch, as far as these tests read them.
+type FetchInit = { headers: Record<string, string>; signal: AbortSignal };
+// A request the fake fetch saw.
+type FetchCall = { url: string; init: FetchInit };
 
 const HOME = 'https://github.com/theDutchmanJames/SlotForgeCircuit';
 const REPO = 'theDutchmanJames/SlotForgeCircuit';
@@ -46,9 +48,9 @@ function fixture(
     edition = { platform: 'win32', arch: 'x64' },
   }: {
     current?: string;
-    reply?: (url?: string, init?: any) => any;
+    reply?: (url: string, init: FetchInit) => unknown;
     automatic?: boolean;
-    edition?: Record<string, any>;
+    edition?: import('./update-check.cts').Edition;
   } = {}
 ) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-update-'));
@@ -65,8 +67,8 @@ function fixture(
       downloads: path.join(profile, 'Downloads'),
       now: () => clock.now,
       fetch: async (url: string, init: unknown) => {
-        calls.push({ url, init });
-        return reply(url, init);
+        calls.push({ url, init: init as FetchInit });
+        return reply(url, init as FetchInit);
       },
     });
   return { profile, clock, calls, make, u: make() };
@@ -504,7 +506,7 @@ test('another SlotForge app uses the same code with its own names', async t => {
     userAgent: 'SlotForge-Timing',
     edition: { platform: 'win32', arch: 'x64', portable: true },
     fetch: async (url: string, init: unknown) => {
-      calls.push({ url, init });
+      calls.push({ url, init: init as FetchInit });
       return answer({
         tag_name: 'v2.4.0',
         draft: false,

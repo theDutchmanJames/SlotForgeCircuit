@@ -8,7 +8,7 @@ import type { LaneRoute } from './core.ts';
 const straight = { type: 'straight', lengthMm: 600, widthMm: 400, laneCount: 4, laneSpacingMm: 90 },
   curve = { type: 'curve', innerRadiusMm: 400, angleDeg: 180, widthMm: 400, laneCount: 4, laneSpacingMm: 90 };
 // Raw parameters, checked by validateDefinition.
-const def = (p: Record<string, any>) =>
+const def = (p: Record<string, unknown>) =>
   F.validateDefinition({
     id: 'custom:lane-test',
     name: 'Lane test',
@@ -17,7 +17,7 @@ const def = (p: Record<string, any>) =>
     parameters: p,
   });
 const adjust = (
-  p: Record<string, any>,
+  p: Record<string, unknown>,
   mode = 'squeeze',
   spacingMm = 70,
   anchor = p.type === 'curve' ? 'inner' : 'centre'
@@ -76,7 +76,7 @@ test('invalid, unsupported, outside-road and overlapping lane changes fail clear
     { ...good, unexpected: true },
     { ...good, anchor: 'wrong' },
     { ...good, mode: 'squeeze' },
-  ] as any[]) // deliberately malformed lane adjustments
+  ] as any[]) // any: deliberately malformed lane adjustments, to test the validator
     assert.throws(() => def({ ...straight, laneAdjustment: bad }));
   assert.throws(() => adjust(straight, 'spread', 200), /leave the road/);
   assert.throws(() => adjust(straight, 'squeeze', 7), /room between/);

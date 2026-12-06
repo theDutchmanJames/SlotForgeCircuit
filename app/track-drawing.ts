@@ -31,7 +31,7 @@ function powerMarks(model: TrackExportModel): string {
   return F.Power.svg(F.Power.marks(a, model.network, F.at));
 }
 /** The track as one SVG picture for the PDF report. */
-function pdfDiagram(raw: any): { width: number; height: number; svg: string } {
+function pdfDiagram(raw: unknown): { width: number; height: number; svg: string } {
   const model = XM.build(raw),
     table = model.routed.sections || model.routed.planningSections ? model.layout.workspace?.spaceGuide : null,
     b = measurementBounds(F.Routed.tableBounds(model.summary.bounds, table), model.layout.workspace?.planning),

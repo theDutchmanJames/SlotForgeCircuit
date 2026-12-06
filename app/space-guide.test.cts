@@ -97,6 +97,7 @@ test('Legacy layouts have no guide; malformed workspace metadata rejects at both
     false,
     { spaceGuide: { ...guide(), widthMm: -5 } },
     { spaceGuide: { ...guide(), locked: 0 } },
+    // any: deliberately malformed workspace metadata, to test the validator
   ] as any[]) {
     assert.throws(() => I.prepare({ ...raw, workspace }));
     assert.throws(() => I.importLayout({ ...raw, workspace }));

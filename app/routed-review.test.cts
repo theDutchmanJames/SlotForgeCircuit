@@ -17,14 +17,14 @@ test('Track Packs Configure opens Routed Wood for regenerated packs', () => {
   const app = source('app.ts');
   // A fake page element: only what renderWbPackBar touches.
   const element = () => ({
-    children: [] as any[],
+    children: [] as unknown[],
     dataset: {},
     style: { setProperty() {} },
     value: '',
-    append(...nodes: any[]) {
+    append(...nodes: unknown[]) {
       this.children.push(...nodes);
     },
-    replaceChildren(...nodes: any[]) {
+    replaceChildren(...nodes: unknown[]) {
       this.children = nodes;
     },
     setAttribute() {},
@@ -51,10 +51,15 @@ test('Track Packs Configure opens Routed Wood for regenerated packs', () => {
         location,
       }
     );
-    const descendants = (node: any): any[] => [node, ...(node.children || []).flatMap(descendants)],
+    interface PackBarNode {
+      children?: PackBarNode[];
+      textContent?: string;
+      onclick?: () => void;
+    }
+    const descendants = (node: PackBarNode): PackBarNode[] => [node, ...(node.children || []).flatMap(descendants)],
       configure = descendants(get('wb-pack-bar')).find(n => n.textContent === 'Configure in Routed Wood');
     assert.ok(configure);
-    configure.onclick();
+    configure.onclick!();
     const target = new URL(location.href, 'http://127.0.0.1:8173/app/');
     assert.equal(target.pathname, '/app/');
     assert.equal(target.hash, '#routed');
@@ -83,7 +88,7 @@ test('Regenerating catalogue defaults cannot alter placed imported template IDs'
 test('Identical routed catalogue sections share inventory identity without changing earlier dimensions', () => {
   const app = source('app.ts'),
     defs = {},
-    context: Record<string, any> = { F, defs },
+    context: Record<string, any> = { F, defs }, // any: the vm sandbox fills this in
     code = ['exportDefinition', 'routedCatalogueDefinition'].map(name => functionSource(app, name)).join('\n');
   vm.runInNewContext(code, context);
   const d = R.pack(R.settings()).pieces[0],
@@ -136,18 +141,21 @@ test('Coincident straight and sampled straight surfaces are reported as overlapp
 function editor(profile = R.settings()) {
   const nodes = new Map(),
     windowEvents = new Map(),
-    controls: Record<string, any> = {};
+    controls: Record<string, Element> = {};
   class Element {
-    declare capture: any;
+    declare capture: number | null;
     declare _value: string;
-    declare _id: any;
-    declare attributes: Record<string, any>;
+    declare _id: string;
+    declare attributes: Record<string, unknown>;
     declare classList: { add(): void };
-    declare dataset: Record<string, any>;
+    declare dataset: Record<string, string>;
     declare disabled: boolean;
     declare checked: boolean;
-    declare events: Record<string, any>;
-    declare children: any[];
+    declare readOnly?: boolean;
+    declare name?: string;
+    declare flow?: boolean;
+    declare events: Record<string, (event?: unknown) => void>;
+    declare children: unknown[];
     declare tagName: string;
     constructor(tag = 'div') {
       this.tagName = tag;
@@ -173,11 +181,11 @@ function editor(profile = R.settings()) {
     get value() {
       return this._value;
     }
-    append(...children: any[]) {
+    append(...children: unknown[]) {
       this.children.push(...children);
     }
     after() {}
-    replaceChildren(...children: any[]) {
+    replaceChildren(...children: unknown[]) {
       this.children = children;
     }
     contains(child: unknown) {
@@ -192,7 +200,7 @@ function editor(profile = R.settings()) {
     setAttribute(k: string, v: unknown) {
       this.attributes[k] = v;
     }
-    addEventListener(name: string, callback: (event: any) => void) {
+    addEventListener(name: string, callback: (event?: unknown) => void) {
       this.events[name] = callback;
     }
     focus() {}
@@ -250,7 +258,7 @@ function editor(profile = R.settings()) {
   let changes = 0;
   const root = {
       RoutedTracks: R,
-      addEventListener: (name: string, callback: (event?: any) => void) => windowEvents.set(name, callback),
+      addEventListener: (name: string, callback: (event?: unknown) => void) => windowEvents.set(name, callback),
     },
     document = {
       getElementById: (id: string) => nodes.get(id),
@@ -258,8 +266,8 @@ function editor(profile = R.settings()) {
       createElementNS: (_: string, tag: string) => new Element(tag),
     },
     DOMPoint = class {
-      declare y: any;
-      declare x: any;
+      declare y: number;
+      declare x: number;
       constructor(x: number, y: number) {
         this.x = x;
         this.y = y;
@@ -268,6 +276,7 @@ function editor(profile = R.settings()) {
         return this;
       }
     };
+  // any: the vm sandbox fills this in
   const sandbox: Record<string, any> = {
     addEventListener: root.addEventListener,
     document,
@@ -334,6 +343,7 @@ test('A failed routed pack write does not register a piece or replace the curren
   const CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
     library = CP.empty(),
     defs = {},
+    // any: the vm sandbox fills this in
     context: Record<string, any> = {
       CP,
       customLibrary: library,
@@ -362,9 +372,10 @@ interface SavedSection {
   packId: string;
   packName: string;
 }
-/** `args` are whatever the editor passes on to saveDefinition. */
+// any: `args` come out of the vm sandbox (whatever the editor passes on to saveDefinition)
 function saveForm(write?: (saved: SavedSection, ...args: any[]) => Promise<unknown>) {
   const controls = [{ disabled: false }, { disabled: false }],
+    // any: the vm sandbox fills this in (onsubmit, inert)
     form: Record<string, any> = {
       elements: { turn: { value: 'right' }, savePack: { value: 'new' }, newPackName: { value: 'Bench sections' } },
       querySelectorAll: () => controls,
@@ -376,6 +387,7 @@ function saveForm(write?: (saved: SavedSection, ...args: any[]) => Promise<unkno
       packId: 'custom-pack-saved',
       packName: 'Bench sections',
     },
+    // any: the vm sandbox fills this in
     context: Record<string, any> = {
       saving: false,
       editing: null,
@@ -388,6 +400,7 @@ function saveForm(write?: (saved: SavedSection, ...args: any[]) => Promise<unkno
       location: { hash: '#routed' },
       h: {
         get: () => ({ items: [] as SF.PlacedPiece[], defs: {} }),
+        // any: called from the vm sandbox
         saveDefinition: async (...args: any[]) => {
           calls.save++;
           return write ? write(saved, ...args) : saved;
@@ -455,6 +468,7 @@ test('Adding a new section inside a saved routed pack inherits its profile witho
     });
   nodes.get('routed-section-form').elements = fields;
   let preferred;
+  // any: the vm sandbox fills this in
   const context: Record<string, any> = {
     F,
     R,
@@ -619,20 +633,20 @@ test('Closing preview locks endpoints and directions while keeping the handles e
 test('The Track Pack Library reads disk packs without depending on browser storage', async () => {
   class Element {
     declare textContent: string;
-    declare children: any[];
+    declare children: Element[];
     constructor() {
       this.children = [];
       this.textContent = '';
     }
-    append(...v: any[]) {
+    append(...v: Element[]) {
       this.children.push(...v);
     }
-    replaceChildren(...v: any[]) {
+    replaceChildren(...v: Element[]) {
       this.children = v;
     }
   }
   const host = new Element(),
-    events: Record<string, any> = {},
+    events: Record<string, () => void> = {},
     workspace = {
       disk: true,
       error: '',
@@ -644,7 +658,7 @@ test('The Track Pack Library reads disk packs without depending on browser stora
       },
     },
     context = {
-      window: { LocalWorkspace: workspace, addEventListener: (k: string, v: unknown) => (events[k] = v) },
+      window: { LocalWorkspace: workspace, addEventListener: (k: string, v: unknown) => (events[k] = v as () => void) },
       document: { getElementById: () => host, createElement: () => new Element() },
       localStorage: {
         getItem: () => {
@@ -723,6 +737,7 @@ test('Ending a canvas gesture recalculates routed checks after clearing interact
 });
 test('A full layout rejects adding a section before checkpointing or discarding editor input', () => {
   const add = functionSource(source('app.ts'), 'add'),
+    // any: the vm sandbox fills this in
     context: Record<string, any> = {
       items: Array(500),
       mirrorNew: false,

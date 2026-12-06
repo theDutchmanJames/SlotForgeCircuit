@@ -38,7 +38,7 @@ test('planning validation rejects malformed metadata and unsafe reference URLs',
     { ...base, owned: { x: -1 } },
     { ...base, measurements: [{ id: 'x', a: [NaN, 0], b: [0, 0], label: '', print: true }] },
     { ...base, reference: { image: 'javascript:alert(1)' } },
-  ] as any[]) // deliberately malformed planning data
+  ] as any[]) // any: deliberately malformed planning data, to test the validator
     assert.throws(() => F.Planning.validate(value));
   const raw = fixture();
   raw.pieces[0].locked = 'yes';

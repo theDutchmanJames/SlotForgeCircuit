@@ -1711,8 +1711,8 @@ test("a newer release opens the update window: What's new, Skip, and Download in
   u.edition = { platform: 'win32', arch: 'x64' };
   u.downloads = folder;
   // A stand-in for GitHub with only what the update check reads, so not a whole Response.
-  u.fetch = async (url: string): Promise<any> =>
-    url.includes('/releases/download/')
+  u.fetch = async (url: string): Promise<Response> =>
+    (url.includes('/releases/download/')
       ? {
           ok: true,
           status: 200,
@@ -1741,7 +1741,7 @@ test("a newer release opens the update window: What's new, Skip, and Download in
                 },
               ],
             }),
-        };
+        }) as unknown as Response;
   const dialog = () =>
     h.js(`const d = document.getElementById('update-dialog');
       return d && { open: d.open, title: d.querySelector('h2')?.textContent, news: d.querySelector('.update-news')?.textContent,

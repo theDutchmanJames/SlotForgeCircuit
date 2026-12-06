@@ -210,7 +210,7 @@ test('Definition collisions never modify the catalogue or undo history definitio
     assert.notEqual(merged.pieces[0].definitionId, straight.id);
     assert.equal(existing[straight.id], straight);
     assert.deepEqual(existing[straight.id], original);
-    assert.equal(Object.values<any>(merged.definitions)[0].family, changed.family);
+    assert.equal(Object.values(merged.definitions)[0].family, changed.family);
   }
   const same = F.mergeDefinitions({ [straight.id]: straight }, [F.pose(straight)], existing);
   assert.equal(Object.keys(same.definitions).length, 0);
@@ -307,6 +307,7 @@ test('Every bundled buildable definition survives the same import/export validat
   const fs: typeof import('node:fs') = require('node:fs'),
     path: typeof import('node:path') = require('node:path'),
     vm: typeof import('node:vm') = require('node:vm'),
+    // any: the vm sandbox fills this in
     ctx: { window: Record<string, any> } = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), ctx);
   let count = 0;
@@ -318,7 +319,7 @@ test('Every bundled buildable definition survives the same import/export validat
         assert.equal(d.geometry.centrelineLengthMm, raw.geometry.centrelineLengthMm);
         assert.deepEqual(
           d.geometry.lanePaths.map(l => l.lengthMm),
-          Array.from(raw.geometry.lanePaths, (l: any) => l.lengthMm)
+          Array.from(raw.geometry.lanePaths, (l: { lengthMm: number }) => l.lengthMm)
         );
         count++;
       }
@@ -429,12 +430,14 @@ test('Published Policar and ScaleAuto borders repeat shorter sections without ch
   const fs: typeof import('node:fs') = require('node:fs'),
     path: typeof import('node:path') = require('node:path'),
     vm: typeof import('node:vm') = require('node:vm'),
+    // any: the vm sandbox fills this in
     ctx: { window: Record<string, any> } = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), ctx);
+  type RawPiece = { id: string; parameters?: unknown };
   const ds = Object.fromEntries(
-    ctx.window.TRACK_PACKS.flatMap((p: { pieces: Record<string, any>[] }) => p.pieces)
-      .filter((d: Record<string, any>) => d.parameters)
-      .map((d: Record<string, any>) => [d.id, F.validateDefinition(JSON.parse(JSON.stringify(d)))])
+    ctx.window.TRACK_PACKS.flatMap((p: { pieces: RawPiece[] }) => p.pieces)
+      .filter((d: RawPiece) => d.parameters)
+      .map((d: RawPiece) => [d.id, F.validateDefinition(JSON.parse(JSON.stringify(d)))])
   );
   for (const id of ['policar:P009', 'scaleauto:SC-10008']) {
     const road = F.pose(ds[id]),

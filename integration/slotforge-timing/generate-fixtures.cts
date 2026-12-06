@@ -9,7 +9,7 @@ const expected: { contractVersion: string; files: Record<string, Record<string, 
   contractVersion: I.CONTRACT,
   files: {},
 };
-function write(name: string, raw: any, invalid = false) {
+function write(name: string, raw: unknown, invalid = false) {
   fs.writeFileSync(path.join(dir, name + '.slotforge.json'), JSON.stringify(raw, null, 2));
   if (invalid) {
     expected.files[name] = { reject: true };

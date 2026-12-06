@@ -96,7 +96,7 @@ test('Tabletop routing accepts a folded imaginary verge while retaining valid sl
     };
   assert.throws(
     () => R.definition(s, shape),
-    (e: any) => e.fold?.kind === 'surface' && e.fold.lane === 4
+    (e: { fold?: { kind: string; lane?: number } }) => e.fold?.kind === 'surface' && e.fold.lane === 4
   );
   const d = F.validateDefinition(R.definition({ ...s, constructionMode: 'table' }, shape));
   assert.equal(d.geometry.lanePaths.length, 4);
@@ -120,7 +120,7 @@ test('Tabletop routing keeps real conductor and slot folding restrictions', () =
           type: S.TYPE,
           controlPointsMm: [[0, 0], [r * k, 0], [end[0] - r * k * Math.cos(a), end[1] - r * k * Math.sin(a)], end],
         }),
-      (e: any) => e.fold?.kind === kind
+      (e: { fold?: { kind: string; lane?: number } }) => e.fold?.kind === kind
     );
   }
 });

@@ -95,7 +95,7 @@ const xml = (v: unknown) =>
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
-function options(raw: any = {}): CadOptions {
+function options(raw: Record<string, unknown> = {}): CadOptions {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid CAD export options.');
   const out = { ...defaults };
   for (const key of Object.keys(defaults) as (keyof CadOptions)[])
@@ -397,6 +397,7 @@ function bounds(paths: CadPath[]) {
   }
   return [x0, y0, x1 - x0, y1 - y0];
 }
+// any: untrusted design snapshot (open track or saved library track), checked by TrackExports.build()
 function info(raw: any) {
   const model = X.build(raw),
     roads = model.pieces.filter(p => model.definitions[p.definitionId].parameters.routed);
@@ -412,7 +413,8 @@ function info(raw: any) {
     timingAvailable: roads.some(p => p.id === model.layout.timing.startFinish?.pieceId),
   };
 }
-function build(raw: any, requested?: any): CadDrawing {
+// any: untrusted design snapshot, checked by TrackExports.build()
+function build(raw: any, requested?: Record<string, unknown>): CadDrawing {
   const model = X.build(raw),
     config = options(requested),
     { pieces, definitions: defs } = model,
@@ -1291,10 +1293,12 @@ function serializeDXF(model: CadDrawing): string {
     header + codes(0, 'SECTION', 2, 'CLASSES', 0, 'ENDSEC') + tables + blocks + entities + objects + codes(0, 'EOF')
   );
 }
-function svg(raw: any, config?: any, scale: number | 'compact' = 1, appearance = 'black') {
+// any: untrusted design snapshot, checked by build()
+function svg(raw: any, config?: Record<string, unknown>, scale: number | 'compact' = 1, appearance = 'black') {
   return serializeSVG(build(raw, config), false, scale, appearance);
 }
-function dxf(raw: any, config?: any) {
+// any: untrusted design snapshot, checked by build()
+function dxf(raw: any, config?: Record<string, unknown>) {
   return serializeDXF(build(raw, config));
 }
 function preview(model: CadDrawing, appearance = 'black') {

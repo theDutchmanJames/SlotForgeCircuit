@@ -37,12 +37,12 @@ export interface SplineParameters {
   routed?: SF.RoutedProfile;
   laneOffsetsMm?: number[];
   widthMm?: number;
-  squeeze?: any;
+  squeeze?: SF.PieceParameters['squeeze'];
   foldOverride?: true;
   referenceOffsetMm?: number;
   deferIntersections?: boolean;
   squeezeDomain?: number[];
-  squeezeEnvelope?: any;
+  squeezeEnvelope?: unknown;
 }
 /** One lane of a variable-spacing section at a parameter. */
 interface LaneFrame extends Frame {
@@ -68,6 +68,7 @@ function clearances(s: SF.RoutedProfile) {
     ? { first: metal, last: metal }
     : { first: s.innerClearanceMm, last: s.outerClearanceMm };
 }
+// any: untrusted saved control points, checked here
 function curve(raw: any): Curve {
   if (
     !Array.isArray(raw) ||
@@ -321,6 +322,7 @@ function derive(p: SplineParameters): SF.PieceGeometry {
 }
 // Both squeeze profiles use reference arc length, with zero first and second
 // derivatives at the section ends. Legacy ramps retain their exact behaviour.
+// any: untrusted saved lane spacing settings, checked here
 function squeezeSettings(raw: any, s: SF.RoutedProfile) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || ![1, 2, 3].includes(raw.version))
     throw Error('Unsupported or malformed routed lane spacing settings.');
@@ -391,6 +393,7 @@ function arcMeasure(c: Curve) {
     },
   };
 }
+// any: an untrusted saved spacing envelope, checked here
 function envelope(raw: any): Envelope {
   if (
     !raw ||

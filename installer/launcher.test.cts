@@ -12,12 +12,12 @@ const test: typeof import('node:test') = require('node:test'),
   { launch, openBrowser } = require('./launcher.cts'),
   W = require('./windows-start.cts');
 // What the fake spawn was asked to run.
-type SpawnCall = { command: string; args: string[]; options: Record<string, any> };
+type SpawnCall = { command: string; args: string[]; options: import('node:child_process').SpawnOptions };
 function fakeSpawn(code = 0, error?: Error) {
   const calls: SpawnCall[] = [];
   return {
     calls,
-    spawn(command: string, args: string[], options: Record<string, any>) {
+    spawn(command: string, args: string[], options: import('node:child_process').SpawnOptions) {
       calls.push({ command, args, options });
       const child = new EventEmitter();
       child.unref = () => {};
@@ -70,12 +70,12 @@ test('Browser opener failures propagate and macOS/Linux use their native URL ope
 });
 test('A Linux opener that stays attached to the browser is accepted without a false timeout failure', async () => {
   const child = new EventEmitter();
-  let detached = false,
+  let detached: boolean | undefined = false,
     unreferenced = false;
   child.unref = () => (unreferenced = true);
   await openBrowser('http://127.0.0.1:8173/app/', {
     platform: 'linux',
-    spawnProcess: (_command: string, _args: string[], options: Record<string, any>) => {
+    spawnProcess: (_command: string, _args: string[], options: import('node:child_process').SpawnOptions) => {
       detached = options.detached;
       return child;
     },
@@ -235,7 +235,10 @@ test('An older helper using the same data folder blocks migration before any fil
   const port = (server.address() as AddressInfo).port;
   await assert.rejects(launch(home, { port, open: false }), /No migration was started/);
   assert.deepEqual(await fs.readFile(old.file), bytes);
-  await assert.rejects(fs.stat(path.join(directory, 'workspace.sqlite')), (e: any) => e.code === 'ENOENT');
+  await assert.rejects(
+    fs.stat(path.join(directory, 'workspace.sqlite')),
+    (e: NodeJS.ErrnoException) => e.code === 'ENOENT'
+  );
 });
 
 test('Launcher opens a legacy workspace with a visible startup gate before converting any data', async t => {
@@ -254,7 +257,10 @@ test('Launcher opens a legacy workspace with a visible startup gate before conve
   const base = new URL(a.url).origin,
     session = await (await fetch(base + '/api/session', { headers: { 'X-SlotForge-Client': '1' } })).json();
   assert.equal(session.startup.phase, 'waiting');
-  await assert.rejects(fs.stat(path.join(home, 'data/workspace.sqlite')), (e: any) => e.code === 'ENOENT');
+  await assert.rejects(
+    fs.stat(path.join(home, 'data/workspace.sqlite')),
+    (e: NodeJS.ErrnoException) => e.code === 'ENOENT'
+  );
   const headers = { 'X-SlotForge-Token': session.token, Origin: base, 'Content-Type': 'application/json' };
   await fetch(base + '/api/storage-startup', { method: 'POST', headers, body: '{}' });
   let status;

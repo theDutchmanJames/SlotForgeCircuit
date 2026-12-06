@@ -10,6 +10,7 @@ function height(n: number): number {
 
 
  */
+// any: untrusted elevation settings from a saved or imported layout, checked field by field here
 function settings(raw?: any, thickness = 10): SF.Elevation {
   if (raw === undefined) return { version: 1, startMm: 0, endMm: 0, thicknessMm: thickness, clearanceMm: 50 };
   if (
@@ -98,7 +99,6 @@ export interface ElevationIssue {
   point?: number[];
   gapMm?: number;
   requiredMm?: number;
-  [key: string]: any;
 }
 type Row = [number[], number[], number];
 function strips(p: SF.PlacedPiece, d: SF.PieceDefinition, F: typeof Forge): Strip[] {
@@ -149,7 +149,7 @@ function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge)
   const key = JSON.stringify(pieces.map(p => [p, defs[p.definitionId].parameters]));
   if (cache.has(key)) return structuredClone(cache.get(key)!);
   const issues: ElevationIssue[] = [],
-    pairs = new Map<string, Omit<ElevationIssue, 'code' | 'message'>>(),
+    pairs = new Map<string, { pieceIds: string[]; gapMm: number; requiredMm: number; point: number[] }>(),
     grid = new Map<string, Strip[]>(),
     cell = 300;
   let comparisons = 0,

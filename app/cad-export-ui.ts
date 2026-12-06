@@ -28,7 +28,7 @@ function init(host: CadExportHost) {
   const CAD = TrackCAD,
     $ = <K extends string>(id: K) => document.getElementById(id) as K extends keyof CadIds ? CadIds[K] : HTMLElement;
   /** The design as handed to open(): raw, checked by the exporters. */
-  let snapshot: any = null,
+  let snapshot: any = null, // any: untrusted design snapshot, checked by TrackCAD.info() in open()
     drawing: CadDrawing | null = null,
     prepared: ReturnType<typeof TablePanelExport.prepare> | null = null,
     exportGeneration = 0;
@@ -139,6 +139,7 @@ function init(host: CadExportHost) {
     }
   }
   /** `raw`: the design snapshot to export, checked by TrackCAD.info. */
+  // any: untrusted design snapshot (open track or saved library track), checked by TrackCAD.info()
   function open(raw: any) {
     try {
       exportGeneration++;

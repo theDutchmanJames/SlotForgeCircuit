@@ -64,13 +64,13 @@ export type WelcomeChoices = Record<string, () => void>;
 // props: `class`, `data-…` attributes and any element property (type, onclick, ariaLabel …).
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
-  props: Record<string, any> = {},
+  props: Record<string, unknown> = {},
   ...children: (Node | string | null)[]
 ) => {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
-    if (k === 'class') node.className = v;
-    else if (k.startsWith('data-')) node.setAttribute(k, v);
+    if (k === 'class') node.className = v as string;
+    else if (k.startsWith('data-')) node.setAttribute(k, v as string);
     else (node as unknown as Record<string, unknown>)[k] = v;
   }
   node.append(...children.filter(c => c != null));

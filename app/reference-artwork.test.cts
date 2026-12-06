@@ -17,7 +17,7 @@ function pixels(width = 80, height = 80) {
   return { width, height, data };
 }
 // Raw planning artwork, as the module receives it before validating.
-function inspectTexture(previous: Record<string, any>, next: Record<string, any>) {
+function inspectTexture(previous: Record<string, unknown>, next: Record<string, unknown>) {
   const before = pixels(),
     out = A.remap(before, previous, next, 128),
     from = A.mapping(previous),

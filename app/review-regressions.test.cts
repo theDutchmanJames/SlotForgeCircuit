@@ -31,11 +31,12 @@ test('Saved design baselines validate identity and cover legacy IndexedDB record
     [],
     { id: layout.design.id, revision: {} },
     { id: layout.design.id, revision: '' },
-  ] as any[]) // deliberately malformed sources
+  ] as any[]) // any: deliberately malformed sources, to test the validator
     assert.throws(() => D.validateSource(source, layout.design.id));
   assert.equal(D.validateSource(null, layout.design.id), null);
 });
 test('PNG artwork shares the editor body, including brand markings, grids and border palettes', () => {
+  // any: the vm sandbox fills this in
   const context: { window: Record<string, any> } = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), context);
   let count = 0;

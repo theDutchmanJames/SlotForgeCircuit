@@ -6,15 +6,22 @@ const test: typeof import('node:test') = require('node:test'),
 interface Call {
   endpoint: string;
   method: string;
+  // any: JSON.parse of the body the sandboxed client sent
   body: any;
 }
-function client(handler: (call: any) => any, extra = {}) {
+// What the fake server answers.
+interface Reply {
+  status?: number;
+  data?: unknown;
+}
+function client(handler: (call: Call) => Reply | Promise<Reply>, extra = {}) {
   const calls: Call[] = [],
+    // any: the vm sandbox fills this in
     context: Record<string, any> = {
       location: { protocol: 'http:' },
       structuredClone,
       AbortSignal,
-      fetch: async (url: string, options: Record<string, any> = {}) => {
+      fetch: async (url: string, options: { method?: string; body?: string } = {}) => {
         const call = {
           endpoint: url.slice(5),
           method: options.method || 'GET',
@@ -37,7 +44,7 @@ function client(handler: (call: any) => any, extra = {}) {
   );
   return { api: context.LocalWorkspace, calls };
 }
-function service(override: (call: any) => any = () => undefined) {
+function service(override: (call: Call) => Reply | undefined | Promise<Reply | undefined> = () => undefined) {
   return async (call: Call) => {
     const result = await override(call);
     if (result) return result;

@@ -90,7 +90,7 @@ test('Invalid legacy data cannot publish a database and concurrent migrations pu
   const { dir, open } = await setup(t);
   await fs.writeFile(path.join(dir, 'workspace.json'), '{ broken original');
   await assert.rejects(open(), /retained/i);
-  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), (e: any) => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), (e: NodeJS.ErrnoException) => e.code === 'ENOENT');
   assert.equal(await fs.readFile(path.join(dir, 'workspace.json'), 'utf8'), '{ broken original');
   await fs.unlink(path.join(dir, 'workspace.json'));
   const old = await new Legacy(dir).init();
@@ -247,7 +247,7 @@ test('Failed migration publication leaves JSON intact and a later retry succeeds
   ]);
   assert.equal(result.status, 7);
   assert.deepEqual(await fs.readFile(old.file), bytes);
-  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), (e: any) => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), (e: NodeJS.ErrnoException) => e.code === 'ENOENT');
   assert.equal(
     (await fs.readdir(dir)).some(n => n.startsWith('.sqlite-migration-')),
     false

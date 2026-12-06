@@ -39,6 +39,7 @@ type RecordGetter = <K extends Kind>(kind: K, id?: string) => Records[K] | null;
 /** A changed row, kept in the history for recovery: its JSON before the change. */
 type Change = { kind: Kind; id: string; before: string | null };
 /** A row of the selected columns: each query knows its own. */
+// any: rows read from the SQLite file (saved storage), checked by the callers
 type Row = Record<string, any>;
 interface Statement {
   get(...values: SQLInputValue[]): Row | undefined;
@@ -530,6 +531,7 @@ function storageError(e: StorageError) {
     );
   return e;
 }
+// any: untrusted request arguments from the page, checked by each method
 async function run(directory: string, method: string, args: any[]) {
   const file = path.join(directory, 'workspace.sqlite');
   if (method === 'init') {

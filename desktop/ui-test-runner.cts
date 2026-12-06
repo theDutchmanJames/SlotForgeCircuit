@@ -15,7 +15,7 @@ const built = spawnSync(process.execPath, [path.join(__dirname, 'build-app.cts')
 if (built.status !== 0) process.exit(1);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-ui-'));
 const result = path.join(work, 'result.json');
-const env: Record<string, any> = { ...process.env, SLOTFORGE_UI_TESTS: result };
+const env: NodeJS.ProcessEnv = { ...process.env, SLOTFORGE_UI_TESTS: result };
 if (process.argv[2]) env.SLOTFORGE_UI_ONLY = process.argv[2];
 delete env.ELECTRON_RUN_AS_NODE;
 

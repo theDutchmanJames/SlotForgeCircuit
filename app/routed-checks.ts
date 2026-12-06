@@ -14,7 +14,7 @@ export interface RoutedConnection {
   /** The two open ends. */
   targets: Port[];
   /** Reshaping an end section keeps its lane spacing (parameters.squeeze). */
-  squeeze?: any;
+  squeeze?: SF.PieceParameters['squeeze'];
   closeLoop?: boolean;
   replaceId?: string | null;
   /** closureStamp() of the layout the closing curve was drawn for. */

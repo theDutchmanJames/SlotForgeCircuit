@@ -7,6 +7,11 @@ const test: typeof import('node:test') = require('node:test'),
   C: typeof import('./routed-checks.ts') = require('./routed-checks.ts'),
   I: typeof import('./integration.ts') = require('./integration.ts'),
   CAD: typeof import('./cad-export.ts') = require('./cad-export.ts');
+/** The error a routed piece throws when an offset folds. */
+interface FoldError extends Error {
+  code: string;
+  fold: { kind: string; lane: number; clearanceMm: number; slotRadiusMm: number };
+}
 const profile = (mode?: string) =>
   R.settings({
     ...R.defaults,
@@ -71,6 +76,7 @@ test('Invalid circular preview clears the previous valid tabletop drawing', () =
     elements: f,
     dataset: { profile: JSON.stringify(profile('table')) },
   });
+  // any: the vm sandbox fills this in
   const context: Record<string, any> = {
     R,
     F,
@@ -121,7 +127,7 @@ test('Tabletop clearances do not become internal artificial verges', () => {
 test('Piece folding explains the failing wood edge rather than blaming evenly spaced slots', () => {
   assert.throws(
     () => flowing('sections'),
-    (e: any) => {
+    (e: FoldError) => {
       assert.equal(e.code, 'ROUTED_OFFSET_FOLD');
       assert.equal(e.fold.kind, 'surface');
       assert.equal(e.fold.lane, 4);
@@ -140,7 +146,7 @@ test('Tabletop routing still rejects conductor folds and actual slot folds', () 
   ] as [number, string][])
     assert.throws(
       () => flowing('table', r),
-      (e: any) => {
+      (e: FoldError) => {
         assert.equal(e.fold.kind, kind);
         return true;
       }
@@ -149,7 +155,7 @@ test('Tabletop routing still rejects conductor folds and actual slot folds', () 
 test('Piece warning identifies the first-lane side in a left bend', () => {
   assert.throws(
     () => R.definition(profile(), { type: S.TYPE, controlPointsMm: bend(290).map(([x, y]) => [x, -y]) }),
-    (e: any) => {
+    (e: FoldError) => {
       assert.equal(e.fold.lane, 1);
       assert.equal(e.fold.clearanceMm, 150);
       assert.match(e.message, /Lane 1/);
@@ -297,6 +303,7 @@ test('Invalid curve feedback clears stale measurements and per-piece tabletop se
   Object.assign(nodes.get('routed-section-form'), { elements: f, dataset: { profile: JSON.stringify(s) } });
   let c = bend(360),
     rendered;
+  // any: the vm sandbox fills this in
   const context: Record<string, any> = {
     R,
     F,

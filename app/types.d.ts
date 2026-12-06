@@ -59,7 +59,7 @@ declare namespace SF {
     routed?: RoutedProfile;
     /** Flowing routed curves only. */
     controlPointsMm?: number[][];
-    squeeze?: any;
+    squeeze?: import('./routed-editor.ts').RoutedSqueeze;
     foldOverride?: true;
     /** Borders: which edge of the road they line. */
     side?: 'inner' | 'outer';
@@ -73,6 +73,7 @@ declare namespace SF {
     laneAdjustment?: PlasticLaneAdjustment;
     /** FreeForm circuits: the whole drawn model (app/freeform.ts). */
     freeform?: import('./freeform.ts').FreeformModel;
+    // any: pieces arrive from saved and imported files and packs; validateDefinition checks the known keys
     [key: string]: any;
   }
 
@@ -127,7 +128,7 @@ declare namespace SF {
     /** Board-built table. */
     version?: 1;
     boards?: import('./table-boards.ts').Board[];
-    planning?: any;
+    planning?: import('./table-stock.ts').StockSettings;
   }
 
   /** A piece's drawing, derived from its parameters (track-packs/tools/geometry.ts). */
@@ -147,6 +148,8 @@ declare namespace SF {
     /** Planning (artwork) pieces: their connectors and outline on the artwork. */
     planningConnectors?: Connector[];
     planningOutline?: number[][];
+    // Many files read per-kind extra fields (FreeForm, routed, elevation); naming them all is a larger change.
+    // any: geometry also arrives in saved files and the pack catalogue; the extra fields are not named yet
     [key: string]: any;
   }
 
@@ -207,6 +210,7 @@ declare namespace SF {
     lengthMm: number;
     /** SVG path data. */
     d: string;
+    // any: extra per-kind lane fields, also read from saved files and the pack catalogue (see PieceGeometry)
     [key: string]: any;
   }
 
@@ -353,9 +357,11 @@ declare namespace SF {
 
 // Globals that are not modules: the bundled pack catalogue (catalogue.js, a plain script) and the
 // PDF library scripts, which pdf-library.ts loads on first use.
+// any: the generated pack catalogue data file (catalogue.js), read as saved pack data; typing it ripples into app.ts and tests
 declare var TRACK_PACKS: any;
+// any: the vendored jsPDF script global (no types; tests swap in stand-ins); pdf-library.ts types what the app uses
 declare var jspdf: any;
-declare var SlotForgePdfFonts: any;
+declare var SlotForgePdfFonts: { regular: string; bold: string } | undefined;
 
 // Ids from index.html give their own element type (see dom-ids.d.ts); other ids keep the usual type.
 interface Document {
@@ -372,12 +378,15 @@ declare namespace SF {
     platform: string;
     /** Resolves to null when the dialog is cancelled. */
     openTrackDialog(): Promise<DesktopFile | null>;
-    recentFiles(): Promise<any>;
-    openRecent(file: string): Promise<any>;
-    clearRecent(): Promise<any>;
+    recentFiles(): Promise<{ path: string; name: string; folder: string }[]>;
+    openRecent(file: string): Promise<DesktopFile>;
+    clearRecent(): Promise<unknown>;
     onOpenFile(callback: (file: DesktopFile) => void): void;
     /** Resolves to { ok, value } or { error }. */
-    updateCheck(action: string, payload?: any): Promise<any>;
+    updateCheck(
+      action: string,
+      payload?: Record<string, unknown>
+    ): Promise<{ ok?: true; value?: unknown; error?: string } | null | undefined>;
     onUpdateChange(callback: () => void): void;
   }
 }

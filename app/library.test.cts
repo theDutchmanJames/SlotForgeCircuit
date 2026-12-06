@@ -52,6 +52,7 @@ test('Digital curves/switches, borders, analog crossings and accessories go to t
     assert.equal(C.category(d), want, d.name);
 });
 test('All six catalogues retain every item exactly once, including reference pieces', () => {
+  // any: the vm sandbox fills this in
   const context: { window: Record<string, any> } = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), context);
   for (const p of context.window.TRACK_PACKS) {

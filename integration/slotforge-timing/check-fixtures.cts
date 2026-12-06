@@ -7,6 +7,7 @@ type Prepared = Extract<ReturnType<typeof I.prepare>, { preparedGeometry: unknow
 const root = path.join(__dirname, 'v1-fixtures'),
   expected = JSON.parse(fs.readFileSync(path.join(root, 'expected-results.json')));
 let passed = 0;
+// any: expected-results.json read from disk (JSON.parse)
 for (const [name, want] of Object.entries(expected.files as Record<string, any>)) {
   const raw = JSON.parse(fs.readFileSync(path.join(root, name + '.slotforge.json')));
   if (want.reject) {

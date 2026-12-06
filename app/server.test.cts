@@ -2,8 +2,14 @@ const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
   path: typeof import('node:path') = require('node:path');
 const handler = require('./serve.cts').createHandler(path.resolve(__dirname, '..'));
+// What the handler wrote to the stand-in response.
+interface Captured {
+  status: number;
+  headers: Record<string, string>;
+  data?: string | Buffer;
+}
 async function request(url: string, method = 'GET', headers = {}) {
-  const result: Record<string, any> = {};
+  const result = {} as Captured;
   await handler(
     { url, method, headers: { host: '127.0.0.1:8173', ...headers } },
     {
@@ -12,7 +18,7 @@ async function request(url: string, method = 'GET', headers = {}) {
         result.headers = headers;
         return this;
       },
-      end(data?: unknown) {
+      end(data?: string | Buffer) {
         result.data = data;
         return this;
       },
@@ -23,7 +29,7 @@ async function request(url: string, method = 'GET', headers = {}) {
 test('Local server serves app and HEAD with correct MIME and no caching', async () => {
   const r = await request('/app/');
   assert.equal(r.status, 200);
-  assert.match(r.data.toString(), /SlotForge Circuit/);
+  assert.match(r.data!.toString(), /SlotForge Circuit/);
   assert.match(r.headers['Content-Type'], /text\/html/);
   assert.equal(r.headers['Cache-Control'], 'no-store');
   const h = await request('/app/', 'HEAD');
@@ -68,7 +74,7 @@ test(
       if (!short || short.toLowerCase() === long.toLowerCase())
         return t.skip('8.3 short names are not available on this drive.');
       const shortHandler = require('./serve.cts').createHandler(short),
-        result: Record<string, any> = {};
+        result: { status?: number; data?: unknown } = {};
       await shortHandler(
         { url: '/app/', method: 'GET', headers: { host: '127.0.0.1:8173' } },
         {

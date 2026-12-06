@@ -20,7 +20,7 @@ const b = (id: string, w: number, h: number, x = 0, y = 0): Board => ({
     widthMm: h,
     locked: false,
   }),
-  // Raw settings: the tests also pass malformed fields.
+  // any: raw settings; the tests also pass malformed fields, to test the validator
   settings = (o: Record<string, any>) => ({ ...S.defaults, ...o }),
   near = (a: number, b: number, t = 1e-6) => assert.ok(Math.abs(a - b) < t, `${a} != ${b}`);
 function validPlan(plan: StockPlan, boards: Board[]) {
@@ -143,7 +143,7 @@ function fixture() {
   const raw = structuredClone(
       require('../integration/slotforge-timing/routed-examples/closed-routed-oval.slotforge.json')
     ),
-    g: Record<string, any> = {
+    g: { x: number; y: number; lengthMm: number; widthMm: number; locked: boolean; kind: string; shape: BoardShape } = {
       x: -1000,
       y: -1000,
       lengthMm: 4000,
@@ -161,7 +161,7 @@ test('Saved sheet settings round-trip without changing track, routes or physical
   const raw = fixture(),
     before = I.prepare(raw),
     changed = structuredClone(before);
-  changed.workspace!.spaceGuide!.shape!.planning.gapMm = 10;
+  changed.workspace!.spaceGuide!.shape!.planning!.gapMm = 10;
   const out = I.prepare(changed);
   assert.equal(out.integration.contractVersion, I.PANELS_CONTRACT);
   assert.equal(out.design.revision, before.design.revision);
@@ -170,7 +170,7 @@ test('Saved sheet settings round-trip without changing track, routes or physical
     I.importLayout(out).workspace!.spaceGuide!.shape!.planning,
     changed.workspace!.spaceGuide!.shape!.planning
   );
-  changed.workspace!.spaceGuide!.shape!.planning.gapMm = -1;
+  changed.workspace!.spaceGuide!.shape!.planning!.gapMm = -1;
   assert.throws(() => I.importLayout(changed));
 });
 test('Stock export transforms the clipped paths rigidly including arcs and panel outlines', () => {

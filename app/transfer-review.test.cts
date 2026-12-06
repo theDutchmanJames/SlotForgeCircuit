@@ -5,6 +5,7 @@ const source = require('./test-source.cts').appSource('app.ts');
 const { functionSource, statementSource } = require('./test-source.cts');
 const oneLine = (name: string) => functionSource(source, name);
 // Arguments of the calls a fake recorded.
+// any: arguments the sandboxed code passed
 type Calls = any[][];
 function node() {
   return {
@@ -19,7 +20,7 @@ function node() {
   };
 }
 function nodes() {
-  // Loose: the code under test also sets handlers such as onsubmit on these stand-ins.
+  // any: the vm sandbox also sets handlers such as onsubmit on these stand-ins
   const all = new Map<string, Record<string, any>>();
   return (id: string) => {
     if (!all.has(id)) all.set(id, node());
@@ -35,10 +36,14 @@ function deferred() {
   return { promise, resolve: resolve!, reject: reject! };
 }
 function exportContext(request: unknown) {
-  const buttons: Record<string, any>[] = [{ hasAttribute: () => false }, { hasAttribute: () => true }],
+  const buttons: { hasAttribute(): boolean; disabled?: boolean }[] = [
+      { hasAttribute: () => false },
+      { hasAttribute: () => true },
+    ],
     messages: Calls = [],
     downloads: unknown[] = [],
     get = nodes();
+  // any: the vm sandbox fills this in
   const context: Record<string, any> = {
     exportChoice: 'saved:a',
     exportSourceGeneration: 1,
@@ -105,6 +110,7 @@ test('Pack download refuses a file larger than the import byte limit', () => {
     messages: Calls = [],
     pack = { id: 'custom', name: 'Artwork pack' },
     out = { pieces: [{ referenceImage: '€'.repeat(1800000) }] };
+  // any: the vm sandbox fills this in
   const context: Record<string, any> = {
     allPacks: () => [pack],
     CP: { exportPack: () => out },
@@ -126,6 +132,7 @@ test('Failed pack persistence retains imported pieces for recovery without repor
     get = nodes(),
     messages: Calls = [],
     pack = { id: 'custom-pack-imported', name: 'Shared pack', pieces: [{ id: 'custom:imported' }] },
+    // any: the vm sandbox fills this in
     context: Record<string, any> = {
       CP: { importPack: () => pack },
       customLibrary: { packs: [] },
@@ -152,6 +159,7 @@ test('Failed pack persistence retains imported pieces for recovery without repor
 });
 test('A layout passed to pack import is rejected before changing the pack library', async () => {
   let mutated = false;
+  // any: the vm sandbox fills this in
   const context: Record<string, any> = {
     CP: {
       importPack() {
@@ -166,6 +174,7 @@ test('A layout passed to pack import is rejected before changing the pack librar
 test('Creating a pack does not overwrite a persistence error with a success message', async () => {
   const get = nodes(),
     messages: Calls = [],
+    // any: the vm sandbox fills this in
     context: Record<string, any> = {
       $: get,
       customLibrary: { packs: [] },

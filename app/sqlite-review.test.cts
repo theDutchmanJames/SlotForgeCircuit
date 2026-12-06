@@ -105,7 +105,7 @@ test('Changing source JSON during migration cannot publish a stale snapshot as c
   );
   assert.equal(result.status, 7);
   assert.match(result.stdout, /changed during migration/);
-  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), (e: any) => e.code === 'ENOENT');
+  await assert.rejects(fs.stat(path.join(dir, 'workspace.sqlite')), (e: NodeJS.ErrnoException) => e.code === 'ENOENT');
   assert.equal((await (await open()).read()).revision, 'changed-while-migrating');
 });
 test('Missing quota metadata fails closed instead of allowing unbounded saves', async t => {
@@ -165,7 +165,7 @@ test('A damaged database file gives the recovery message, and unknown requests a
   for (let i = 4096; i < bytes.length; i++) bytes[i] = (i * 31) & 255;
   await fs.writeFile(file, bytes);
   for (const method of ['list', 'init'])
-    await assert.rejects(store.run(dir, method, []), (e: any) => {
+    await assert.rejects(store.run(dir, method, []), (e: Error & { status?: number }) => {
       assert.equal(e.status, 500, method);
       assert.match(
         e.message,

@@ -39,11 +39,20 @@ type SpaceGuide = NonNullable<ReturnType<typeof Forge.validateSpaceGuide>>;
 /** The saved design the open track came from: its id and revision (design-library.ts source). */
 type LibrarySource = NonNullable<ReturnType<typeof DesignLibrary.source>>;
 /** A reference picture's source: a pack entry or a definition, with its picture and plan (catalogue data). */
-type ReferenceSource = Record<string, any>;
+type ReferenceSource = CataloguePiece & { referenceMirror?: boolean; notes?: string[] };
+/** The measured sizes a reference item may carry in the catalogue (each may be missing). */
+type ReferenceDimensions = {
+  widthMm?: number;
+  roadWidthMm?: number;
+  lengthMm?: number;
+  roadLengthMm?: number;
+  innerRadiusMm?: number;
+  angleDeg?: number;
+};
 /** A piece in a pack: a definition, or reference artwork only (no geometry) with its picture and plan. */
 interface CataloguePiece extends SF.PieceDefinition {
-  referencePlan?: any;
-  referenceDimensions?: any;
+  referencePlan?: SF.PlanningArtwork | null;
+  referenceDimensions?: ReferenceDimensions | null;
   asset?: string;
 }
 /** A validated curve's parameters (custom-packs.ts curveParameters()): its dimensions are all set. */
@@ -58,7 +67,8 @@ interface PackInfo {
   trackSystem?: string;
   planningNote?: string;
   inLibrary?: boolean;
-  [key: string]: any;
+  /** Built-in packs: the pack's picture gallery page. */
+  gallery?: string;
 }
 /** Which placed piece the lane-spacing dialog is changing (plastic-lanes-ui.ts). */
 interface PlasticLaneToken {
@@ -86,7 +96,7 @@ interface SavedDesign {
   id: string;
   revision?: string;
   updatedAt?: string;
-  layout: any;
+  layout: any; // any: saved layout read back from storage, checked by importLayout()
   favourite?: boolean;
 }
 /** What the Print Shop shows and saves for a track (track-exports.ts build()). */
@@ -163,9 +173,9 @@ interface SelectDrag {
     XM = TrackExports,
     RA = ReferenceArtwork,
     G = F.G,
-    $ = (id => document.getElementById(id) as any) as <K extends string>(id: K) => SF.ById<K>,
+    $ = (id => document.getElementById(id) as HTMLElement) as <K extends string>(id: K) => SF.ById<K>,
     // The element under an event, or its nearest ancestor, matching a selector (the page's own elements).
-    nearest = ((e, selector) => (e.target as any).closest(selector)) as (
+    nearest = ((e, selector) => (e.target as Element).closest(selector)) as (
       e: Event,
       selector: string
     ) => HTMLElement | null,
@@ -662,6 +672,7 @@ interface SelectDrag {
     confirmAction = fn;
     $('confirm-dialog').showModal();
   }
+  // any: untrusted track JSON from a file or storage, checked by importLayout()
   function applyImport(raw: any, source: LibrarySource | null = null) {
     const result = I.importLayout(raw);
     const merged = F.mergeDefinitions(result.definitions, result.pieces, defs);
@@ -1073,11 +1084,11 @@ interface SelectDrag {
     ];
   }
   function inventory() {
-    const map = new Map<any, any>();
+    const map = new Map<string, { d: SF.PieceDefinition; count: number }>();
     for (const p of items) {
       const d = defOf(p);
       if (!map.has(d.id)) map.set(d.id, { d, count: 0 });
-      map.get(d.id).count++;
+      map.get(d.id)!.count++;
     }
     return [...map.values()];
   }
@@ -1224,7 +1235,7 @@ interface SelectDrag {
               : '');
       name.append(code);
       const n = document.createElement('b');
-      n.textContent = count;
+      n.textContent = count as unknown as string; // the DOM turns the number into text
       row.append(name, n);
       row.tabIndex = 0;
       row.setAttribute('role', 'button');
@@ -1914,18 +1925,26 @@ interface SelectDrag {
     $('reference-error').textContent = '';
     $('reference-place').disabled = false;
     $('reference-place').textContent = piece ? 'Apply planning settings' : 'Place in layout';
-    $('reference-width').value = display.lengthMm || 350;
-    $('reference-height').value = display.widthMm || 200;
+    // The inputs below are given numbers; the DOM turns them into text.
+    $('reference-width').value = (display.lengthMm || 350) as unknown as string;
+    $('reference-height').value = (display.widthMm || 200) as unknown as string;
     $('reference-snap').checked =
       !!q ||
       (!source.parameters &&
         /straight|curve|chicane|crossover|narrow/i.test(source.name) &&
         !/support|guardrail|pillar|controller/i.test(source.name));
     $('reference-shape').value = q?.type || (/curve|bend|hairpin/i.test(source.name) ? 'curve' : 'straight');
-    $('reference-road-width').value = q?.widthMm || measure.widthMm || measure.roadWidthMm || 200;
-    $('reference-length').value = q?.lengthMm || measure.lengthMm || measure.roadLengthMm || display.lengthMm || 350;
-    $('reference-radius').value = q?.innerRadiusMm || measure.innerRadiusMm || 300;
-    $('reference-angle').value = q?.angleDeg || measure.angleDeg || 45;
+    $('reference-road-width').value = (q?.widthMm ||
+      measure.widthMm ||
+      measure.roadWidthMm ||
+      200) as unknown as string;
+    $('reference-length').value = (q?.lengthMm ||
+      measure.lengthMm ||
+      measure.roadLengthMm ||
+      display.lengthMm ||
+      350) as unknown as string;
+    $('reference-radius').value = (q?.innerRadiusMm || measure.innerRadiusMm || 300) as unknown as string;
+    $('reference-angle').value = (q?.angleDeg || measure.angleDeg || 45) as unknown as string;
     $('reference-image').onload = () => {
       const image = $('reference-image');
       if (!display.lengthMm && image.naturalWidth && image.naturalHeight)
@@ -2143,7 +2162,7 @@ interface SelectDrag {
     }
     checkpoint();
     stop();
-    const groups = new Map<any, any>();
+    const groups = new Map<string, string>();
     const copies = group.map(p => {
       if (p.groupId && !groups.has(p.groupId)) groups.set(p.groupId, F.uid());
       return {
@@ -2367,7 +2386,7 @@ interface SelectDrag {
     $('preview-car-error').textContent = '';
     $('preview-car-size').textContent = d.lengthMm.toFixed(2) + ' × ' + d.widthMm.toFixed(2) + ' mm · length × width';
   }
-  function setCarSize(raw: any) {
+  function setCarSize(raw: unknown) {
     try {
       const next = F.PreviewCar.settings(raw);
       if (JSON.stringify(next) !== JSON.stringify(previewCar)) {
@@ -2711,6 +2730,7 @@ interface SelectDrag {
       say(d.name + ' added to ' + activePack().name + '.');
     }
   }
+  // any: untrusted pack JSON from a file, checked by CustomPacks.importPack()
   async function importPack(raw: any) {
     if (raw?.format === 'slotforge.layout')
       throw Error('This is a complete track. Use Import track JSON under Import & Export → Tracks.');
@@ -2763,6 +2783,7 @@ interface SelectDrag {
     }
   }
 
+  // any: untrusted JSON.parse output from a chosen file
   function readFile(input: HTMLInputElement, fn: (raw: any) => unknown) {
     const file = input.files?.[0];
     input.value = '';
@@ -3488,6 +3509,7 @@ interface SelectDrag {
   // ---------------------------------------------------------------- opening track files
   // One path for every way a track file arrives: Open buttons, Ctrl+O, recent files,
   // and (desktop) files double-clicked in the operating system.
+  // any: untrusted track JSON from a file, checked by importLayout()
   function importTrack(raw: any) {
     if (raw?.format === 'slotforge.custom-pack')
       throw Error('This is a track pack. Use Import pack JSON under Import & Export → Track Packs.');
@@ -4867,9 +4889,10 @@ interface SelectDrag {
       },
     };
   const shopView = (() => {
+    // any: untrusted values from saved localStorage, checked against the list here
     const pick = (value: any, list: readonly string[], fallback: string): string =>
       list.includes(value) ? value : fallback;
-    let v: Record<string, any> = {};
+    let v: Record<string, any> = {}; // any: untrusted localStorage JSON, each field checked by pick()
     try {
       v = JSON.parse(localStorage.getItem(SHOP_VIEW) || '{}') || {};
     } catch {}
@@ -5475,7 +5498,7 @@ interface SelectDrag {
   async function shopImportFile(file: File) {
     if (!file) return;
     if (file.size > 256 * 1024 * 1024) return say('That file is larger than 256 MB.', true);
-    let raw: any;
+    let raw: any; // any: untrusted JSON.parse output from an imported file
     try {
       raw = JSON.parse(await file.text());
     } catch {
@@ -5483,6 +5506,7 @@ interface SelectDrag {
     }
     reviewImport(raw, file.name, file.size);
   }
+  // any: untrusted imported file JSON, checked by the importer it is routed to
   function reviewImport(raw: any, name: string, size: number) {
     const dialog = $('import-review'),
       actions = $('import-review-actions'),
@@ -6047,6 +6071,7 @@ interface SelectDrag {
     }
   };
   $('storage-export').onclick = () => saveBackup($('storage-error'));
+  // any: untrusted backup JSON from a file, checked by DiskStore.importBundle()
   async function importWorkspace(value: any) {
     $('storage-error').textContent = '';
     const controls = [...$('storage-dialog').querySelectorAll('button')];
@@ -6254,7 +6279,7 @@ interface SelectDrag {
     apply: (
       model: FreeformModel,
       settings: SF.RoutedProfile,
-      table: any,
+      table: SpaceGuide,
       name: string,
       source: SF.PlacedPiece,
       mark: Parameters<typeof F.FreeForm.fraction>[1],

@@ -7,6 +7,7 @@ const test: typeof import('node:test') = require('node:test'),
   I: typeof import('./integration.ts') = require('./integration.ts'),
   D: typeof import('./track-drawing.ts') = require('./track-drawing.ts');
 /** A pack.json file as read from disk: checked by these tests, so its fields are loose. */
+// any: pack.json read from disk
 type PackFile = Record<string, any> & { pieces: Record<string, any>[]; sources: { id: string }[] };
 const dirs = ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-auto-rallye'],
   // JSON.parse reads the Buffer as text
@@ -28,6 +29,7 @@ const def = (pack: PackFile, code: string) => {
   });
 };
 test('New pack catalogue bundles four distinct systems, scales, sources and loadable artwork', () => {
+  // any: the vm sandbox fills this in
   const window: Record<string, any> = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), { window });
   assert.equal(window.TRACK_PACKS.length, 10);

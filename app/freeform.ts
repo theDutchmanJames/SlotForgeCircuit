@@ -89,9 +89,10 @@ const S = R.Spline,
   lerp = (a: Vec, b: Vec, t: number) => a.map((v, i) => v + (b[i] - v) * t) as SF.Point,
   uid = () =>
     globalThis.crypto?.randomUUID?.() || 'ff-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-const point = (p: any) =>
+const point = (p: unknown) =>
     Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) <= 50000),
-  id = (v: any) => typeof v === 'string' && /^[-\w]{1,100}$/.test(v);
+  id = (v: unknown) => typeof v === 'string' && /^[-\w]{1,100}$/.test(v);
+// any: untrusted lane-spacing settings from a saved or imported circuit, checked field by field here
 function squeeze(raw: any, lanes: number): FreeformSqueeze {
   if (
     !raw ||
@@ -116,7 +117,7 @@ function squeeze(raw: any, lanes: number): FreeformSqueeze {
     raw.spacingMm > 300 ||
     !Array.isArray(raw.domain) ||
     raw.domain.length !== 2 ||
-    raw.domain.some((v: any) => !Number.isFinite(v) || v < 0 || v > 1) ||
+    raw.domain.some((v: any) => !Number.isFinite(v) || v < 0 || v > 1) || // any: untrusted saved value, checked here
     raw.domain[1] - raw.domain[0] < 1e-8
   )
     throw Error('Invalid FreeForm lane spacing.');
@@ -136,6 +137,7 @@ function spacingProfile(z: FreeformSqueeze, anchorLane: number) {
     anchorLane,
   };
 }
+// any: untrusted FreeForm circuit from a saved or imported layout, checked field by field here
 function validate(raw: any): FreeformModel {
   if (
     !raw ||
@@ -157,7 +159,7 @@ function validate(raw: any): FreeformModel {
     ![1, -1].includes(raw.side) ||
     !Array.isArray(raw.laneIds) ||
     raw.laneIds.length !== raw.laneCount ||
-    raw.laneIds.some((v: any) => !id(v)) ||
+    raw.laneIds.some((v: unknown) => !id(v)) ||
     new Set(raw.laneIds).size !== raw.laneIds.length
   )
     throw Error('Invalid FreeForm v1 circuit or lane settings.');
@@ -165,7 +167,8 @@ function validate(raw: any): FreeformModel {
     const e = H.settings(raw.elevation);
     if (e.startMm !== 0 || e.endMm !== 0) throw Error('Set FreeForm heights on anchors, not on the whole circuit.');
   }
-  const ids = new Set<any>(),
+  const ids = new Set<string>(),
+    // any: untrusted saved anchor, checked field by field here
     nodes = raw.nodes.map((n: any) => {
       if (
         !n ||
@@ -805,7 +808,7 @@ function geometry(parameters: SF.PieceParameters): FreeformGeometry {
   cache.set(key, g);
   return clone(g);
 }
-function parameters(raw: any, profile: SF.RoutedProfile): FreeformParameters {
+function parameters(raw: unknown, profile: SF.RoutedProfile): FreeformParameters {
   const freeform = validate(raw);
   if (!profile || profile.laneCount !== freeform.laneCount)
     throw Error('FreeForm lane count disagrees with its construction profile.');

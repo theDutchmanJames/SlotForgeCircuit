@@ -142,15 +142,16 @@ for (const method of [
   'importBundle',
   'history',
 ] as const)
-  DiskStore.prototype[method] = function (this: DiskStore, ...args: unknown[]): Promise<any> {
-    return this.call(method, ...args);
+  DiskStore.prototype[method] = function (this: DiskStore, ...args: unknown[]): Promise<never> {
+    // The worker answers with what the method declared above promises; never fits every one of them.
+    return this.call(method, ...args) as Promise<never>;
   };
 module.exports = { DiskStore, home: L.home, MAX };
 /** A saved track's card in the Track Library. */
 export type DesignSummary = ReturnType<typeof import('./design-library.ts').summarize>;
 export type LibraryPage = { items: DesignSummary[]; total: number; offset: number; limit: number };
 /** A request to the storage worker, and its answer. */
-export type WorkerRequest = { id: number; method: string; args: any[] };
+export type WorkerRequest = { id: number; method: string; args: unknown[] };
 export type WorkerReply = { id: number; value?: unknown; error?: { message: string; status: number } };
 /** The SQLite workspace, its operations run in the storage worker. */
 export type WorkspaceStore = DiskStore;

@@ -169,7 +169,7 @@ test('Invalid FreeForm PDF inventory labels unavailable lengths instead of zero 
     texts: unknown[] = [];
   // pdf-report.js reaches the library through window.jspdf; record every text it writes.
   globalThis.jspdf = {
-    jsPDF: function (options: Record<string, any>) {
+    jsPDF: function (options: unknown) {
       const doc = new ActualPDF(options),
         write = doc.text;
       doc.text = function (text: string | string[], ...args: unknown[]) {

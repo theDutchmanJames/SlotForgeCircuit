@@ -30,7 +30,7 @@ function requestGuard(): { begin(): object; cancel(): void; current: (token: obj
   };
 }
 /** Converts between the artwork picture (0–1 across and down) and the road (0–1 along and across). */
-function mapping(raw: any) {
+function mapping(raw: unknown) {
   const plan = F.validatePlanning(raw),
     bounds = F.G.derive({ ...plan, laneCount: 1, laneSpacingMm: 0 }).boundsMm,
     pad = plan.artworkPaddingMm,
@@ -69,7 +69,7 @@ function mapping(raw: any) {
   }
   return { plan, imagePoint, roadPoint };
 }
-function needsRemap(previous: any, next: any): boolean {
+function needsRemap(previous: unknown, next: unknown): boolean {
   return (
     !!previous && !!next && JSON.stringify(F.validatePlanning(previous)) !== JSON.stringify(F.validatePlanning(next))
   );
@@ -79,8 +79,8 @@ function needsRemap(previous: any, next: any): boolean {
 // Normalized coordinates also support imported, stretched reference images.
 function remap(
   image: ImagePixels,
-  previous: any,
-  next: any,
+  previous: unknown,
+  next: unknown,
   maxDimension = 512
 ): { width: number; height: number; data: Uint8ClampedArray } {
   if (

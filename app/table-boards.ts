@@ -20,6 +20,7 @@ type Pt = number[];
 const EPS = 1e-7,
   cache = new WeakMap<BoardShape, Pt[][]>();
 
+// any: an untrusted saved or imported board table, checked here
 function validate(raw: any, l: number, w: number): BoardShape {
   if (
     !raw ||
@@ -31,7 +32,8 @@ function validate(raw: any, l: number, w: number): BoardShape {
     raw.boards.length > 128
   )
     throw Error('A table needs 1–128 boards in the supported table format.');
-  const ids = new Set<any>();
+  const ids = new Set<string>();
+  // any: one untrusted board, checked here
   const boards: Board[] = raw.boards.map((b: any) => {
     if (
       !b ||

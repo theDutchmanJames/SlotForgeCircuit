@@ -9,7 +9,7 @@ const test: typeof import('node:test') = require('node:test'),
   DL: typeof import('./design-library.ts') = require('./design-library.ts');
 interface Issue {
   code: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 const level = (start: number, end = start, thickness = 12, clearance = 50): SF.Elevation => ({
   version: 1,
@@ -24,7 +24,7 @@ const road = () =>
     name: 'Road',
     parameters: { type: 'straight', lengthMm: 1000, widthMm: 200, laneCount: 2, laneSpacingMm: 100 },
   });
-// `pieces` is raw layout input: the tests also pass malformed pieces for validation to reject.
+// any: raw layout input; the tests also pass malformed pieces for the validator to reject
 const raw = (defs: SF.Definitions, pieces: any[]) => ({
   format: 'slotforge.layout',
   version: 1,
@@ -154,7 +154,7 @@ test('FreeForm heights cannot bypass inner folds, tight clearance or malformed h
   m.elevation = level(0, 0, 120, 100);
   assert.equal(FF.definition(m, profile).geometry.valid, false);
   delete m.elevation;
-  // Deliberately malformed heights, so loosely typed.
+  // any: deliberately malformed heights, to test the validator
   for (const value of [NaN, Infinity, '100', null] as any[]) {
     m.nodes[0].heightMm = value;
     assert.throws(() => FF.definition(m, profile));

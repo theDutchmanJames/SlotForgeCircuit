@@ -3,13 +3,13 @@ const test: typeof import('node:test') = require('node:test'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   os: typeof import('node:os') = require('node:os'),
   path: typeof import('node:path') = require('node:path'),
-  { DiskStore } = require('./disk-store.cts'),
+  { DiskStore }: import('./disk-store.cts').DiskStoreModule = require('./disk-store.cts'),
   F: typeof import('./core.ts') = require('./core.ts'),
   I: typeof import('./integration.ts') = require('./integration.ts'),
   A: typeof import('./freeform-tools.ts') = require('./freeform-tools.ts');
 test('planning tools and continuous FreeForm spacing survive SQLite library reopen and workspace backups', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-design-tools-'));
-  let store: any; // disk-store.cts is untyped
+  let store: import('./disk-store.cts').WorkspaceStore | undefined;
   t.after(async () => {
     await store?.close();
     assert.ok(path.basename(dir).startsWith('circuit-design-tools-'));
@@ -58,12 +58,12 @@ test('planning tools and continuous FreeForm spacing survive SQLite library reop
   await store.close();
   store = await new DiskStore(dir).init();
   const record = await store.get(saved.id);
-  assert.equal(I.canonical(record.layout.workspace.planning), I.canonical(prepared.workspace!.planning));
+  assert.equal(I.canonical(record.layout.workspace!.planning), I.canonical(prepared.workspace!.planning));
   assert.equal(record.layout.pieces[0].locked, true);
   assert.equal(record.layout.pieces[0].groupId, record.layout.pieces[1].groupId);
   const current = await store.current();
-  assert.equal(current.data.integration.contractVersion, '1.0.0-draft.15');
-  assert.deepEqual(I.prepare(current.data).preparedGeometry, flow.preparedGeometry);
+  assert.equal(current!.data.integration.contractVersion, '1.0.0-draft.15');
+  assert.deepEqual(I.prepare(current!.data).preparedGeometry, flow.preparedGeometry);
   const backup = JSON.stringify(await store.exportBundle());
   for (const text of ['saved-group', 'Workspace', 'iVBORw0KGgo=', '"stops"', '1.0.0-draft.15'])
     assert.ok(backup.includes(text));

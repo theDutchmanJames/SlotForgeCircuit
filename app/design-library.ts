@@ -16,6 +16,7 @@ const DATABASE = 'slotforge.design-library.v1',
   STORE = 'designs',
   SUMMARIES = 'summaries';
 /** The layout as saved in the library, under a new name; copy gives it a new design id. */
+// any: untrusted layout JSON from a file or saved storage, checked by importLayout()
 function prepare(raw: any, name: string, copy = false) {
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 100)
     throw Error('Design names must be 1–100 characters.');
@@ -27,6 +28,7 @@ function prepare(raw: any, name: string, copy = false) {
   }
   return I.prepare({ ...raw, title: name.trim() }, state, false);
 }
+// any: untrusted saved revision record from storage, checked field by field here
 function validateSource(value: any, id: string): { id: string; revision: string } | null {
   if (value == null) return null;
   if (
@@ -39,6 +41,7 @@ function validateSource(value: any, id: string): { id: string; revision: string 
     throw Error('Invalid saved-design revision.');
   return { id, revision: value.revision };
 }
+// any: saved layout from storage; its design id and revision are checked by validateSource()
 function source(record: { id: string; revision?: string; layout?: any }) {
   return validateSource(
     { id: record.id, revision: record.revision || record.layout?.design?.revision },
@@ -47,7 +50,7 @@ function source(record: { id: string; revision?: string; layout?: any }) {
 }
 /** Refuses when the saved record is not at the expected revision (null: not saved yet). */
 function checkRevision(
-  record: { revision?: string; layout?: any } | null | undefined,
+  record: { revision?: string; layout?: any } | null | undefined, // any: saved layout read from storage
   expected: string | null | undefined
 ): void {
   if ((record ? record.revision || record.layout.design.revision : null) !== (expected ?? null))
@@ -140,8 +143,9 @@ async function list(): Promise<SavedDesign[]> {
 // A saved track's card facts. v2 adds what the Track Library filters and sorts by: the kind of
 // track, the track systems used, the lap length, the footprint and the favourite star.
 const SUMMARY_VERSION = 2;
+// any: untrusted saved layout from storage, read defensively with ?. and checked by validateLayout()
 function facts(layout: any) {
-  const defs: any[] = layout?.definitions || [],
+  const defs: any[] = layout?.definitions || [], // any: its untrusted saved definitions, read with ?.
     types = new Set(defs.map(d => d?.parameters?.type || '')),
     routed = defs.some(d => d?.parameters?.routed || /^routed/.test(d?.parameters?.type || '')),
     kind = types.has('freeform') ? 'freeform' : routed ? 'routed' : 'sectional',
@@ -174,6 +178,7 @@ function facts(layout: any) {
 /** A saved track's Track Library card (summarize()). */
 export type DesignSummary = ReturnType<typeof summarize>;
 /** A saved track's Track Library card. */
+// any: saved layout from storage, read defensively by facts()
 function summarize(r: { id?: string; revision?: string; updatedAt?: unknown; layout?: any; favourite?: boolean }) {
   return {
     v: SUMMARY_VERSION,
@@ -234,7 +239,7 @@ async function get(id: string): Promise<SavedDesign> {
   };
 }
 async function save(
-  raw: any,
+  raw: any, // any: untrusted layout JSON, checked by prepare()
   name: string,
   copy = false,
   expectedRevision: string | null = null

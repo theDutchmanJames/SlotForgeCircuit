@@ -14,6 +14,7 @@ function init(
   prefix: string,
   host: HTMLElement,
   size: () => TableSize,
+  // any: callers write the extent's numbers straight into input .value; typing it needs String() there (see report)
   context: { boardMode?: (on: boolean) => void; setSize?: (extent: any) => void; track?: () => string } = {}
 ) {
   const T = TableShape,

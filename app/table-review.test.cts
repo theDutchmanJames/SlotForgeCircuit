@@ -16,6 +16,7 @@ function scaleHarness(mode = 'boards', locked = false) {
       version: 1,
       boards: [{ id: 'a', name: 'A', x: 0, y: 0, lengthMm: 100, widthMm: 100, locked }],
     };
+  // any: the vm sandbox fills this in
   const state: Record<string, any> = {
     T,
     boards,
@@ -69,6 +70,7 @@ test('Rejected Table Designer save leaves board state and undo history unchanged
       lengthMm: { value: '100' },
       widthMm: { value: '100' },
     };
+  // any: the vm sandbox fills this in
   const state: Record<string, any> = {
     B: T.Boards,
     boards: [a, b],
@@ -105,11 +107,12 @@ test('Closing or reopening the CAD dialog cancels pending panel exports without 
     );
   for (const cancel of ['closed', 'reopened']) {
     let resume: () => void;
-    const elements = new Map<string, Record<string, any>>(),
+    const elements = new Map<string, { checked: boolean; disabled: boolean; textContent: string }>(),
       el = (id: string) => {
         if (!elements.has(id)) elements.set(id, { checked: false, disabled: false, textContent: '' });
         return elements.get(id);
       };
+    // any: the vm sandbox fills this in
     const state: Record<string, any> = {
       structuredClone,
       exportGeneration: 0,

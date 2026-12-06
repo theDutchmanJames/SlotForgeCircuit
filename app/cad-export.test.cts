@@ -51,7 +51,7 @@ test('SVG preview respects appearance and malformed appearance is rejected', () 
   assert.match(C.preview(model), /stroke="#000000"/);
   assert.match(C.preview(model, 'layers'), /stroke="#2563a5"/);
   assert.match(C.preview(model), /vector-effect="non-scaling-stroke"/);
-  // Deliberately malformed appearances.
+  // any: deliberately malformed appearances, to test the validator
   for (const bad of ['white', '', null, {}, '<script>'] as any[])
     assert.throws(() => C.serializeSVG(model, false, 1, bad), /SVG appearance/);
   assert.equal(C.svg(circular(), undefined, 1, 'layers'), C.serializeSVG(model, false, 1, 'layers'));
@@ -458,7 +458,7 @@ test('Compact SVG chooses a reversible standard scale within its page bounds in 
 
 test('Invalid SVG scales fail explicitly instead of producing incorrect physical dimensions', () => {
   const model = C.build(circular());
-  // Deliberately malformed scales.
+  // any: deliberately malformed scales, to test the validator
   for (const value of [0, -1, NaN, Infinity, 10001, '50', '1:50', null, {}] as any[])
     assert.throws(() => C.svgSize(model, value), /SVG scale/);
   assert.throws(() => C.svg(circular(), only, 0), /SVG scale/);
@@ -483,6 +483,7 @@ const dxfMetadata = (text: string) => {
 };
 test('The oval exports one routed profile copied from its definition, and no heights', () => {
   const layout = example('closed-routed-oval'),
+    // any: definitions from a JSON fixture file
     spec = Object.values<any>(layout.definitions).find(d => d.parameters.routed).parameters.routed,
     meta = svgMetadata(C.svg(layout, only));
   assert.equal(meta.format, 'slotforge.cad');

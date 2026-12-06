@@ -2,7 +2,7 @@ import * as F from './core.ts';
 import * as I from './integration.ts';
 
 /** Everything the exports need from a layout: the prepared layout, pieces, routes, inventory and totals. */
-function build(raw: any) {
+function build(raw: unknown) {
   const layout = I.prepare(raw),
     clean = F.validateLayout(layout),
     pieces = clean.pieces,
@@ -57,8 +57,8 @@ export type TrackExportModel = ReturnType<typeof build>;
 /** The track to export: 'current' (the open track) or 'saved:<id>' (a Track Library design). */
 async function resolveSource(
   choice: string,
-  current: () => any,
-  getSaved: (id: string) => Promise<{ layout?: any } | null | undefined>
+  current: () => unknown,
+  getSaved: (id: string) => Promise<{ layout?: unknown } | null | undefined>
 ): Promise<TrackExportModel> {
   if (choice === 'current') return build(current());
   if (typeof choice === 'string' && choice.startsWith('saved:') && choice.length > 6) {
@@ -72,7 +72,7 @@ function filename(title: string): string {
   return (title || 'Track').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').slice(0, 90) || 'Track';
 }
 function portableJSON(
-  raw: any,
+  raw: unknown,
   maxBytes = 5 * 1024 * 1024
 ): { text: string; bytes: number; geometryIncluded: boolean } {
   if (!Number.isInteger(maxBytes) || maxBytes < 1) throw Error('Invalid JSON export size limit.');

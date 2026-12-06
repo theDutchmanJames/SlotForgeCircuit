@@ -1210,7 +1210,7 @@ function init(h: FreeFormEditorHost) {
     act(() => {
       const ids = new Set(selectedIds.length ? selectedIds : [selected]);
       if (model.nodes.some(n => ids.has(n.id) && n.locked)) throw Error('Unlock selected points before deleting them.');
-      const affected = new Set<any>();
+      const affected = new Set<string>();
       model.nodes.forEach((n, i) => {
         if (ids.has(n.id)) {
           affected.add(n.id);
@@ -1713,9 +1713,9 @@ function init(h: FreeFormEditorHost) {
   // drawer at the bottom with the current step's few controls. The drawer drives the same fields
   // and buttons as the settings panel, which stays one click away (All settings).
   // key: what the guide last drew, so it only redraws when something it shows has changed.
-  var guide: { step: string | null; visited: Set<any>; steps: string[][]; key?: string } = {
+  var guide: { step: string | null; visited: Set<string>; steps: string[][]; key?: string } = {
     step: null,
-    visited: new Set<any>(),
+    visited: new Set<string>(),
     steps: [
       ['draw', 'Draw the line'],
       ['close', 'Close the loop'],
@@ -2041,7 +2041,9 @@ function init(h: FreeFormEditorHost) {
     };
   // Undo history: the last steps in words; choosing one undoes back to before it.
   function describeStep(a: string, b: string) {
-    let x: any, y: any;
+    // Two of this editor's own undo snapshots (snapshot() above).
+    type Snapshot = { model?: FreeformModel; table?: unknown; profile?: unknown; name?: string; planning?: unknown };
+    let x: Snapshot, y: Snapshot;
     try {
       x = JSON.parse(a);
       y = JSON.parse(b);

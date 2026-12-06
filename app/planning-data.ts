@@ -30,6 +30,7 @@ export interface PlanningData {
 }
 const finite = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max,
   point = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(v => finite(v, -1000000, 1000000));
+// any: untrusted saved or imported planning data, checked here
 function validate(raw?: any): PlanningData {
   if (raw == null) return { version: 1, measurements: [], owned: {} };
   if (
@@ -41,7 +42,8 @@ function validate(raw?: any): PlanningData {
     throw Error('Unsupported planning tools data.');
   if (!Array.isArray(raw.measurements) || raw.measurements.length > 100)
     throw Error('At most 100 measurements are supported.');
-  const ids = new Set<any>(),
+  const ids = new Set<string>(),
+    // any: one untrusted measurement from the planning data, checked here
     measurements: Measurement[] = raw.measurements.map((m: any): Measurement => {
       if (
         !m ||
@@ -134,6 +136,7 @@ function snapshotText(value: unknown): string {
     return token;
   });
 }
+// any: JSON.parse of an undo snapshot; each caller checks the state it restores
 function snapshotValue(text: string): any {
   return JSON.parse(text, (key, v) =>
     key === 'image' && typeof v === 'string' && pictures.has(v) ? pictures.get(v) : v

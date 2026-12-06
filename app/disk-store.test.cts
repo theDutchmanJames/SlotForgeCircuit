@@ -49,7 +49,10 @@ test('Stale saves from another window are rejected without replacing newer work'
     a = await s.putCurrent(raw, null),
     other = await new DiskStore(s.directory).init();
   await s.putCurrent({ ...raw, title: 'Newer work' }, a.revision);
-  await assert.rejects(other.putCurrent({ ...raw, title: 'Old window' }, a.revision), (e: any) => e.status === 409);
+  await assert.rejects(
+    other.putCurrent({ ...raw, title: 'Old window' }, a.revision),
+    (e: { status?: number }) => e.status === 409
+  );
   assert.equal((await s.current()).data.title, 'Newer work');
 });
 test('Separate server processes share a write lock and cannot both overwrite one revision', async t => {
@@ -85,7 +88,7 @@ test('An unreadable workspace is retained and never reset to an empty library', 
 test('Deleted tracks stay recoverable in disk trash and stale deletes reject', async t => {
   const s = await store(t),
     saved = await s.putDesign(await fixture(), null);
-  await assert.rejects(s.remove(saved.id, 'wrong'), (e: any) => e.status === 409);
+  await assert.rejects(s.remove(saved.id, 'wrong'), (e: { status?: number }) => e.status === 409);
   await s.remove(saved.id, saved.revision);
   assert.equal((await s.list()).length, 0);
   assert.equal((await s.read()).trash[0].layout.title, saved.layout.title);
@@ -179,7 +182,10 @@ test('Autosave retains the editor library baseline through restart without leaki
   await assert.rejects(s.putCurrent(raw, current.revision, { ...source, id: 'wrong' }), /revision/);
   assert.deepEqual((await s.current()).librarySource, source);
   const latest = await s.putDesign({ ...raw, title: 'Other window' }, named.revision);
-  await assert.rejects(s.putDesign({ ...raw, title: 'Stale edits' }, source.revision), (e: any) => e.status === 409);
+  await assert.rejects(
+    s.putDesign({ ...raw, title: 'Stale edits' }, source.revision),
+    (e: { status?: number }) => e.status === 409
+  );
   assert.equal((await s.get(named.id)).revision, latest.revision);
 });
 test('Workspace import preserves a maximum-length name when identity collisions require a new copy', async t => {
@@ -194,7 +200,7 @@ test('Workspace import preserves a maximum-length name when identity collisions 
     designs: [changed],
     customLibrary: CP.serialize(CP.empty()),
   });
-  const rows: Record<string, any>[] = await s.list();
+  const rows: import('./legacy-disk-store.cts').DesignRecord[] = await s.list();
   assert.equal(rows.length, 2);
   assert.equal(rows.find(r => r.id !== raw.design.id)!.layout.title, 'Y'.repeat(89) + ' (imported)');
 });
@@ -210,7 +216,7 @@ test('A fresh partial lock is retained while its writer may still be starting', 
   const s = await store(t),
     file = path.join(s.directory, '.write-lock');
   await fs.writeFile(file, '');
-  await assert.rejects(s.lock(), (e: any) => e.status === 409);
+  await assert.rejects(s.lock(), (e: { status?: number }) => e.status === 409);
   assert.equal(await fs.readFile(file, 'utf8'), '');
 });
 

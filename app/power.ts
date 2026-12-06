@@ -22,6 +22,7 @@ function empty(): SF.PowerData {
 }
 // Validates saved power data; anything unknown is refused, like the other workspace parts.
 
+// any: untrusted saved power tap data, checked here
 function settings(raw: any): SF.PowerData {
   if (raw === undefined || raw === null) return empty();
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.version !== 1)
@@ -84,7 +85,7 @@ function settings(raw: any): SF.PowerData {
 }
 // Drops feeds and readings for pieces that are no longer on the track.
 
-function prune(raw: any, pieceIds: Iterable<string>): SF.PowerData {
+function prune(raw: unknown, pieceIds: Iterable<string>): SF.PowerData {
   const s = settings(raw),
     has = new Set(pieceIds),
     out: SF.PowerData = {
@@ -131,7 +132,7 @@ function rules(s: SF.PowerData, k: SF.PowerKind | null): SF.PowerRules {
 
 // Marks or unmarks a piece.
 
-function mark(raw: any, pieceId: string, role: SF.PowerRole): SF.PowerData {
+function mark(raw: unknown, pieceId: string, role: SF.PowerRole): SF.PowerData {
   const s = settings(raw),
     out = { ...s, taps: s.taps.filter(t => t !== pieceId) };
   if (s.base === pieceId) out.base = null;
@@ -152,7 +153,7 @@ function analyse(
   net: Pick<RouteNetwork, 'closed' | 'routes'> | null,
   items: SF.PlacedPiece[],
   defs: SF.Definitions,
-  raw: any
+  raw: unknown
 ): SF.PowerAnalysis {
   const s = settings(raw),
     k = kind(items, defs),
@@ -298,7 +299,7 @@ export interface PowerLaneResult {
   base: number | null;
   rows: { stretch: SF.PowerStretch; volts: number | null; drop: number | null; ok: boolean | null }[];
 }
-function results(analysis: SF.PowerAnalysis, raw: any): PowerLaneResult[] {
+function results(analysis: SF.PowerAnalysis, raw: unknown): PowerLaneResult[] {
   const s = settings(raw),
     out: PowerLaneResult[] = [];
   for (const lane of analysis.lanes || []) {
@@ -313,7 +314,7 @@ function results(analysis: SF.PowerAnalysis, raw: any): PowerLaneResult[] {
   return out;
 }
 /** The power data with one reading set, or cleared when value is null; pointId is 'base' or a piece id. */
-function reading(raw: any, laneId: string, pointId: string, value: number | null): SF.PowerData {
+function reading(raw: unknown, laneId: string, pointId: string, value: number | null): SF.PowerData {
   const s = settings(raw),
     readings = structuredClone(s.readings || {}),
     lane = (readings[laneId] ||= {});

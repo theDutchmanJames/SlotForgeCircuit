@@ -20,7 +20,7 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-smoke-'));
 const result = path.join(work, 'result.json');
 const data = path.join(work, 'SlotForge Circuit Data');
 const args = process.argv[2] ? [`--portable-data-dir=${data}`] : [root, `--portable-data-dir=${data}`];
-const env: Record<string, any> = { ...process.env, SLOTFORGE_DESKTOP_SMOKE: result };
+const env: NodeJS.ProcessEnv = { ...process.env, SLOTFORGE_DESKTOP_SMOKE: result };
 delete env.ELECTRON_RUN_AS_NODE;
 
 const run = spawnSync(target, args, { env, timeout: 90000, stdio: 'inherit' });

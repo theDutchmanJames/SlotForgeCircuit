@@ -11,13 +11,16 @@ const code = require('./test-source.cts').appSource('app.ts'),
   plan = { type: 'straight', lengthMm: 360, widthMm: 200 };
 // source: a partial definition, as the reference dialog has it before placing
 function harness(
-  source: any,
+  source: Partial<SF.PieceDefinition> & { id: string },
   { editing = false, load = async () => ({}) }: { editing?: boolean; load?: () => Promise<unknown> } = {}
 ) {
-  const fields = new Map<string, Record<string, any>>(),
+  const fields = new Map<
+      string,
+      { value: string | number; disabled: boolean; open: boolean; textContent: string; close(): void }
+    >(),
     added: SF.PieceDefinition[] = [],
     messages: string[] = [],
-    placed = F.pose(source),
+    placed = F.pose(source as SF.PieceDefinition),
     items = editing ? [placed] : [],
     stats = { checkpoints: 0, refreshes: 0, captures: 0 };
   const field = (id: string) => {
@@ -33,6 +36,7 @@ function harness(
       });
     return fields.get(id);
   };
+  // any: the vm sandbox fills this in
   const context: Record<string, any> = {
     F,
     I,

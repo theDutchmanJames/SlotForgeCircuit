@@ -131,7 +131,7 @@ function error(message: string, status = 400) {
   e.status = status;
   return e;
 }
-function cleanLayout(raw: any): SavedLayout {
+function cleanLayout(raw: unknown): SavedLayout {
   if (Buffer.byteLength(JSON.stringify(raw)) > 5 * 1024 * 1024) throw error('A layout exceeds the 5 MiB limit.');
   return I.prepare(raw, undefined, false);
 }
@@ -151,6 +151,7 @@ function layoutSignature(value: SavedLayout) {
 function packSignature(value: ReturnType<typeof CP.exportPack>) {
   return I.hash(I.canonical({ ...value, pieces: value.pieces.map(({ id, ...rest }) => rest) }));
 }
+// any: the workspace file read from disk (saved storage), checked here
 function validate(state: any): WorkspaceState {
   if (
     state?.format !== 'slotforge.disk-workspace' ||
@@ -387,7 +388,7 @@ class DiskStore {
     if (!r) throw error('This track is no longer in the library.', 404);
     return clone(r);
   }
-  async putCurrent(raw: any, expected: string | null, librarySource: any = null) {
+  async putCurrent(raw: unknown, expected: string | null, librarySource: unknown = null) {
     const data = cleanLayout(raw),
       source = DL.validateSource(librarySource, data.design.id);
     return this.mutate(s => {
@@ -406,7 +407,7 @@ class DiskStore {
       });
     });
   }
-  async putPacks(raw: any, expected: string | null) {
+  async putPacks(raw: unknown, expected: string | null) {
     const data = CP.serialize(CP.read(raw));
     return this.mutate(s => {
       if (s.packs && I.canonical(s.packs.data) === I.canonical(data)) return { [NO_WRITE]: true, value: s.packs };
@@ -414,7 +415,7 @@ class DiskStore {
       return (s.packs = { revision: revision(), updatedAt: new Date().toISOString(), data });
     });
   }
-  async putDesign(raw: any, expected: string | null) {
+  async putDesign(raw: unknown, expected: string | null) {
     const layout = cleanLayout(raw),
       id = layout.design.id;
     return this.mutate(s => {
@@ -448,6 +449,7 @@ class DiskStore {
       designs: s.designs.map(r => r.layout),
     };
   }
+  // any: an untrusted workspace-transfer file sent by the page, checked here
   async importBundle(raw: any): Promise<ImportResult> {
     if (
       raw?.format !== 'slotforge.workspace-transfer' ||

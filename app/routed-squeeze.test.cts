@@ -386,7 +386,7 @@ test('Smooth apex round trips through layouts and packs, and negotiates draft.7 
   assert.deepEqual(again.pieces[0].parameters.squeeze, d.parameters.squeeze);
   const legacy = section();
   assert.equal(I.prepare(raw(legacy)).integration.contractVersion, '1.0.0-draft.6');
-  assert.equal(legacy.parameters.squeeze.version, 1);
+  assert.equal(legacy.parameters.squeeze!.version, 1);
   const reset = R.shapeOf(d.parameters);
   delete reset.squeeze;
   const plain = R.definition(d.parameters.routed, reset);
@@ -403,7 +403,7 @@ test('Smooth apex rejects unsupported shapes and ambiguous transition metadata',
     { anchorLane: 5 },
   ]) {
     const bad = structuredClone(d);
-    Object.assign(bad.parameters.squeeze, change);
+    Object.assign(bad.parameters.squeeze!, change);
     assert.throws(() => F.validateDefinition(bad));
   }
 });

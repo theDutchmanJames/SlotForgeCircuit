@@ -15,7 +15,7 @@ let say: (text: string, error?: boolean) => void = (): void => {};
 let loading: Promise<unknown> | null = null;
 let app = 'Circuit'; // the app's name in the words below
 let kept = 'your tracks stay where they are'; // what an update keeps
-const dismissed = new Set<any>(); // versions closed this session (they come back at the next start)
+const dismissed = new Set<string | undefined>(); // versions closed this session (they come back at the next start)
 
 // props: element properties (className, textContent, onclick …).
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -38,7 +38,7 @@ const mb = (bytes: number) =>
 async function call<T = UpdateStatus>(action: string, payload?: Record<string, unknown>): Promise<T> {
   const answer = await desktop!.updateCheck(action, payload);
   if (!answer || answer.error) throw Error(answer?.error || 'The update check is not available.');
-  return answer.value;
+  return answer.value as T;
 }
 
 async function load() {

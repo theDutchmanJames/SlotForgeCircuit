@@ -148,6 +148,7 @@ test('Board dimensions, IDs, locks, unknown metadata and count validate strictly
     b => (b.name = '<'.repeat(81)),
     b => (b.locked = 1),
     b => (b.angle = 10),
+    // any: deliberately invalid edits, to test the validator
   ] satisfies ((b: Record<string, any>) => unknown)[]) {
     const bad = structuredClone(g);
     change(bad.shape!.boards![0]);

@@ -24,7 +24,8 @@ const fixtures = ['01-closed-oval', '02-reflected-oval', '03-open-layout', '04-l
 );
 const canon = I.canonical;
 
-// What sqlite-store.cts (untyped) answers, reduced to the fields these checks read.
+// What sqlite-store.cts answers, reduced to the fields these checks read.
+// any: records read back from the SQLite file
 type Row = Record<string, any>;
 type CurveFamily = import('./custom-packs.ts').CurveFamily;
 interface WorkspaceRead {
@@ -53,6 +54,7 @@ async function sequence(seed: number, steps: number) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-sequence-')),
     rnd = random(seed),
     pick = <T,>(list: T[]): T => list[Math.floor(rnd() * list.length)],
+    // any: what the store reads back from the SQLite file, by method name
     call = (method: string, ...args: unknown[]): Promise<any> => store.run(dir, method, args),
     log: string[] = [];
   // What the user should see: tracks by id (revision, title, star) and the Bin's entries.

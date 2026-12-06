@@ -72,13 +72,13 @@ if (extra > 0) {
 } else start();
 
 function start() {
-  const env: Record<string, any> = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     SLOTFORGE_UI_TESTS: result,
     SLOTFORGE_MONKEY: '1',
     SLOTFORGE_MONKEY_MINUTES: String(minutes),
   };
-  if (arg('seed')) env.SLOTFORGE_MONKEY_SEED = arg('seed');
+  if (arg('seed')) env.SLOTFORGE_MONKEY_SEED = arg('seed')!;
   delete env.ELECTRON_RUN_AS_NODE;
   console.log(`Random-click run for ${minutes} min in ${work} …`);
   const started = Date.now();

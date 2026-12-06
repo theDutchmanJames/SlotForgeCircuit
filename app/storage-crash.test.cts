@@ -22,6 +22,7 @@ const fixtures = ['01-closed-oval', '02-reflected-oval', '03-open-layout', '04-l
 
 // Child: save forever, printing the workspace revision after every save that returned.
 async function child(dir: string, mode: string) {
+  // any: what the store reads back from the SQLite file, by method name
   const call = (method: string, ...args: unknown[]): Promise<any> => store.run(dir, method, args);
   let n = 0;
   const say = async () => {

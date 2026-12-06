@@ -6,12 +6,12 @@ const test: typeof import('node:test') = require('node:test'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   os: typeof import('node:os') = require('node:os'),
-  { DiskStore } = require('./disk-store.cts'),
-  { createHandler } = require('./serve.cts');
+  { DiskStore }: import('./disk-store.cts').DiskStoreModule = require('./disk-store.cts'),
+  { createHandler }: import('./serve.cts').ServeModule = require('./serve.cts');
 async function setup(t: TestContext) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'slotforge-api-test-')),
     store = await new DiskStore(dir).init(),
-    options: Record<string, any> = { store, port: 0 },
+    options: import('./serve.cts').HandlerOptions = { store, port: 0 },
     server = http.createServer(createHandler(path.resolve(__dirname, '..'), options));
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
   options.port = (server.address() as AddressInfo).port;
@@ -61,7 +61,7 @@ test('API saves and reloads layout revisions, returning conflicts to stale clien
       .status,
     409
   );
-  assert.equal((await store.current()).data.title, data.title);
+  assert.equal((await store.current())!.data.title, data.title);
 });
 test('Data directory is not exposed as static files and encoded API paths are only identifiers', async t => {
   const { origin, request, session } = await setup(t);

@@ -122,7 +122,13 @@ function catalogueDefinition(d: SF.PieceDefinition, defs: SF.Definitions): SF.Pi
   Object.assign(defs, merged.definitions);
   return defs[merged.pieces[0].definitionId];
 }
-function replace(items: SF.PlacedPiece[], defs: SF.Definitions, id: string, replacement: any, end = 0) {
+function replace(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  id: string,
+  replacement: SF.PieceDefinition | null | undefined,
+  end = 0
+) {
   const old = items.find(p => p.id === id);
   if (!old) throw Error('Select a piece to replace.');
   editable(items, [id]);

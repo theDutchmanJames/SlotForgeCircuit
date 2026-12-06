@@ -15,7 +15,24 @@ import type { Harness, UiContext, UiReport } from './ui-tests.cts';
 const { BrowserWindow, dialog, shell }: typeof import('electron') = require('electron');
 
 /** What the page lists (CANDIDATES): plain data made in the page. */
+// any: plain data sent back by the page (IPC), read as the page made it
 type PageState = Record<string, any>;
+/** The run's counters and end checks (MonkeyReport.stats). */
+type MonkeyStats = {
+  steps: number;
+  clicks: number;
+  typed: number;
+  keys: number;
+  drags: number;
+  sections: number;
+  reloads: number;
+  resizes: number;
+  windows: number;
+  /** Set to 0 right after the counters are made. */
+  slowSteps: number;
+  tracksAtEnd?: number;
+  fonts?: string[];
+};
 
 function random(seed: number) {
   let s = seed >>> 0 || 1;
@@ -131,7 +148,7 @@ async function run(h: Harness, win: Window, context: UiContext = {}): Promise<Ui
     steps: { step: number; action: string; section?: string }[] = [],
     found: MonkeyFinding[] = [],
     seen = new Map<string, MonkeyFinding>(),
-    stats: Record<string, any> = {
+    stats = {
       steps: 0,
       clicks: 0,
       typed: 0,
@@ -141,7 +158,7 @@ async function run(h: Harness, win: Window, context: UiContext = {}): Promise<Ui
       reloads: 0,
       resizes: 0,
       windows: 0,
-    };
+    } as MonkeyStats;
   let action = ''; // the step in progress, so a problem can name what was happening
   const recent = () => steps.slice(-10).map(s => s.step + ' ' + s.action);
   // One entry per distinct problem, counted, with the steps that led to the first one.
@@ -413,10 +430,10 @@ async function run(h: Harness, win: Window, context: UiContext = {}): Promise<Ui
     const tracks = await h.js(`return (await DesignLibrary.summaries()).length;`);
     stats.tracksAtEnd = tracks;
     // After a reload every web font must still load (or not be needed yet), never fail.
-    stats.fonts = await h.js(
+    stats.fonts = (await h.js(
       `await Promise.all([...document.fonts].map(f => f.load().catch(() => null)));
        return [...document.fonts].map(f => f.family.replace(/"/g, '') + ' ' + f.weight + ' ' + f.style + ': ' + f.status);`
-    );
+    )) as string[];
     for (const font of stats.fonts) if (!font.endsWith(': loaded')) report('font', 'A web font did not load: ' + font);
   } catch (e) {
     report('crash', 'After the run the library did not open: ' + (e as Error).message);
@@ -442,7 +459,7 @@ export type MonkeyFinding = {
 export type MonkeyReport = {
   seed?: number;
   minutes?: number;
-  stats: Record<string, any>;
+  stats: Partial<MonkeyStats>;
   found: MonkeyFinding[];
   partial?: boolean;
   recent?: string[];

@@ -26,7 +26,7 @@ const spread = (shape = 'apex', anchorLane: string | number = 'centre') => ({
   ...(shape === 'hold' ? { transitionMm: 500 } : {}),
 });
 function section(
-  z: Record<string, any> = spread(),
+  z: Record<string, unknown> = spread(),
   points = [
     [0, 0],
     [300, 0],
@@ -181,7 +181,7 @@ test('Existing centre-anchored corner spreads keep their saved geometry on impor
     d = section(spread(), points, s),
     out = I.prepare(raw(d)),
     imported = I.importLayout(out);
-  assert.equal(imported.definitions[d.id].parameters.squeeze.anchorLane, 'centre');
+  assert.equal(imported.definitions[d.id].parameters.squeeze!.anchorLane, 'centre');
   assert.deepEqual(imported.definitions[d.id].geometry.lanePaths, d.geometry.lanePaths);
 });
 test('Spread validates direction, bounds, shapes, metadata and unsafe geometry without loosening legacy squeeze rules', () => {

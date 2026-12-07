@@ -1,8 +1,6 @@
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
-  fs: typeof import('node:fs') = require('node:fs'),
   vm: typeof import('node:vm') = require('node:vm'),
-  path: typeof import('node:path') = require('node:path'),
   F: typeof import('./core.ts') = require('./core.ts'),
   R = F.Routed,
   I: typeof import('./integration.ts') = require('./integration.ts'),
@@ -629,57 +627,6 @@ test('Closing preview locks endpoints and directions while keeping the handles e
   e.api.open(shape, R.settings(), false);
   assert.equal(e.controls.endX.readOnly, false);
   assert.match(e.nodes.get('routed-handle-help').textContent, /square moves/);
-});
-test('The Track Pack Library reads disk packs without depending on browser storage', async () => {
-  class Element {
-    declare textContent: string;
-    declare children: Element[];
-    constructor() {
-      this.children = [];
-      this.textContent = '';
-    }
-    append(...v: Element[]) {
-      this.children.push(...v);
-    }
-    replaceChildren(...v: Element[]) {
-      this.children = v;
-    }
-  }
-  const host = new Element(),
-    events: Record<string, () => void> = {},
-    workspace = {
-      disk: true,
-      error: '',
-      init: async () => {},
-      packs: {
-        format: 'slotforge.custom-library',
-        version: 2,
-        packs: [{ id: 'custom-pack-routed', name: 'Disk routed sections', inLibrary: true, pieces: [{}] }],
-      },
-    },
-    context = {
-      window: { LocalWorkspace: workspace, addEventListener: (k: string, v: unknown) => (events[k] = v as () => void) },
-      document: { getElementById: () => host, createElement: () => new Element() },
-      localStorage: {
-        getItem: () => {
-          throw Error('Browser storage blocked');
-        },
-      },
-      encodeURIComponent,
-      JSON,
-      Promise,
-    };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../track-packs/custom-library.js'), 'utf8'), context);
-  await new Promise(setImmediate);
-  assert.equal(host.children[0].children[0].textContent, 'Disk routed sections');
-  workspace.packs.version = 3;
-  events.focus();
-  await new Promise(setImmediate);
-  assert.equal(host.children[0].children[0].textContent, 'Disk routed sections');
-  workspace.error = 'Disk unavailable';
-  events.focus();
-  await new Promise(setImmediate);
-  assert.match(host.children[0].textContent, /could not be read/);
 });
 test('Changing a direction rotates its handle while preserving handle length', () => {
   const e = editor(),

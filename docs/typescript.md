@@ -13,7 +13,7 @@ each stage.
 | 5b    | `strictNullChecks` and the rest of `strict`                   | done  |
 
 Every source file is TypeScript now. The only JavaScript left is generated or third-party: `app/catalogue.js` (pack
-data), `track-packs/custom-library.js` (data), `app/vendor/` (jsPDF and fonts) and the build output.
+data), `app/vendor/` (jsPDF and fonts) and the build output.
 
 ## How the app is put together now
 
@@ -67,10 +67,10 @@ This runs the TypeScript compiler (`tsc -p tsconfig.json`) in check-only mode; n
   hand-off, every test and every script. Types follow the imports, so each file sees the real types of the modules it
   uses. The other SlotForge apps keep their tests and scripts in a `tsconfig.tools.json`; Circuit doesn't need one,
   because its tests import the page modules (which need the DOM types) and run under the same settings.
-- **The two JavaScript files that stay are checked too** (`checkJs`): `app/catalogue.js`, the pack data
-  `app/build-data.cts` generates, which stays a plain script so the page also opens from disk; and
-  `track-packs/custom-library.js`, a plain page script that no page loads any more (only a test runs it).
-  `app/vendor/` (jsPDF and its fonts) is third-party and not checked.
+- **The one JavaScript file that stays is checked too** (`checkJs`): `app/catalogue.js`, the pack data
+  `app/build-data.cts` generates, which stays a plain script so the page also opens from disk. `app/vendor/` (jsPDF
+  and its fonts) is third-party and not checked. (`track-packs/custom-library.js`, an old page script no page loaded
+  any more, was removed.)
 - **Only erasable TypeScript** (`erasableSyntaxOnly`): types, interfaces, `as`, `satisfies`. No enums, no namespaces
   with code, no parameter properties: those would need a compiler, and Node only strips types.
 - Shared data shapes are in `app/types.d.ts`, in the `SF` namespace: placed piece, piece definition, parameters and

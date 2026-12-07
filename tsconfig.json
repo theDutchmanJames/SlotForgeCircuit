@@ -32,8 +32,7 @@
     "integration/slotforge-timing/*.ts",
     "integration/slotforge-timing/*.cts",
     "designs/*.cts",
-    "app/catalogue.js",
-    "track-packs/custom-library.js"
+    "app/catalogue.js"
   ],
   "exclude": ["app/vendor", "node_modules", "dist"]
 }

@@ -325,6 +325,8 @@ function init(h: RoutedEditorHost) {
     }
     const { material, issues } = lastReport;
     document.body.dataset.routedCatalogue = String(chosen);
+    // The redesign preview leads with the start choices while nothing is placed.
+    $('routed-view').dataset.empty = String(!material.sections);
     $('measurement-note').textContent = has
       ? 'Routed dimensions are user-entered. Piece outlines and tabletop routing footprints have separate clearance checks; vehicle clearance and heights still need checking.'
       : 'Lengths use nominal or user-entered geometry. Footprint is an approximate bounding box; overlap and clearance are not checked.';

@@ -6753,6 +6753,12 @@ interface SelectDrag {
       sdSwitch('sd-ff-snap', 'FreeForm snaps to 10 mm', $('ff-snap')?.getAttribute('aria-pressed') === 'true', on => {
         if ($('ff-snap') && ($('ff-snap').getAttribute('aria-pressed') === 'true') !== on) $('ff-snap').click();
       }),
+      sdSwitch('sd-new-look', 'New look (preview)', document.documentElement.dataset.look === 'new', on => {
+        document.documentElement.dataset.look = on ? 'new' : 'classic';
+        try {
+          localStorage.setItem('slotforge.look', on ? 'new' : 'classic');
+        } catch {}
+      }),
       sdSwitch('sd-welcome', 'Welcome window at start', !sdWelcomeSeen(), on => {
         try {
           if (on) localStorage.removeItem('slotforge.welcome.v1');

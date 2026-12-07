@@ -29,6 +29,12 @@ interface ThemeControls {
   } catch {
     storageOK = false;
   }
+  // Redesign preview (app/redesign.css): on unless this browser chose the classic look.
+  try {
+    root.dataset.look = localStorage.getItem('slotforge.look') === 'classic' ? 'classic' : 'new';
+  } catch {
+    root.dataset.look = 'new';
+  }
   if (fileMode) {
     const incoming = T.fromURL(new URL(location.href));
     if (incoming) {

@@ -325,7 +325,7 @@ function init(h: RoutedEditorHost) {
     }
     const { material, issues } = lastReport;
     document.body.dataset.routedCatalogue = String(chosen);
-    // The redesign preview leads with the start choices while nothing is placed.
+    // Routed Wood leads with the start choices while nothing is placed (circuit.css, Look).
     $('routed-view').dataset.empty = String(!material.sections);
     $('measurement-note').textContent = has
       ? 'Routed dimensions are user-entered. Piece outlines and tabletop routing footprints have separate clearance checks; vehicle clearance and heights still need checking.'
@@ -729,8 +729,9 @@ function init(h: RoutedEditorHost) {
     }
   }
   $('routed-profile-form').oninput = profilePreview;
-  $('routed-profile-form').onsubmit = e => {
-    e.preventDefault();
+  // The profile applies as you go: each finished change (leaving a field, a choice, a starting
+  // profile) is one step that Undo takes back. Typing only redraws the preview.
+  function applyProfile() {
     try {
       const model = h.get(),
         s = read(),
@@ -747,6 +748,7 @@ function init(h: RoutedEditorHost) {
             byDefinition.set(old.id, F.validateDefinition(R.definition(s, shape, 'routed:' + F.uid(), old.name)));
           replacements.set(p.id, byDefinition.get(old.id)!);
         }
+      if (!replacements.size && JSON.stringify(s) === JSON.stringify(model.routed.settings)) return;
       // No selection (null) works as no anchor, the same as undefined.
       const result = replacements.size
         ? C.reflow(model.items, model.defs, replacements, model.selected!)
@@ -755,12 +757,20 @@ function init(h: RoutedEditorHost) {
       h.message(
         replacements.size
           ? 'Updated routed sections. Check closure and table fit after changing dimensions.'
-          : 'Routed defaults saved for new sections.'
+          : 'Routed profile updated for new sections. Undo takes it back.'
       );
     } catch (error) {
       $('routed-profile-error').textContent = (error as Error).message;
     }
+  }
+  $('routed-profile-form').onsubmit = e => {
+    e.preventDefault();
+    if ($('routed-profile-form').checkValidity()) applyProfile();
   };
+  // checkValidity unfolds a folded group that holds a wrong value (routed-bench.ts).
+  $('routed-profile-form').addEventListener('change', () => {
+    if ($('routed-profile-form').checkValidity()) applyProfile();
+  });
   $('routed-section-form').oninput = e => {
     if ((e.target as HTMLInputElement).name === 'sectionName') autoName = false;
     sectionPreview();

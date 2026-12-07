@@ -327,6 +327,7 @@ declare namespace SF {
     'routed-presets': SF.Tag<'div'>;
     'routed-profile-error': SF.Tag<'p'>;
     'routed-profile-form': SF.FormWith<Forms['routed-profile-form']>;
+    'routed-profile-live': SF.Tag<'p'>;
     'routed-profile-preview': SF.Tag<'div'>;
     'routed-return': SF.Tag<'button'>;
     'routed-save-fields': SF.Tag<'div'>;
@@ -362,6 +363,7 @@ declare namespace SF {
     'search-all': SF.Tag<'input'>;
     'selection': SF.Tag<'div'>;
     'selection-badge': SF.Tag<'span'>;
+    'selection-bar': SF.Tag<'div'>;
     'selection-box': SF.Tag<'rect'>;
     'selection-code': SF.Tag<'span'>;
     'selection-details': SF.Tag<'p'>;

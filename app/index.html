@@ -8,31 +8,9 @@
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="alternate icon" href="icon.ico" />
     <link rel="stylesheet" href="../designs/slotforge-reference.css" />
-    <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="table-designer.css" />
-    <link rel="stylesheet" href="pack-library.css" />
     <link rel="stylesheet" href="navigation.css" />
     <link rel="stylesheet" href="./theme.css" />
-    <link rel="stylesheet" href="routed.css" />
-    <link rel="stylesheet" href="freeform.css" />
-    <link rel="stylesheet" href="cad-export.css" />
-    <link rel="stylesheet" href="inspector.css" />
-    <link rel="stylesheet" href="piece-tools.css" />
-    <link rel="stylesheet" href="ui-extras.css" />
-    <link rel="stylesheet" href="update-window.css" />
-    <link rel="stylesheet" href="builder-layout.css" />
-    <link rel="stylesheet" href="freeform-layout.css" />
-    <link rel="stylesheet" href="library-garage.css" />
-    <link rel="stylesheet" href="print-shop.css" />
-    <link rel="stylesheet" href="pack-workbench.css" />
-    <link rel="stylesheet" href="settings-dashboard.css" />
-    <link rel="stylesheet" href="routed-bench.css" />
-    <link rel="stylesheet" href="builder-sidebars.css" />
-    <link rel="stylesheet" href="freeform-guide.css" />
-    <link rel="stylesheet" href="dialog-family.css" />
-    <link rel="stylesheet" href="power.css" />
-    <link rel="stylesheet" href="type.css" />
-    <link rel="stylesheet" href="redesign.css" />
+    <link rel="stylesheet" href="circuit.css" />
   </head>
   <body>
     <header class="sf-header">
@@ -79,13 +57,6 @@
         <a class="sf-settings-link sf-nav-link" data-section="settings" href="#settings" aria-label="Settings"
           ><span aria-hidden="true">⚙</span><span class="settings-label">Settings</span></a
         >
-        <div class="theme-switch" role="group" aria-label="Quick colour themes">
-          <button type="button" data-theme-choice="light" aria-pressed="false">
-            <span aria-hidden="true">☀</span> Light</button
-          ><button type="button" data-theme-choice="dark" aria-pressed="true">
-            <span aria-hidden="true">☾</span> Dark
-          </button>
-        </div>
         <span class="sf-version"></span>
       </div>
     </header>
@@ -99,44 +70,8 @@
         ><span id="track-facts" class="pb-facts" aria-live="polite"></span>
       </div>
       <span id="save-state" class="pb-state" role="status">Saved on this device</span>
-      <!-- The tools of the selection, in the Pit Board bar beside the name: quiet buttons in
-           named groups. Narrow windows show the pictures alone (the names stay as labels). -->
-      <div class="toolbar pb-tools" role="toolbar" aria-label="Edit the selection">
-        <div class="tool-group pb-grp">
-          <span class="pb-gl">Edit</span
-          ><button id="rotate" class="btn" title="Rotate 15° (R); Shift+R rotates back" aria-label="Rotate">
-            <span class="pb-ico" aria-hidden="true">↻</span><span class="pb-word">Rotate</span></button
-          ><label class="pb-step" title="How far Rotate and R turn the selection, in degrees"
-            ><span class="sr">Rotate by, in degrees</span
-            ><input id="rotate-step" type="number" min="0.1" max="180" step="any" value="15" inputmode="decimal" /><span
-              aria-hidden="true"
-              >°</span
-            ></label
-          ><button
-            id="mirror"
-            class="btn"
-            title="Reflect selection and remember for new pieces (M)"
-            aria-label="Mirror"
-          >
-            <span class="pb-ico" aria-hidden="true">⇄</span><span class="pb-word">Mirror</span></button
-          ><button id="duplicate" class="btn" title="Duplicate (Ctrl+D)" aria-label="Duplicate">
-            <span class="pb-ico" aria-hidden="true">⧉</span><span class="pb-word">Duplicate</span></button
-          ><button id="delete" class="btn square" title="Delete selected (Delete)" aria-label="Delete selected">
-            ×
-          </button>
-        </div>
-        <label class="layer-control pb-grp"
-          ><span class="pb-gl" aria-hidden="true">Order</span><span class="sr">Layer order</span
-          ><select
-            id="layer-order"
-            aria-label="Layer order"
-            title="Arrange selected pieces above or below other pieces"
-          >
-            <option value="">Layer order</option>
-            <option value="front">Bring to front</option>
-            <option value="back">Send to back</option>
-          </select></label
-        >
+      <!-- Snap and the Tools menu stay in the bar; the tools of the selection float over the canvas. -->
+      <div class="toolbar pb-tools" role="toolbar" aria-label="Builder tools">
         <button
           id="snap"
           title="Snap to compatible road ends and sides. Hold Shift while dragging to bypass snapping."
@@ -315,6 +250,49 @@
             ><span id="measurement-basis" class="pill subtle">Nominal dimensions · mm</span
             ><button id="space-guide-edit" class="btn small">＋ Space guide</button
             ><button id="space-guide-lock" class="btn small" hidden>Lock guide</button>
+          </div>
+          <!-- The tools of the selection: shown over the canvas while something is selected. -->
+          <div id="selection-bar" class="toolbar pb-tools selection-bar" role="toolbar" aria-label="Edit the selection">
+            <div class="tool-group pb-grp">
+              <span class="pb-gl">Edit</span
+              ><button id="rotate" class="btn" title="Rotate 15° (R); Shift+R rotates back" aria-label="Rotate">
+                <span class="pb-ico" aria-hidden="true">↻</span><span class="pb-word">Rotate</span></button
+              ><label class="pb-step" title="How far Rotate and R turn the selection, in degrees"
+                ><span class="sr">Rotate by, in degrees</span
+                ><input
+                  id="rotate-step"
+                  type="number"
+                  min="0.1"
+                  max="180"
+                  step="any"
+                  value="15"
+                  inputmode="decimal"
+                /><span aria-hidden="true">°</span></label
+              ><button
+                id="mirror"
+                class="btn"
+                title="Reflect selection and remember for new pieces (M)"
+                aria-label="Mirror"
+              >
+                <span class="pb-ico" aria-hidden="true">⇄</span><span class="pb-word">Mirror</span></button
+              ><button id="duplicate" class="btn" title="Duplicate (Ctrl+D)" aria-label="Duplicate">
+                <span class="pb-ico" aria-hidden="true">⧉</span><span class="pb-word">Duplicate</span></button
+              ><button id="delete" class="btn square" title="Delete selected (Delete)" aria-label="Delete selected">
+                ×
+              </button>
+            </div>
+            <label class="layer-control pb-grp"
+              ><span class="pb-gl" aria-hidden="true">Order</span><span class="sr">Layer order</span
+              ><select
+                id="layer-order"
+                aria-label="Layer order"
+                title="Arrange selected pieces above or below other pieces"
+              >
+                <option value="">Layer order</option>
+                <option value="front">Bring to front</option>
+                <option value="back">Send to back</option>
+              </select></label
+            >
           </div>
           <div class="canvas-bottom">
             <span>Drag to select · Shift-click to add · Space + drag to pan</span>
@@ -641,7 +619,9 @@
               ><input type="checkbox" id="routed-update-all" /> Also update the routed sections in this layout</label
             >
             <p id="routed-profile-error" class="error" role="alert"></p>
-            <button class="btn" type="submit">Apply routed profile</button>
+            <p id="routed-profile-live" class="fine rb-live">
+              Changes apply as you make them; Undo (Ctrl+Z) takes one back.
+            </p>
           </div>
         </form>
       </aside>

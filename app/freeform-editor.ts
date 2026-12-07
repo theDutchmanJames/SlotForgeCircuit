@@ -231,7 +231,7 @@ function init(h: FreeFormEditorHost) {
   dialog.id = 'freeform-dialog';
   // Pit Board (as in the Track Builder): the name and its facts, the checks, the drawing modes and
   // tools in one bar; Undo / Redo, Cancel and the one main answer on the right.
-  dialog.innerHTML = `<div class="ff-header pitboard"><div class="pb-name"><label class="title-label"><span class="track-name-label">FreeForm drawing · track name</span><input id="ff-name" maxlength="100" aria-label="Track name"></label><span id="ff-facts" class="pb-facts" aria-live="polite"></span></div><button type="button" id="ff-status" class="ff-checks-pill" aria-label="View track checks"></button><div class="toolbar pb-tools ff-toolbar" role="toolbar" aria-label="Drawing tools"><div class="ff-modes" role="group" aria-label="Drawing mode"><button type="button" id="ff-draw" title="Draw: click to add points, drag to bend (D)">Draw</button><button type="button" id="ff-edit" title="Edit: drag points and their handles (E)">Edit</button><button type="button" id="ff-insert" title="Insert: click the slot to add a point (I)">Insert</button></div><div class="pb-grp ff-shape"><span class="pb-gl">Shape</span><button class="btn" id="ff-close" title="Join the last point to the first">Close loop</button><button class="btn" id="ff-reopen" title="Open the loop to draw on">Reopen loop</button></div><button type="button" class="btn toggle" id="ff-snap" aria-pressed="false" title="Snap points to a 10 mm grid while drawing and dragging">Snap 10 mm</button></div><div class="spacer"></div><button class="btn ghost icon" id="ff-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button class="btn ghost icon" id="ff-redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><div class="menu-anchor"><button type="button" class="btn ghost icon" id="ff-history" title="Undo history" aria-label="Undo history" aria-haspopup="menu" aria-expanded="false" aria-controls="ff-history-menu">▾</button><div id="ff-history-menu" class="menu-popover undo-menu" role="menu" aria-labelledby="ff-history" hidden></div></div><button class="btn" id="ff-cancel">Cancel</button><button class="btn primary" id="ff-apply" title="Save the drawing and use it in the Track Builder">Use in builder</button></div>
+  dialog.innerHTML = `<div class="ff-header pitboard"><div class="pb-name"><label class="title-label"><span class="track-name-label">FreeForm drawing · track name</span><input id="ff-name" maxlength="100" aria-label="Track name"></label><span id="ff-facts" class="pb-facts" aria-live="polite"></span></div><button type="button" id="ff-status" class="ff-checks-pill" aria-label="View track checks"></button><div class="toolbar pb-tools ff-toolbar" role="toolbar" aria-label="Drawing tools"><div class="ff-modes" role="group" aria-label="Drawing mode"><button type="button" id="ff-draw" title="Draw: click to add points, drag to bend (D)">Draw</button><button type="button" id="ff-edit" title="Edit: drag points and their handles (E)">Edit</button><button type="button" id="ff-insert" title="Insert: click the slot to add a point (I)">Insert</button></div><div class="pb-grp ff-shape"><span class="pb-gl">Shape</span><button class="btn" id="ff-close" title="Join the last point to the first">Close loop</button><button class="btn" id="ff-reopen" title="Open the loop to draw on">Reopen loop</button></div><button type="button" class="btn toggle" id="ff-snap" aria-pressed="false" title="Snap points to a 10 mm grid while drawing and dragging">Snap 10 mm</button></div><div class="spacer"></div><button class="btn ghost icon" id="ff-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button class="btn ghost icon" id="ff-redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><div class="menu-anchor"><button type="button" class="btn ghost icon" id="ff-history" title="Undo history" aria-label="Undo history" aria-haspopup="menu" aria-expanded="false" aria-controls="ff-history-menu">▾</button><div id="ff-history-menu" class="menu-popover undo-menu" role="menu" aria-labelledby="ff-history" hidden></div></div><button class="btn" id="ff-cancel" title="Leave FreeForm and throw away this editing session">Discard drawing</button><button class="btn primary" id="ff-apply" title="Save the drawing and use it in the Track Builder">Use in builder</button></div>
  <p id="ff-context-note" class="fine" role="status" hidden></p>
  <div class="ff-body"><aside class="ff-settings" aria-label="FreeForm settings">
  <div class="ff-sidebar-heading">
@@ -295,7 +295,7 @@ function init(h: FreeFormEditorHost) {
  <h3>Table &amp; construction</h3><p class="fine">Set the space available for your circuit.</p><div class="form-grid"><label>Table length · mm<input id="ff-table-length" type="number" min="10" max="50000"></label><label>Table width · mm<input id="ff-table-width" type="number" min="10" max="50000"></label></div><div id="ff-table-shape"></div>
  <details><summary>Routing dimensions</summary><p class="fine">Set edge clearances, board and slot dimensions for your build.</p><div id="ff-profile" class="form-grid"></div><label class="field">Conductors<select id="ff-conductor"><option value="braid">Recessed braid</option><option value="tape">Surface copper tape</option></select></label></details><button class="btn ff-wide" id="ff-construction">Apply table &amp; routing settings</button>
  <details><summary>Bridge clearance</summary><div class="form-grid"><label>Deck thickness · mm<input id="ff-deck" type="number" min="0.1" max="500" step="any"></label><label>Required clearance · mm<input id="ff-clearance" type="number" min="0" max="1000" step="any"></label></div><p class="fine">Measured from the lower driving surface to the upper deck underside. Set point heights in Points.</p><button class="btn small" id="ff-elevation-settings">Apply clearance settings</button><p class="fine">Lengths are measured in plan view. Ramp shape and buildability are not checked.</p></details></section>
- <section id="ff-panel-checks" role="tabpanel" aria-labelledby="ff-tab-checks" tabindex="0" hidden><h3>Lane lengths</h3><div id="ff-lengths"></div><h3>Track checks</h3><p class="fine">Review your layout before using it in the builder.</p><p id="ff-check-summary" class="ff-context"></p><ul id="ff-issues" aria-live="polite"></ul><div id="ff-elevation" class="elevation-profile"></div><details><summary>Saving your drawing</summary><p class="fine">Save &amp; use in builder applies your drawing. Then choose Save to Track Library in the builder to keep it.</p><p class="fine">Your draft stays here while you visit other editor pages. Save before reloading or opening the Track Packs catalogue. Cancel discards this editing session.</p></details></section>
+ <section id="ff-panel-checks" role="tabpanel" aria-labelledby="ff-tab-checks" tabindex="0" hidden><h3>Lane lengths</h3><div id="ff-lengths"></div><h3>Track checks</h3><p class="fine">Review your layout before using it in the builder.</p><p id="ff-check-summary" class="ff-context"></p><ul id="ff-issues" aria-live="polite"></ul><div id="ff-elevation" class="elevation-profile"></div><details><summary>Saving your drawing</summary><p class="fine">Save &amp; use in builder applies your drawing. Then choose Save to Track Library in the builder to keep it.</p><p class="fine">Your draft stays here while you visit other editor pages. Save before reloading or opening the Track Packs catalogue. Discard drawing throws away this editing session.</p></details></section>
  </div><div class="ff-sidebar-footer"><p id="ff-error" class="error" role="alert"></p></div></aside>
  <div class="ff-stage"><svg id="ff-canvas" tabindex="0" aria-label="FreeForm canvas. Draw or edit anchors and their direction handles."><defs><pattern id="ff-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M 50 0 H 0 V 50" fill="none" stroke="var(--line)" stroke-width=".7"/></pattern></defs><rect id="ff-background" fill="url(#ff-grid)"/><g id="ff-scene"></g><path id="ff-ghost" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="8 5"/><g id="ff-nodes"></g></svg><div id="ff-start" class="ff-start-card" hidden><h3>Draw your first slot</h3><p data-condensed="true">Click the table to place points, drag while clicking to bend, and click the first point to close the loop. Or start from a shape.</p><div class="ff-start-actions"><button class="btn" id="ff-oval">Oval</button><button class="btn" id="ff-eight" title="A figure eight with a bridge over the crossing">Figure eight</button><button class="btn" id="ff-start-reference" title="Trace over a picture or plan of your table">Reference image…</button></div></div><div class="ff-canvas-bottom"><p id="ff-help">Click to add smooth points; drag to set direction handles. Click the first point or Close loop to finish. Space + drag pans; wheel zooms.</p><div class="zoom-controls ff-zoom"><button class="btn square" id="ff-zoom-out" aria-label="Zoom out">−</button><span id="ff-zoom-level">100%</span><button class="btn square" id="ff-zoom-in" aria-label="Zoom in">＋</button><button class="btn" id="ff-fit">Fit table</button><button class="btn" id="ff-fit-selection" title="Zoom to the selected points (F)" aria-label="Zoom to selection"><svg class="bl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button><button class="btn square" id="ff-canvas-only" title="Full canvas: hide the settings (H)" aria-label="Full canvas" aria-pressed="false"><svg class="bl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><button type="button" class="edge-tab edge-right" id="ff-show-settings" aria-label="Show the settings" title="Show the settings" hidden>‹</button></div></div>`;
   // Use the same folder shell as the Track Builder catalogue.
@@ -990,7 +990,7 @@ function init(h: FreeFormEditorHost) {
     note.hidden = !(changedBuilder && dirty);
     note.textContent =
       changedBuilder && dirty
-        ? 'The builder track has changed. Your unsaved FreeForm draft is kept here. Save it to replace the builder track, or Cancel and reopen FreeForm to edit the current track.'
+        ? 'The builder track has changed. Your unsaved FreeForm draft is kept here. Save it to replace the builder track, or Discard drawing and reopen FreeForm to edit the current track.'
         : '';
     if (editorActive && (!changedBuilder || dirty)) {
       updateView();
@@ -1709,9 +1709,9 @@ function init(h: FreeFormEditorHost) {
   };
   showSnap();
   // ---------------------------------------------------------------- The guided sketch
-  // Five steps along the top of the canvas (Draw · Close · Lanes · Heights · Check & use) and a
-  // drawer at the bottom with the current step's few controls. The drawer drives the same fields
-  // and buttons as the settings panel, which stays one click away (All settings).
+  // One guide strip along the top of the canvas: Back, the five steps (Draw · Close · Lanes ·
+  // Heights · Check & use), Next and All settings. A drawer at the bottom holds the current step's
+  // few controls; it drives the same fields and buttons as the settings panel (All settings).
   // key: what the guide last drew, so it only redraws when something it shows has changed.
   var guide: { step: string | null; visited: Set<string>; steps: string[][]; key?: string } = {
     step: null,
@@ -1726,8 +1726,11 @@ function init(h: FreeFormEditorHost) {
   };
   {
     const stage = dialog.querySelector('.ff-stage')!,
+      strip = document.createElement('div'),
       bar = document.createElement('div'),
       drawer = document.createElement('div');
+    strip.id = 'ff-guide';
+    strip.className = 'ff-guide';
     bar.id = 'ff-steps';
     bar.className = 'ff-steps';
     bar.setAttribute('role', 'tablist');
@@ -1748,14 +1751,25 @@ function init(h: FreeFormEditorHost) {
     drawer.id = 'ff-drawer';
     drawer.className = 'ff-drawer';
     drawer.setAttribute('role', 'tabpanel');
-    drawer.innerHTML = `
-        <div class="ffd-body" id="ffd-body"></div>
-        <div class="ffd-nav">
-          <button type="button" class="btn quiet" id="ffd-settings" title="Show every setting (H)">All settings</button>
-          <button type="button" class="btn" id="ffd-back">← Back</button>
-          <button type="button" class="btn ffd-next" id="ffd-next">Next →</button>
-        </div>`;
-    stage.append(bar, drawer);
+    drawer.innerHTML = '<div class="ffd-body" id="ffd-body"></div>';
+    const button = (id: string, cls: string, text: string, title?: string) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = id;
+      b.className = cls;
+      b.textContent = text;
+      if (title) b.title = title;
+      return b;
+    };
+    const back = button('ffd-back', 'btn quiet', '←', 'Back a step');
+    back.setAttribute('aria-label', 'Back a step');
+    strip.append(
+      back,
+      bar,
+      button('ffd-next', 'btn ffd-next', 'Next →'),
+      button('ffd-settings', 'btn quiet', 'All settings', 'Show every setting (H)')
+    );
+    stage.append(strip, drawer);
     bar.onclick = e => {
       const b = (e.target as Element).closest('[data-step]') as HTMLElement;
       if (b) goStep(b.dataset.step!);
@@ -1860,17 +1874,8 @@ function init(h: FreeFormEditorHost) {
                 ? model.nodes.length + (model.nodes.length === 1 ? ' point so far.' : ' points so far.')
                 : '')
       );
-      // Starting shapes are on the start card (and in Tools once there are points).
-      const snap = gButton(
-        'Snap 10 mm',
-        () => {
-          $('ff-snap').click();
-          render();
-        },
-        'btn ffd-toggle'
-      );
-      snap.setAttribute('aria-pressed', $('ff-snap').getAttribute('aria-pressed')!);
-      body.append(gField('Placing', snap));
+      // Starting shapes are on the start card (and in Tools once there are points). Snap is in
+      // the top bar.
     } else if (guide.step === 'close') {
       if (model.closed) {
         say('The loop is closed: ' + $('ff-facts').textContent + '.');

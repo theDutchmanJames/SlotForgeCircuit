@@ -766,17 +766,17 @@ test('Track Library: the bench, stars and chips, sort, rename, duplicate and the
   await h.resize(1440, 900);
 });
 
-test('the builder bar holds the tools, and the name field is as wide as the name', async h => {
+test('the builder bar holds snap and tools, the selection tools float over the canvas, and the name field is as wide as the name', async h => {
   await h.section('builder');
   await h.resize(1600, 900);
   const look = () =>
     h.js(`
       const bar = document.querySelector('.projectbar'), input = document.getElementById('track-name');
-      return { inBar: !!bar.querySelector('.pb-tools #rotate') && !document.querySelector('.workspace > .toolbar'),
+      return { inBar: !!bar.querySelector('.pb-tools #snap') && !!document.querySelector('.workspace #selection-bar #rotate'),
         width: input.getBoundingClientRect().width, overflow: bar.scrollWidth > bar.clientWidth + 1 };`);
   const name = await h.js(`return document.getElementById('track-name').value;`);
   let l = await look();
-  assert(l.inBar, 'the tools are not in the top bar');
+  assert(l.inBar, 'snap is not in the top bar, or the selection tools are not over the canvas');
   assert(!l.overflow, 'the top bar overflows at 1600 px');
   const short = l.width;
   await h.js(`document.getElementById('track-name').value = 'A much longer name for this circuit';`);
@@ -1394,10 +1394,10 @@ test('Routed Wood shows the profile panel beside the preview, without page scrol
       view = document.getElementById('routed-view');
     return { sideBySide: side.right <= main.left + 1 && Math.abs(side.top - main.top) < 2,
       pageScrolls: view.scrollHeight > view.clientHeight + 1,
-      applyVisible: (() => { const b = document.querySelector('#routed-profile-form button[type=submit]').getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; })() };`);
+      liveVisible: (() => { const b = document.getElementById('routed-profile-live').getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; })() };`);
   assert(layout.sideBySide, 'profile panel is not beside the preview');
   assert(!layout.pageScrolls, 'the whole Routed Wood page still scrolls');
-  assert(layout.applyVisible, 'Apply routed profile is not visible without scrolling');
+  assert(layout.liveVisible, 'the "changes apply as you make them" note is not visible without scrolling');
 });
 
 test('Routed Wood bench: starting profiles, a live cross-section, grouped fields and the build facts', async h => {
@@ -1410,15 +1410,21 @@ test('Routed Wood bench: starting profiles, a live cross-section, grouped fields
     tiles: document.querySelectorAll('#rb-start .rb-tile').length };`);
   assert(shape.groups.join() === 'Lanes,Slot,Conductors,Board', `groups ${shape.groups}`);
   assert(shape.tiles === 5, `${shape.tiles} start tiles`);
-  // Club 1:32 fills four lanes; the drawing and the summary follow before Apply.
+  // Club 1:32 fills four lanes and applies at once; Undo takes it back.
   await h.click('[data-preset="club"]');
   assert((await slots()) === 4, 'the cross-section does not show four slots');
   assert(/^4 lanes/.test(await h.text('[data-group="lanes"] .rb-summary')), 'the lanes summary did not follow');
+  await h.sleep(50);
   assert(
     await h.js(
-      `return document.querySelector('[data-preset="club"]').getAttribute('aria-pressed') === 'true' && !document.getElementById('rb-pending').hidden;`
+      `return document.querySelector('[data-preset="club"]').getAttribute('aria-pressed') === 'true' && document.getElementById('rb-pending').hidden;`
     ),
-    'Club is not marked, or Not applied yet is missing'
+    'Club is not marked, or it still waits to be applied'
+  );
+  await h.js(`document.getElementById('undo').click();`);
+  assert(
+    (await h.js(`return document.querySelector('#routed-profile-form [name=laneCount]').value;`)) === before,
+    'Undo did not take the starting profile back'
   );
   // Typing a value updates the drawing too.
   await h.js(
@@ -1440,16 +1446,16 @@ test('Routed Wood bench: starting profiles, a live cross-section, grouped fields
     await h.js(`return document.querySelector('[data-preset="club"]').getAttribute('aria-pressed') === 'false';`),
     'Club still marked after a change'
   );
-  // Apply with a wrong value in a folded group unfolds that group to show it (it used to do nothing).
+  // A wrong value in a folded group unfolds that group to show it (it used to do nothing).
   await h.js(`
     const f = document.querySelector('#routed-profile-form [name=laneCount]'); f.value = '2'; f.dispatchEvent(new Event('input', { bubbles: true }));
     const g = document.querySelector('[data-group="lanes"]'); g.open = false;
     const s = document.querySelector('#routed-profile-form [name=laneSpacingMm]'); s.dataset.was = s.value; s.value = '';
-    document.querySelector('#routed-profile-form button[type=submit]').click();`);
+    s.dispatchEvent(new Event('change', { bubbles: true }));`);
   await h.sleep(150);
   assert(
     await h.js(`return document.querySelector('[data-group="lanes"]').open;`),
-    'Apply did not unfold the group with the empty field'
+    'a wrong value did not unfold its group'
   );
   await h.js(
     `const s = document.querySelector('#routed-profile-form [name=laneSpacingMm]'); s.value = s.dataset.was; s.dispatchEvent(new Event('input', { bubbles: true }));`
@@ -1758,9 +1764,9 @@ test("a newer release opens the update window: What's new, Skip, and Download in
     assert(d.buttons.join() === 'Skip this version,Download', `buttons ${d.buttons}`);
     await h.shot('update-window');
     if (process.env.SLOTFORGE_UI_SHOTS) {
-      await h.click('[data-theme-choice="light"]');
+      await h.click('[data-pick-theme="light"]');
       await h.shot('update-window-light');
-      await h.click('[data-theme-choice="dark"]');
+      await h.click('[data-pick-theme="dark"]');
     }
     // Download: saved in the Downloads folder and checked; Show in folder is offered.
     await h.click('#update-download');

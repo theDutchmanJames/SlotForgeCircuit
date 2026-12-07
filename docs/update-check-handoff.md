@@ -67,12 +67,12 @@ files are built after publishing, so those copies hear about it a little later.
 
 ## 2. The files
 
-| File in Circuit                 | Where it runs       | Copy                                     |
-| ------------------------------- | ------------------- | ---------------------------------------- |
-| `desktop/update-check.cts`      | main process        | as `update-check.cjs` (see below)        |
-| `app/update-ui.ts`              | the page (renderer) | as `update-ui.js` (see below)            |
-| `app/update-window.css`         | the page            | as is                                    |
-| `desktop/update-check.test.cts` | `node --test`       | as is; it also tests another app's names |
+| File in Circuit                             | Where it runs       | Copy                                     |
+| ------------------------------------------- | ------------------- | ---------------------------------------- |
+| `desktop/update-check.cts`                  | main process        | as `update-check.cjs` (see below)        |
+| `app/update-ui.ts`                          | the page (renderer) | as `update-ui.js` (see below)            |
+| `app/circuit.css` (section `update-window`) | the page            | as `update-window.css`                   |
+| `desktop/update-check.test.cts`             | `node --test`       | as is; it also tests another app's names |
 
 Circuit is written in TypeScript. For an app in plain JavaScript, `npm run build:timing` writes the two files as
 plain JavaScript to `integration/slotforge-timing/runtime/`: `update-check.cjs` (for `require()`) and `update-ui.js`
@@ -219,7 +219,7 @@ The browser edition has no `slotforgeDesktop.updateCheck`, so `UpdateUI.start` d
 
 ## 5. Styling it relies on
 
-`update-window.css` holds everything specific to the window. It sits on the SlotForge Restyle
+`update-window.css` (copied from the `/* ========== update-window ========== */` section of Circuit's `app/circuit.css`) holds everything specific to the window. It sits on the SlotForge Restyle
 basics that every restyled app already has:
 
 - **Colour tokens:** `--bg`, `--panel`, `--ink`, `--muted`, `--line`, `--accent`, `--ui-focus`,
@@ -234,7 +234,7 @@ basics that every restyled app already has:
 - **Fonts:** the Barlow Condensed title font on `h2` (Type Trio) and Roboto Mono through
   `--font-numbers` (the download progress).
 
-If an app is missing one of these, copy that block from Circuit's `app/style.css` (search for its
+If an app is missing one of these, copy that block from the `style` section of Circuit's `app/circuit.css` (search for its
 SlotForge Restyle comment: "Workshop Window", "Pit Buttons", "Settings Sheet"), not just the
 update window.
 

@@ -193,8 +193,8 @@ function mount() {
   const form = $('routed-profile-form'),
     f = form.elements as ProfileFields,
     groups = $('routed-groups');
-  // Apply checks every field. One that is wrong inside a folded group could not be shown, so
-  // Apply seemed to do nothing: unfold its group so the browser can point at it.
+  // Applying checks every field. One that is wrong inside a folded group could not be shown, so
+  // nothing seemed to happen: unfold its group so the browser can point at it.
   form.addEventListener(
     'invalid',
     e => {
@@ -241,8 +241,9 @@ function mount() {
     b.append(name, note);
     b.onclick = () => {
       for (const [key, value] of Object.entries(p.values)) if (f[key]) f[key].value = String(value);
-      form.dispatchEvent(new Event('input', { bubbles: true }));
       $('routed-profile-error').textContent = '';
+      form.dispatchEvent(new Event('input', { bubbles: true }));
+      form.dispatchEvent(new Event('change', { bubbles: true }));
     };
     presets.append(b);
   }
@@ -281,20 +282,21 @@ function mount() {
       );
     }
   };
-  // Changed but not applied yet: say so beside Apply.
+  // Typed but not finished yet (the profile applies when you leave the field): say so.
   const pending = document.createElement('p');
   pending.className = 'rb-pending';
   pending.id = 'rb-pending';
-  pending.textContent = 'Not applied yet';
+  pending.textContent = 'Applies when you leave the field';
   pending.hidden = true;
-  form.querySelector('button[type=submit]')!.before(pending);
-  const changed = () => {
+  $('routed-profile-live').before(pending);
+  form.addEventListener('input', () => {
     pending.hidden = false;
     update();
-  };
-  form.addEventListener('input', changed);
-  form.addEventListener('change', changed);
-  form.addEventListener('submit', () => setTimeout(() => (pending.hidden = !$('routed-profile-error').textContent)));
+  });
+  form.addEventListener('change', () => {
+    setTimeout(() => (pending.hidden = !$('routed-profile-error').textContent));
+    update();
+  });
   addEventListener('hashchange', () => {
     if (location.hash !== '#routed') return;
     setTimeout(() => {

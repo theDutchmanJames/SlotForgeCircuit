@@ -13,8 +13,8 @@ Track Builder → right panel → Planning tools
 - Find problems: click a check to locate its point or affected pieces.
   Existing FreeForm, routed and height checks can also be clicked.
 - Owned pieces / shopping list: compare used, owned and missing quantities;
-  download a missing-only CSV. Counts are saved with this design, not shared
-  as a global collection across unrelated designs.
+  download a missing-only CSV. Counts are your stock in Track Packs (You own),
+  shared by every track.
 - Curvature colours: toggle colour along slots by radius. The visible key is
   in millimetres; it is a geometry view, not a car's recommended speed.
 - Car clearance envelope: uses Tune profile car dimensions plus an optional

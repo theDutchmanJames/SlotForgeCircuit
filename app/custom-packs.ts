@@ -67,7 +67,34 @@ export type CustomPack = {
   pieces: SF.PieceDefinition[];
   curveFamily?: CurveFamily;
 };
-export type CustomLibrary = { activePackId: string; packs: CustomPack[] };
+/**
+ * The user's own packs, and stock: how many of each piece they own, by inventory key
+ * (design-tools.ts inventoryKey), for built-in and own pieces alike. Every track's parts list checks against it.
+ */
+export type CustomLibrary = { activePackId: string; packs: CustomPack[]; stock?: Record<string, number> };
+
+/** Stock as saved: whole numbers from 0 to 100,000, at most 5,000 kinds; zero counts are left out. */
+// any: untrusted stock from saved storage, checked here
+function readStock(raw: any): Record<string, number> {
+  if (raw == null) return {};
+  if (typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).length > 5000)
+    throw Error('Invalid owned-pieces stock.');
+  const stock: Record<string, number> = Object.create(null);
+  for (const [k, v] of Object.entries(raw)) {
+    if (!k || k.length > 300 || !Number.isInteger(v) || (v as number) < 0 || (v as number) > 100000)
+      throw Error('Owned quantities must be whole numbers from 0 to 100,000.');
+    if (v) stock[k] = v as number;
+  }
+  return stock;
+}
+/** The library with one piece's owned count set (0 removes it). */
+function setStock(library: CustomLibrary, key: string, count: number): CustomLibrary {
+  const n = Math.min(100000, Math.max(0, Math.floor(Number(count) || 0))),
+    stock = { ...(library.stock || {}) };
+  if (n) stock[key] = n;
+  else delete stock[key];
+  return { ...library, stock: readStock(stock) };
+}
 
 function empty(): CustomLibrary {
   return {
@@ -125,7 +152,12 @@ function read(raw: any): CustomLibrary {
       ...(p.curveFamily ? { curveFamily: curveParameters(p.curveFamily) } : {}),
     };
   });
-  return { packs, activePackId: ids.has(raw.activePackId) ? raw.activePackId : packs[0].id };
+  const stock = readStock(raw.stock);
+  return {
+    packs,
+    activePackId: ids.has(raw.activePackId) ? raw.activePackId : packs[0].id,
+    ...(Object.keys(stock).length ? { stock } : {}),
+  };
 }
 /** The library as saved (format slotforge.custom-library). */
 function serialize(library: CustomLibrary) {
@@ -138,6 +170,8 @@ function serialize(library: CustomLibrary) {
         : 2,
     activePackId: library.activePackId,
     packs: library.packs.map(p => ({ ...p, pieces: p.pieces.map(definition) })),
+    // Older versions of Circuit ignore stock, so the library version stays as it is.
+    ...(library.stock && Object.keys(library.stock).length ? { stock: { ...library.stock } } : {}),
   };
 }
 // any: untrusted pack JSON from an imported file, checked field by field here
@@ -232,4 +266,6 @@ export {
   addRouted,
   preferredFlip,
   removePieces,
+  readStock,
+  setStock,
 };

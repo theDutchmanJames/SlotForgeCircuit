@@ -25,6 +25,7 @@ declare namespace SF {
       laneSpacingMm: SF.Tag<'input'>;
       lengthMm: SF.Tag<'input'>;
       name: SF.Tag<'input'>;
+      owned: SF.Tag<'input'>;
       radiusNumber: SF.Tag<'select'>;
       side: SF.Tag<'select'>;
       switchEndMm: SF.Tag<'input'>;
@@ -103,6 +104,7 @@ declare namespace SF {
     'custom-error': SF.Tag<'p'>;
     'custom-family': SF.Tag<'select'>;
     'custom-from': SF.Tag<'button'>;
+    'custom-guess': SF.Tag<'p'>;
     'custom-preview': SF.Tag<'svg'>;
     'custom-summary': SF.Tag<'p'>;
     'delete': SF.Tag<'button'>;

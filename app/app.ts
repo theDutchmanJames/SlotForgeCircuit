@@ -18,6 +18,7 @@ import * as FreeFormEditor from './freeform-editor.ts';
 import * as FreeFormTools from './freeform-tools.ts';
 import LocalWorkspace from './local-workspace.ts';
 import * as PdfLibrary from './pdf-library.ts';
+import * as PieceGuess from './piece-guess.ts';
 import * as PieceColours from './piece-colours.ts';
 import * as PlasticLanesUI from './plastic-lanes-ui.ts';
 import * as PowerUI from './power-ui.ts';
@@ -1207,7 +1208,7 @@ interface SelectDrag {
         ['straight', 'curve'].includes(defOf(p).parameters.type)
       );
       (document.querySelector('.position-grid') as HTMLElement).hidden = group.length > 1;
-      $('custom-from').hidden = group.length > 1 || d.parameters.type === 'reference';
+      $('custom-from').hidden = group.length > 1;
       $('reference-resize').hidden = group.length > 1 || d.parameters.type !== 'reference';
     }
     const locked = group.some(p => p.locked);
@@ -1443,7 +1444,7 @@ interface SelectDrag {
     checks.append(list);
     $('ts-tab-overview').textContent = 'Overview';
     // Parts against what you own.
-    const rows = DesignTools.inventory(items, defs, planning.owned || {}),
+    const rows = DesignTools.inventory(items, defs, ownedPieces()),
       table = $('ts-parts-table');
     table.replaceChildren();
     if (!rows.length) {
@@ -1475,14 +1476,7 @@ interface SelectDrag {
         own.value = String(row.owned);
         own.className = 'ts-own';
         own.setAttribute('aria-label', 'How many ' + row.name + ' you own');
-        own.onchange = () => {
-          // Kept to what the saved plan accepts (0–100,000), so a mistyped number is not an error.
-          const n = Math.min(100000, Math.max(0, Math.floor(Number(own.value) || 0)));
-          checkpoint();
-          planning = F.Planning.validate({ ...planning, owned: { ...(planning.owned || {}), [row.key]: n } });
-          persist();
-          renderTrackSheet();
-        };
+        own.onchange = () => setOwned(row.key, Number(own.value));
         state.className = row.missing ? 'ts-buy' : 'ts-have';
         state.textContent = row.missing ? 'buy ' + row.missing : '✓';
         line.append(name, need, own, state);
@@ -1505,7 +1499,26 @@ interface SelectDrag {
     $('ts-tab-parts').textContent = short.length ? 'Parts · buy ' + pieces : 'Parts';
   }
   function trackSheetShopping() {
-    return DesignTools.inventory(items, defs, planning.owned || {}).filter(r => r.missing);
+    return DesignTools.inventory(items, defs, ownedPieces()).filter(r => r.missing);
+  }
+  /**
+   * How many of each piece you own: your stock in Track Packs, shared by every track. A track saved
+   * by an older version may carry its own counts; they count until the stock has that piece.
+   */
+  function ownedPieces(): Record<string, number> {
+    return { ...(planning.owned || {}), ...(customLibrary.stock || {}) };
+  }
+  /** Sets your stock of one piece (kept to 0–100,000, so a mistyped number is not an error). */
+  function setOwned(key: string, count: number) {
+    customLibrary = CP.setStock(customLibrary, key, count);
+    if (planning.owned && key in planning.owned) {
+      const owned = { ...planning.owned };
+      delete owned[key];
+      planning = F.Planning.validate({ ...planning, owned });
+      persist();
+    }
+    persistCustom();
+    renderTrackSheet();
   }
 
   // ---------------------------------------------------------------- Piece list: the pack card, options and folder tabs
@@ -2463,6 +2476,8 @@ interface SelectDrag {
   }
   let customDraft: SF.PieceDefinition | null = null,
     customToBuilder = false,
+    /** The product code a copy keeps, so it shares the original's stock. */
+    customSku: string | undefined,
     customSlotOffsets: number[] | null = null;
   const plasticCustomHost = document.createElement('div');
   $('piece-form').querySelector('[name=family]')!.closest('label')!.after(plasticCustomHost); // in index.html
@@ -2600,6 +2615,7 @@ interface SelectDrag {
     return F.validateDefinition({
       id: 'custom:preview',
       name: f.name.value,
+      ...(customSku ? { sku: customSku } : {}),
       pack: activePack().name,
       family: f.family.value,
       parameters: p,
@@ -2657,7 +2673,25 @@ interface SelectDrag {
       $('create-piece').disabled = true;
     }
   }
+  /** The catalogue entry a piece came from (a placed picture keeps its name, code and connectors), with its pack. */
+  function catalogueSource(d: SF.PieceDefinition): { source: CataloguePiece; pack: PackInfo | undefined } {
+    for (const p of allPacks()) {
+      const x = p.pieces.find(
+        x => x.id === d.id || (!!d.sku && x.sku === d.sku && x.family === d.family && x.name === d.name)
+      );
+      if (x) return { source: x, pack: p };
+    }
+    return { source: d as CataloguePiece, pack: undefined };
+  }
   function openCustom(from?: SF.PieceDefinition) {
+    // A piece with only a picture starts from a guess; the user measures theirs and adjusts it.
+    const guessed = !!from && (!from.parameters || from.parameters.type === 'reference');
+    if (from && guessed) {
+      const { source, pack } = catalogueSource(from);
+      from = { ...from, parameters: PieceGuess.startingShape(source, pack?.pieces || []).parameters };
+    }
+    $('custom-guess').hidden = !guessed;
+    customSku = from?.sku;
     customSlotOffsets = from?.parameters.laneOffsetsMm ? [...from.parameters.laneOffsetsMm] : null;
     customToBuilder = document.body.dataset.section === 'builder';
     $('create-piece').textContent = customToBuilder ? 'Create & add to track' : 'Add piece to pack';
@@ -2693,8 +2727,9 @@ interface SelectDrag {
         f.family.append(o);
       }
       f.family.value = from.family;
-      f.color.value = from.color;
+      if (/^#[0-9a-f]{6}$/i.test(from.color)) f.color.value = from.color;
     } else f.family.value = 'custom';
+    f.owned.value = String(from ? ownedPieces()[DesignTools.inventoryKey(from)] || 0 : 0);
     if (document.body.dataset.section === 'packs') dockPieceForm();
     else $('piece-dialog').showModal();
     updateCustom();
@@ -2709,6 +2744,9 @@ interface SelectDrag {
     }
     const d = { ...customDraft, id: 'custom:' + F.uid() };
     if (matchingCurve()) activePack().curveFamily = familyDraft();
+    const owned = Number($('piece-form').elements.owned.value) || 0;
+    if (owned || customLibrary.stock?.[DesignTools.inventoryKey(d)])
+      customLibrary = CP.setStock(customLibrary, DesignTools.inventoryKey(d), owned);
     activePack().pieces.push(d);
     defs[d.id] = d;
     persistCustom();
@@ -3472,7 +3510,7 @@ interface SelectDrag {
   $('ts-save-list').onclick = () =>
     download(
       XM.filename(title) + '-shopping-list.csv',
-      DesignTools.shoppingCSV(DesignTools.inventory(items, defs, planning.owned || {})),
+      DesignTools.shoppingCSV(DesignTools.inventory(items, defs, ownedPieces())),
       'text/csv;charset=utf-8'
     );
   $('custom').onclick = () => {
@@ -3995,6 +4033,7 @@ interface SelectDrag {
       query = $('packs-search').value.trim().toLowerCase(),
       list = p.pieces.filter(d => !query || (d.name + ' ' + (d.sku || '')).toLowerCase().includes(query)),
       groups = CF.group(list).filter(g => g.pieces.length),
+      stock = ownedPieces(),
       parts: HTMLElement[] = [];
     for (const g of groups) {
       parts.push(wbEl('p', 'wb-label', g.name + ' · ' + g.pieces.length));
@@ -4008,9 +4047,16 @@ interface SelectDrag {
         try {
           art.append(pieceThumb(d));
         } catch {}
-        const words = wbEl('span', 'wb-piece-text');
+        const words = wbEl('span', 'wb-piece-text'),
+          have = stock[DesignTools.inventoryKey(d)];
         words.append(wbEl('strong', '', d.name), wbEl('small', '', d.sku || wbKind(d)));
         row.append(art, words);
+        if (have) {
+          const badge = wbEl('span', 'wb-have', '×' + have);
+          badge.title = 'You own ' + have;
+          row.dataset.owned = String(have);
+          row.append(badge);
+        }
         parts.push(row);
       }
     }
@@ -4065,13 +4111,31 @@ interface SelectDrag {
       f.append(wbEl('span', '', label), wbEl('b', '', value));
       facts.append(f);
     }
+    // How many you own: your stock, shared by every track's parts list.
+    const stockKey = DesignTools.inventoryKey(d),
+      stock = wbEl('label', 'wb-stock'),
+      count = wbEl('input', 'wb-stock-count');
+    count.id = 'wb-stock-count';
+    count.type = 'number';
+    count.min = '0';
+    count.max = '100000';
+    count.step = '1';
+    count.value = String(ownedPieces()[stockKey] || 0);
+    count.setAttribute('aria-label', 'How many ' + d.name + ' you own');
+    count.onchange = () => {
+      setOwned(stockKey, Number(count.value));
+      document.getElementById('wb-stock-count')?.focus({ preventScroll: true });
+    };
+    stock.append(wbEl('span', '', 'You own'), count, wbEl('small', '', 'Every track’s parts list counts these.'));
     const target = customLibrary.packs.find(x => x.id === customLibrary.activePackId) || customLibrary.packs[0];
     const note = wbEl(
       'p',
       'wb-note',
       own
         ? 'Your piece. Copy & adjust makes a new version; tracks keep the version they use.'
-        : 'Built-in pieces keep their measurements. To change one, copy it into one of your packs.'
+        : !d.parameters || d.parameters.type === 'reference'
+          ? 'Only a picture of this piece is known. Copy it into your pack to give it your own measurements.'
+          : 'Built-in pieces keep their measurements. To change one, copy it into one of your packs.'
     );
     const button = (label: string, cls: string, run: () => unknown) => {
       const b = wbEl('button', cls, label);
@@ -4084,7 +4148,6 @@ interface SelectDrag {
       if (!own && target) customLibrary.activePackId = target.id;
       openCustom(d);
     });
-    copy.hidden = !d.parameters || d.parameters.type === 'reference';
     const add = button('Add to the track', 'btn primary wb-add', () => {
       location.hash = 'builder';
       routeSection();
@@ -4100,7 +4163,7 @@ interface SelectDrag {
       });
       tools.append(remove);
     }
-    ins.replaceChildren(head, facts, note, tools, add);
+    ins.replaceChildren(head, facts, stock, note, tools, add);
   }
   function renderWorkbench() {
     if (wbEditing()) return;
@@ -6479,6 +6542,8 @@ interface SelectDrag {
       ...(drawing ? {} : { token: toolsToken() }),
     }),
     world,
+    owned: ownedPieces,
+    setOwned,
     focus: focusIssue,
     message: say,
     render: renderCanvas,

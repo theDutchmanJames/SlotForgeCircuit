@@ -41,6 +41,10 @@ export interface DesignToolsHost {
   download(name: string, text: string): void;
   /** The drawing point under the pointer. */
   world(e: MouseEvent): number[];
+  /** How many of each piece the user owns, by inventory key: their stock in Track Packs. */
+  owned(): Record<string, number>;
+  /** Sets how many of one piece the user owns, for every track. */
+  setOwned(key: string, count: number): void;
 }
 
 const F = Forge,
@@ -412,8 +416,8 @@ function init(h: DesignToolsHost) {
   function inventory() {
     const body = open('Owned pieces & shopping list'),
       s = h.get(),
-      rows = T.inventory(s.items, s.defs, s.planning.owned);
-    body.append(node('p', 'Quantities belong to this design and are included in its saved file.', 'fine'));
+      rows = T.inventory(s.items, s.defs, h.owned());
+    body.append(node('p', 'Owned quantities are your stock in Track Packs, shared by every track.', 'fine'));
     for (const row of rows) {
       const line = node('div', null, 'tool-row');
       body.append(line);
@@ -434,9 +438,7 @@ function init(h: DesignToolsHost) {
       line.append(missing);
       owned.onchange = () => {
         try {
-          const next = clone(h.get().planning);
-          next.owned[row.key] = Number(owned.value);
-          savePlanning(next);
+          h.setOwned(row.key, Number(owned.value));
           missing.textContent = 'Missing: ' + Math.max(0, row.used - Number(owned.value));
         } catch (e) {
           h.message((e as Error).message, true);
@@ -445,11 +447,7 @@ function init(h: DesignToolsHost) {
     }
     action(
       'Download shopping CSV',
-      () =>
-        h.download(
-          'Shopping-list.csv',
-          T.shoppingCSV(T.inventory(h.get().items, h.get().defs, h.get().planning.owned))
-        ),
+      () => h.download('Shopping-list.csv', T.shoppingCSV(T.inventory(h.get().items, h.get().defs, h.owned()))),
       body
     );
   }

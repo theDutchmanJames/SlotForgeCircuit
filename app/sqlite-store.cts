@@ -802,15 +802,28 @@ async function run(directory: string, method: string, args: any[]) {
           signatures.add(signature);
           added++;
         }
-        const target = CP.read(getPacks(db)?.data);
+        let target = CP.read(getPacks(db)?.data);
+        // Stock of pieces whose new copy has a new id: their counts follow the copy.
+        const renamed = new Map<string, string>();
         for (const p of packs.packs) {
           const pack = CP.exportPack(p);
           if (target.packs.some((t: CustomPack) => L.packSignature(CP.exportPack(t)) === L.packSignature(pack)))
             continue;
-          target.packs.push({ ...CP.importPack(pack, target), inLibrary: p.inLibrary });
+          const added = CP.importPack(pack, target),
+            shared = p.pieces.filter(d => d.parameters);
+          shared.forEach((d, i) => renamed.set(d.id, added.pieces[i].id));
+          target.packs.push({ ...added, inLibrary: p.inLibrary });
           packCount++;
         }
-        if (packCount)
+        // Stock the backup has and this workspace does not yet count is added; counts here are kept.
+        let stockAdded = 0;
+        for (const [key, count] of Object.entries(packs.stock || {})) {
+          const here = renamed.get(key) || key;
+          if (target.stock?.[here] || (key.startsWith('custom:') && !renamed.has(key))) continue;
+          target = CP.setStock(target, here, count);
+          stockAdded++;
+        }
+        if (packCount || stockAdded)
           writePacks(db, { revision: uid(), updatedAt: new Date().toISOString(), data: CP.serialize(target) }, c);
         return { tracksAdded: added, tracksSkipped: skipped, packsAdded: packCount };
       });

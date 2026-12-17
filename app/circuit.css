@@ -6939,6 +6939,17 @@ body[data-routed-catalogue='true'] .catalogue-panel .catalogue-help {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* How many you own, at the end of a piece's row. */
+.wb-piece[data-owned] {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+}
+.wb-have {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 50%, var(--panel));
+  color: var(--ink);
+  font: 600 11px/1.5 var(--font-numbers, Consolas, monospace);
+}
 .wb-piece-text small {
   overflow: hidden;
   color: var(--muted);
@@ -7051,6 +7062,30 @@ body[data-routed-catalogue='true'] .catalogue-panel .catalogue-help {
 .wb-fact b {
   font: 600 14px var(--font-numbers, Consolas, monospace);
   overflow-wrap: anywhere;
+}
+/* Stock: how many of this piece you own. */
+.wb-stock {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 50%, var(--panel));
+}
+.wb-stock > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.wb-stock-count {
+  width: 96px;
+  font: 600 14px var(--font-numbers, Consolas, monospace);
+  text-align: right;
+}
+.wb-stock small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 11px;
 }
 .wb-note {
   margin: 0;

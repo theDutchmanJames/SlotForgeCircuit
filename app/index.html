@@ -369,7 +369,7 @@
               <div id="ts-checks"></div>
             </div>
             <div id="ts-parts" class="ts-panel" hidden>
-              <p class="ts-note">How many of each piece you own. It is saved with this track.</p>
+              <p class="ts-note">How many of each piece you own: your stock in Track Packs, shared by every track.</p>
               <div id="ts-parts-table" class="ts-parts"></div>
               <p id="ts-parts-summary" class="ts-summary"></p>
               <div class="ts-actions">
@@ -1255,6 +1255,10 @@
             <span class="eyebrow">CUSTOM TRACK PACK</span>
             <h2>Create a track piece</h2>
             <p id="piece-pack-name" class="fine"></p>
+            <p id="custom-guess" class="fine" hidden>
+              Only a picture of this piece is known, so these measurements are a starting guess. Measure yours and
+              adjust them.
+            </p>
           </div>
           <button type="button" class="btn square" data-close="piece-dialog" aria-label="Close">×</button>
         </div>
@@ -1377,7 +1381,8 @@
                   <option value="outer">Outer</option>
                   <option value="inner">Inner</option>
                 </select></label
-              ><label>Road colour<input name="color" type="color" value="#343a40" /></label>
+              ><label>Road colour<input name="color" type="color" value="#343a40" /></label
+              ><label>You own<input name="owned" type="number" min="0" max="100000" step="1" value="0" /></label>
             </div>
             <div id="measured-slots" class="fine" hidden>
               <p id="measured-slots-note"></p>

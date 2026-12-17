@@ -19,6 +19,7 @@ import * as FreeFormTools from './freeform-tools.ts';
 import LocalWorkspace from './local-workspace.ts';
 import * as PdfLibrary from './pdf-library.ts';
 import * as PieceGuess from './piece-guess.ts';
+import * as PackTools from './pack-tools.ts';
 import * as QuickPieces from './quick-pieces.ts';
 import * as SelectionBar from './selection-bar.ts';
 import * as PieceColours from './piece-colours.ts';
@@ -2560,6 +2561,8 @@ interface SelectDrag {
     customToBuilder = false,
     /** The product code a copy keeps, so it shares the original's stock. */
     customSku: string | undefined,
+    /** The piece being edited in place (Edit measurements), or null when making a new piece. */
+    customEditId: string | null = null,
     customSlotOffsets: number[] | null = null;
   const plasticCustomHost = document.createElement('div');
   $('piece-form').querySelector('[name=family]')!.closest('label')!.after(plasticCustomHost); // in index.html
@@ -2765,7 +2768,8 @@ interface SelectDrag {
     }
     return { source: d as CataloguePiece, pack: undefined };
   }
-  function openCustom(from?: SF.PieceDefinition) {
+  function openCustom(from?: SF.PieceDefinition, edit = false) {
+    customEditId = edit && from ? from.id : null;
     // A piece with only a picture starts from a guess; the user measures theirs and adjusts it.
     const guessed = !!from && (!from.parameters || from.parameters.type === 'reference');
     if (from && guessed) {
@@ -2776,8 +2780,12 @@ interface SelectDrag {
     customSku = from?.sku;
     customSlotOffsets = from?.parameters.laneOffsetsMm ? [...from.parameters.laneOffsetsMm] : null;
     customToBuilder = document.body.dataset.section === 'builder';
-    $('create-piece').textContent = customToBuilder ? 'Create & add to track' : 'Add piece to pack';
-    $('piece-pack-name').textContent = 'Adding to ' + activePack().name;
+    $('create-piece').textContent = customEditId
+      ? 'Save changes'
+      : customToBuilder
+        ? 'Create & add to track'
+        : 'Add piece to pack';
+    $('piece-pack-name').textContent = (customEditId ? 'Editing in ' : 'Adding to ') + activePack().name;
     const form = $('piece-form');
     form.reset();
     plasticCustomFields.set(from?.parameters.laneAdjustment as SF.PlasticLaneAdjustment | null); // undefined acts as null
@@ -2790,7 +2798,7 @@ interface SelectDrag {
     }
     if (from) {
       f.curveMode.value = 'independent';
-      f.name.value = from.name.slice(0, 91) + ' — custom';
+      f.name.value = customEditId ? from.name : from.name.slice(0, 91) + ' — custom';
       for (const [k, v] of Object.entries(from.parameters))
         if ((f as unknown as FormFields)[k]) (f as unknown as FormFields)[k].value = v;
       if (from.parameters.laneChange) f.type.value = 'lane-' + from.parameters.laneChange;
@@ -2820,6 +2828,7 @@ interface SelectDrag {
     e.preventDefault();
     updateCustom();
     if (!customDraft) return;
+    if (customEditId) return saveEditedPiece(customEditId, customDraft);
     if (customs.length >= CP.MAX_CUSTOM) {
       say(`Your packs hold up to ${CP.MAX_CUSTOM} custom pieces.`, true);
       return;
@@ -2851,6 +2860,177 @@ interface SelectDrag {
       say(d.name + ' added to ' + activePack().name + '.');
     }
   }
+  // Edit measurements: the piece keeps its id, so pieces on the track take the new shape and
+  // are joined up again (PackTools.reflow).
+  function saveEditedPiece(id: string, draft: SF.PieceDefinition) {
+    const pack = customLibrary.packs.find(p => p.pieces.some(d => d.id === id));
+    if (!pack) return say('This piece is no longer in your packs.', true);
+    const d = { ...draft, id, pack: pack.name };
+    const owned = Number($('piece-form').elements.owned.value) || 0;
+    if (owned || customLibrary.stock?.[DesignTools.inventoryKey(d)])
+      customLibrary = CP.setStock(customLibrary, DesignTools.inventoryKey(d), owned);
+    $('piece-dialog').close();
+    if (wbEditing()) {
+      wbView.pack = pack.id;
+      wbView.piece = id;
+      undockPieceForm();
+    }
+    replacePackPieces(pack, [d]);
+  }
+  /** Puts changed pieces into a pack, saves it, and joins up the pieces on the current track. */
+  function replacePackPieces(pack: CustomPack, changed: SF.PieceDefinition[]) {
+    const before = { ...defs },
+      ids = new Set(changed.map(d => d.id)),
+      byId = new Map(changed.map(d => [d.id, d]));
+    pack.pieces = pack.pieces.map(d => byId.get(d.id) || d);
+    for (const d of changed) defs[d.id] = d;
+    persistCustom();
+    catalogue();
+    renderWorkbench();
+    const onTrack = items.filter(p => ids.has(p.definitionId)).length;
+    if (!onTrack) return say(changed.length === 1 ? changed[0].name + ' saved.' : changed.length + ' pieces saved.');
+    checkpoint();
+    const out = PackTools.reflow(items, before, defs, ids);
+    items = out.items;
+    refresh();
+    say(
+      `Saved. ${onTrack} ${onTrack === 1 ? 'piece' : 'pieces'} on this track changed` +
+        (out.moved ? `; ${out.moved} moved to stay joined` : '') +
+        (out.gaps.length
+          ? `. A loop no longer closes: ${out.gaps.map(g => g.toFixed(1) + ' mm').join(', ')} gap. Undo puts the pieces back.`
+          : '. Undo puts the pieces back.')
+    );
+  }
+  // Pack measurements: the road of every piece at once, and the standard pieces of a set.
+  function openPackMeasurements() {
+    const pack = customLibrary.packs.find(p => p.id === wbView.pack);
+    if (!pack) return;
+    customLibrary.activePackId = pack.id;
+    const f = $('pack-measure-form').elements as unknown as Record<string, HTMLInputElement>,
+      road = PackTools.packRoad(pack.pieces) || { widthMm: 156, laneCount: 2, laneSpacingMm: 78 },
+      straights = pack.pieces.filter(d => d.parameters?.type === 'straight' && !d.parameters.laneChange),
+      curves = pack.pieces.filter(d => d.parameters?.type === 'curve'),
+      family = pack.curveFamily,
+      tightest = Math.min(...curves.map(d => d.parameters.innerRadiusMm || Infinity));
+    f.widthMm.value = String(road.widthMm);
+    f.laneCount.value = String(road.laneCount);
+    f.laneSpacingMm.value = String(road.laneSpacingMm);
+    f.straightMm.value = String(Math.max(0, ...straights.map(d => d.parameters.lengthMm || 0)) || 350);
+    f.innerRadiusMm.value = String(family?.innerRadiusMm || (Number.isFinite(tightest) ? tightest : 214));
+    f.angleDeg.value = String(family?.angleDeg || curves[0]?.parameters.angleDeg || 45);
+    f.radii.value = '3';
+    $('pack-measure-pack').textContent = pack.name + ' · ' + pack.pieces.length + ' pieces';
+    $('pack-measure-error').textContent = '';
+    renderPackSuggestions();
+    $('pack-measure-dialog').showModal();
+  }
+  function packMeasurements(): PackTools.SetMeasurements {
+    const form = $('pack-measure-form'),
+      f = form.elements as unknown as Record<string, HTMLInputElement>,
+      n = (k: string) => Number(f[k].value);
+    return {
+      widthMm: n('widthMm'),
+      laneCount: Math.round(n('laneCount')),
+      laneSpacingMm: n('laneSpacingMm'),
+      straightMm: n('straightMm'),
+      innerRadiusMm: n('innerRadiusMm'),
+      angleDeg: n('angleDeg'),
+      radii: Math.round(n('radii')),
+      fractions: [...form.querySelectorAll<HTMLInputElement>('[name=fraction]:checked')].map(c => Number(c.value)),
+    };
+  }
+  function renderPackSuggestions() {
+    const host = $('pack-suggestions');
+    let list: PackTools.Suggestion[] = [];
+    try {
+      list = PackTools.suggestions(packMeasurements(), activePack().pieces);
+    } catch {}
+    host.replaceChildren(
+      ...list.map(s => {
+        const label = document.createElement('label'),
+          box = document.createElement('input');
+        label.className = 'lb-check';
+        box.type = 'checkbox';
+        box.value = s.key;
+        box.checked = !s.already;
+        box.disabled = s.already;
+        label.append(box, ' ' + s.name + (s.already ? ' · in the pack' : ''));
+        return label;
+      })
+    );
+    $('pack-suggest-add').disabled = !list.some(s => !s.already);
+  }
+  function applyPackRoad() {
+    const pack = activePack(),
+      m = packMeasurements();
+    try {
+      if (!(m.widthMm > 0 && m.laneCount >= 1 && m.laneSpacingMm > 0))
+        throw Error('Enter the road width, lanes and spacing.');
+      const changed = pack.pieces
+        .filter(d => PackTools.hasRoad(d))
+        .map(d => PackTools.withRoad(d, m))
+        .filter(d => JSON.stringify(d.parameters) !== JSON.stringify(defs[d.id]?.parameters));
+      if (!changed.length) return say('Every piece already has this road.');
+      if (pack.curveFamily)
+        pack.curveFamily = {
+          ...pack.curveFamily,
+          widthMm: m.widthMm,
+          laneCount: m.laneCount,
+          laneSpacingMm: m.laneSpacingMm,
+        };
+      replacePackPieces(pack, changed);
+      $('pack-measure-error').textContent = '';
+      renderPackSuggestions();
+    } catch (e) {
+      $('pack-measure-error').textContent = (e as Error).message;
+    }
+  }
+  function addSuggestedPieces() {
+    const pack = activePack(),
+      chosen = new Set(
+        [...$('pack-suggestions').querySelectorAll<HTMLInputElement>('input:checked:not(:disabled)')].map(b => b.value)
+      );
+    try {
+      const m = packMeasurements(),
+        list = PackTools.suggestions(m, pack.pieces).filter(s => chosen.has(s.key));
+      if (!list.length) throw Error('Choose at least one piece to add.');
+      if (customs.length + list.length > CP.MAX_CUSTOM)
+        throw Error(`Your packs hold up to ${CP.MAX_CUSTOM} custom pieces.`);
+      const made = list.map(s =>
+        F.validateDefinition({
+          id: 'custom:' + F.uid(),
+          name: s.name.replace(/ · [\d.]+ mm$/, ''),
+          pack: pack.name,
+          family: 'custom',
+          parameters: s.parameters,
+          color: '#3d4148',
+          status: 'user-defined',
+        })
+      );
+      pack.pieces.push(...made);
+      for (const d of made) defs[d.id] = d;
+      if (m.radii > 0)
+        pack.curveFamily = {
+          innerRadiusMm: m.innerRadiusMm,
+          widthMm: m.widthMm,
+          angleDeg: m.angleDeg,
+          laneCount: m.laneCount,
+          laneSpacingMm: m.laneSpacingMm,
+        };
+      persistCustom();
+      catalogue();
+      renderWorkbench();
+      renderPackSuggestions();
+      $('pack-measure-error').textContent = '';
+      say(made.length + (made.length === 1 ? ' piece' : ' pieces') + ' added to ' + pack.name + '.');
+    } catch (e) {
+      $('pack-measure-error').textContent = (e as Error).message;
+    }
+  }
+  $('wb-pack-measure').onclick = openPackMeasurements;
+  $('pack-road-apply').onclick = applyPackRoad;
+  $('pack-suggest-add').onclick = addSuggestedPieces;
+  $('pack-measure-form').addEventListener('input', renderPackSuggestions);
   // any: untrusted pack JSON from a file, checked by CustomPacks.importPack()
   async function importPack(raw: any) {
     if (raw?.format === 'slotforge.layout')
@@ -4184,6 +4364,7 @@ interface SelectDrag {
       );
     host.replaceChildren(...parts);
     $('wb-new-piece').hidden = !wbOwn(p) || (p.pieces.every(d => d.parameters?.routed) && p.pieces.length > 0);
+    $('wb-pack-measure').hidden = $('wb-new-piece').hidden;
     return list;
   }
   function renderWbPiece(p: PackInfo, d: CataloguePiece) {
@@ -4242,7 +4423,7 @@ interface SelectDrag {
       'p',
       'wb-note',
       own
-        ? 'Your piece. Copy & adjust makes a new version; tracks keep the version they use.'
+        ? 'Your piece. Edit measurements changes it, and pieces on the current track follow. Copy & adjust makes a new version.'
         : !d.parameters || d.parameters.type === 'reference'
           ? 'Only a picture of this piece is known. Copy it into your pack to give it your own measurements.'
           : 'Built-in pieces keep their measurements. To change one, copy it into one of your packs.'
@@ -4265,6 +4446,13 @@ interface SelectDrag {
       place(d, p);
     });
     const tools = wbEl('div', 'wb-ins-tools');
+    if (own && d.parameters && !d.parameters.routed && d.parameters.type !== 'freeform')
+      tools.append(
+        button('Edit measurements', 'btn', () => {
+          customLibrary.activePackId = p.id;
+          openCustom(d, true);
+        })
+      );
     tools.append(copy);
     if (own) {
       const remove = button('Delete from pack', 'btn quiet danger', () => {

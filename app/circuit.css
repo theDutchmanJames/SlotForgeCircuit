@@ -9314,3 +9314,48 @@ html[data-theme] input.ss-switch:checked::after {
   background: #fff;
   transform: translateX(16px);
 }
+
+/* ---------- Pack measurements ---------- */
+#pack-measure-dialog {
+  width: min(620px, 94vw);
+}
+#pack-measure-dialog h3 {
+  margin: 18px 0 4px;
+}
+.form-grid.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.dialog-actions.start {
+  justify-content: flex-start;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.pack-fractions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  grid-column: span 2;
+  margin: 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+.pack-fractions legend {
+  padding: 0 4px;
+  color: var(--muted);
+}
+.pack-fractions label {
+  color: var(--ink);
+}
+.pack-suggestions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 14px;
+  max-height: 200px;
+  overflow: auto;
+}
+.pack-suggestions .lb-check:has(input:disabled) {
+  color: var(--muted);
+}

@@ -14,6 +14,16 @@ declare namespace SF {
   interface Forms {
     'new-pack-form': {
     };
+    'pack-measure-form': {
+      angleDeg: SF.Tag<'input'>;
+      fraction: RadioNodeList;
+      innerRadiusMm: SF.Tag<'input'>;
+      laneCount: SF.Tag<'input'>;
+      laneSpacingMm: SF.Tag<'input'>;
+      radii: SF.Tag<'input'>;
+      straightMm: SF.Tag<'input'>;
+      widthMm: SF.Tag<'input'>;
+    };
     'piece-form': {
       angleDeg: SF.Tag<'input'>;
       baseRadiusMm: SF.Tag<'input'>;
@@ -225,7 +235,15 @@ declare namespace SF {
     'pack-export-note': SF.Tag<'p'>;
     'pack-file': SF.Tag<'input'>;
     'pack-info': SF.Tag<'p'>;
+    'pack-measure-dialog': SF.Tag<'dialog'>;
+    'pack-measure-error': SF.Tag<'p'>;
+    'pack-measure-form': SF.FormWith<Forms['pack-measure-form']>;
+    'pack-measure-heading': SF.Tag<'h2'>;
+    'pack-measure-pack': SF.Tag<'p'>;
     'pack-menu': SF.Tag<'div'>;
+    'pack-road-apply': SF.Tag<'button'>;
+    'pack-suggest-add': SF.Tag<'button'>;
+    'pack-suggestions': SF.Tag<'div'>;
     'packs-create': SF.Tag<'button'>;
     'packs-import': SF.Tag<'button'>;
     'packs-search': SF.Tag<'input'>;
@@ -469,6 +487,7 @@ declare namespace SF {
     'wb-inspector': SF.Tag<'section'>;
     'wb-new-piece': SF.Tag<'button'>;
     'wb-pack-bar': SF.Tag<'div'>;
+    'wb-pack-measure': SF.Tag<'button'>;
     'wb-packs': SF.Tag<'div'>;
     'wb-stage': SF.Tag<'section'>;
     'workspace-file': SF.Tag<'input'>;

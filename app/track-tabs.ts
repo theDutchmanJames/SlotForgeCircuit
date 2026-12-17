@@ -134,6 +134,19 @@ export function start(host: TabsHost, strip: HTMLElement, saved: unknown) {
     persist();
     host.say(duplicate ? `${from.title} copied into a new tab.` : 'New track tab.');
   }
+  /** Opens a track (a file, or one from the Track Library) in a new tab in front. */
+  function open(data: Layout, source: Source, title: string) {
+    if (tabs.length >= MAX_TABS) {
+      host.say(`Up to ${MAX_TABS} track tabs can be open. Close one first.`, true);
+      return false;
+    }
+    stash();
+    const t: Tab = { id: uid(), title, data, source, history: [], future: [], view: null };
+    tabs.splice(tabs.indexOf(current()) + 1, 0, t);
+    show(t);
+    persist();
+    return true;
+  }
   function close(id: string) {
     if (tabs.length === 1) return host.say('This is the only track tab.');
     const at = tabs.findIndex(t => t.id === id);
@@ -219,6 +232,7 @@ export function start(host: TabsHost, strip: HTMLElement, saved: unknown) {
   render();
   return {
     add: () => add(false),
+    open,
     duplicate: () => add(true),
     step,
     closeActive: () => close(active),

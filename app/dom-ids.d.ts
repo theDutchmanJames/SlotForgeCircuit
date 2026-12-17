@@ -223,6 +223,7 @@ declare namespace SF {
     'new-pack-form': SF.FormWith<Forms['new-pack-form']>;
     'new-pack-name': SF.Tag<'input'>;
     'open': SF.Tag<'button'>;
+    'open-in-tab': SF.Tag<'button'>;
     'open-template': SF.Tag<'button'>;
     'pack': SF.Tag<'select'>;
     'pack-card': SF.Tag<'button'>;

@@ -50,6 +50,8 @@ class DiskStore {
   declare previousBundle: () => Promise<WorkspaceTransfer>;
   declare importBundle: (bundle: unknown) => Promise<ImportResult>;
   declare history: () => Promise<{ seq: number; created: string }[]>;
+  declare tabs: () => Promise<unknown>;
+  declare putTabs: (value: unknown) => Promise<unknown>;
   constructor(directory: string) {
     this.directory = path.resolve(directory);
     this.engine = 'sqlite';
@@ -122,6 +124,8 @@ class DiskStore {
 }
 for (const method of [
   'read',
+  'tabs',
+  'putTabs',
   'current',
   'packs',
   'list',

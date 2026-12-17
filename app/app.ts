@@ -19,6 +19,9 @@ import * as FreeFormTools from './freeform-tools.ts';
 import LocalWorkspace from './local-workspace.ts';
 import * as PdfLibrary from './pdf-library.ts';
 import * as PieceGuess from './piece-guess.ts';
+import * as Keymap from './keymap.ts';
+import * as TrackTabs from './track-tabs.ts';
+import * as KeymapUI from './keymap-ui.ts';
 import * as PackTools from './pack-tools.ts';
 import * as QuickPieces from './quick-pieces.ts';
 import * as SelectionBar from './selection-bar.ts';
@@ -225,7 +228,11 @@ interface SelectDrag {
     exportMenuGeneration = 0,
     exportSourceGeneration = 0;
   let planning = F.Planning.validate(),
-    designToolsUI: ReturnType<typeof DesignToolsUI.init> | null = null;
+    designToolsUI: ReturnType<typeof DesignToolsUI.init> | null = null,
+    /** The user's keyboard shortcuts (keymap.ts). */
+    keymap = Keymap.load(),
+    /** The track tabs above the canvas (track-tabs.ts), once started. */
+    trackTabs: ReturnType<typeof TrackTabs.start> | null = null;
   // Power base and feed wires on this track (power.js), and the latest check of them.
   let power = F.Power.empty(),
     powerCheck: SF.PowerAnalysis | null = null,
@@ -683,9 +690,17 @@ interface SelectDrag {
   // any: untrusted track JSON from a file or storage, checked by importLayout()
   function applyImport(raw: any, source: LibrarySource | null = null) {
     const result = I.importLayout(raw);
+    checkpoint();
+    loadLayoutState(result, source);
+    fit();
+    location.hash = 'builder';
+    routeSection();
+    say(source ? 'Saved track opened.' : 'Track imported. Choose Save to Library to keep a named copy.');
+  }
+  /** Shows a checked track in the builder (no undo step, no message): opening a file, a track tab. */
+  function loadLayoutState(result: ReturnType<typeof I.importLayout>, source: LibrarySource | null) {
     const merged = F.mergeDefinitions(result.definitions, result.pieces, defs);
     Object.assign(defs, merged.definitions);
-    checkpoint();
     librarySource = source;
     items = merged.pieces;
     planning = F.Planning.validate(result.workspace?.planning);
@@ -704,10 +719,6 @@ interface SelectDrag {
     updateSliders();
     updateCarControls();
     refresh();
-    fit();
-    location.hash = 'builder';
-    routeSection();
-    say(source ? 'Saved track opened.' : 'Track imported. Choose Save to Library to keep a named copy.');
   }
   const drawBody = (d: SF.PieceDefinition, print = false) =>
     d.parameters.routed
@@ -1322,6 +1333,7 @@ interface SelectDrag {
     renderLapTimes();
     renderElevationProfile();
     renderTrackSheet();
+    trackTabs?.render();
     if (saveLocal) persist();
   }
   // Lap time per lane from the Tune profile (same speed plan as Live Preview).
@@ -2274,6 +2286,87 @@ interface SelectDrag {
     items.push(...(copies as SF.PlacedPiece[])); // copies carry locked: false; SF.PlacedPiece only allows true
     setSelection(copies.map(p => p.id));
     refresh();
+  }
+  // Arrow keys move the selection a millimetre (Shift: ten); a run of presses is one undo step.
+  let nudgeTimer = 0;
+  function nudge(dx: number, dy: number) {
+    if (!selectedIds.size || selectionLocked()) return;
+    if (!nudgeTimer) checkpoint();
+    clearTimeout(nudgeTimer);
+    nudgeTimer = window.setTimeout(() => (nudgeTimer = 0), 800);
+    items = items.map(p => (selectedIds.has(p.id) ? { ...p, x: p.x + dx, y: p.y + dy } : p));
+    refresh();
+    $('status').textContent =
+      `Moved ${selectedIds.size} ${selectedIds.size === 1 ? 'piece' : 'pieces'} ${Math.abs(dx || dy)} mm`;
+  }
+  // Copy, cut and paste: the clipboard holds pieces with their definitions, so they paste into
+  // another track (or track tab) as they are. It is kept in this browser profile.
+  const CLIPBOARD = 'slotforge.clipboard.v1';
+  let clipboard: { items: SF.PlacedPiece[]; definitions: SF.Definitions } | null = null;
+  function copySelection(cut: boolean) {
+    const group = selection();
+    if (!group.length) return say('Select pieces to ' + (cut ? 'cut.' : 'copy.'));
+    if (group.some(p => defOf(p).parameters.type === 'freeform'))
+      return say('FreeForm drawings are copied with Save to Library as a new copy.', true);
+    const definitions: SF.Definitions = Object.create(null);
+    for (const p of group) definitions[p.definitionId] = defOf(p);
+    clipboard = { items: group.map(p => ({ ...p })), definitions };
+    try {
+      localStorage.setItem(CLIPBOARD, JSON.stringify(clipboard));
+    } catch {}
+    if (cut) {
+      if (selectionLocked()) return say('Locked pieces are copied but not cut.');
+      remove();
+    }
+    say(`${cut ? 'Cut' : 'Copied'} ${group.length} ${group.length === 1 ? 'piece' : 'pieces'}.`);
+  }
+  function paste() {
+    let data = clipboard;
+    try {
+      const saved = JSON.parse(localStorage.getItem(CLIPBOARD) as string);
+      if (saved?.items?.length) data = saved;
+    } catch {}
+    if (!data?.items?.length) return say('Copy or cut pieces first.');
+    if (items.length + data.items.length > F.MAX_PIECES)
+      return say(`A track holds up to ${F.MAX_PIECES} pieces.`, true);
+    let incoming: SF.Definitions;
+    try {
+      incoming = Object.fromEntries(
+        Object.values(data.definitions).map(d => [d.id, F.validateDefinition(d)])
+      ) as SF.Definitions;
+    } catch {
+      return say('The clipboard could not be read. Copy the pieces again.', true);
+    }
+    const merged = F.mergeDefinitions(incoming, data.items, defs);
+    Object.assign(defs, merged.definitions);
+    // Paste in the middle of the view; when that is where the pieces already are, a little to the side.
+    const b = F.bounds(merged.pieces, defs),
+      cx = view.x + view.w / 2,
+      cy = view.y + view.h / 2;
+    let dx = cx - (b[0] + b[2] / 2),
+      dy = cy - (b[1] + b[3] / 2);
+    if (Math.hypot(dx, dy) < 60) {
+      dx += 120;
+      dy += 120;
+    }
+    checkpoint();
+    stop();
+    const groups = new Map<string, string>(),
+      copies = merged.pieces.map(p => {
+        if (p.groupId && !groups.has(p.groupId)) groups.set(p.groupId, F.uid());
+        const { locked: _locked, ...rest } = p;
+        return {
+          ...rest,
+          id: F.uid(),
+          ...(p.groupId ? { groupId: groups.get(p.groupId) } : {}),
+          x: p.x + dx,
+          y: p.y + dy,
+        };
+      });
+    items.push(...copies);
+    setSelection(copies.map(p => p.id));
+    refresh();
+    say(`Pasted ${copies.length} ${copies.length === 1 ? 'piece' : 'pieces'}. Drag them into place.`);
   }
   function remove() {
     if (!selectedIds.size || selectionLocked()) return;
@@ -3517,7 +3610,7 @@ interface SelectDrag {
       e.preventDefault();
       return;
     }
-    const action = F.shortcut(e);
+    const action = Keymap.actionFor(keymap, Keymap.combo(e));
     if (!action) return;
     e.preventDefault();
     if (drag) {
@@ -3533,18 +3626,40 @@ interface SelectDrag {
       undo,
       redo,
       duplicate,
+      copy: () => copySelection(false),
+      cut: () => copySelection(true),
+      paste,
       save,
       rotate,
       rotateBack: () => rotate(-1),
       fitSelection,
+      fitTrack: fit,
+      zoomIn: () => zoom(0.8),
+      zoomOut: () => zoom(1.25),
       toggleSidebars: () => BuilderLayout?.toggleSidebars(),
+      toggleSnap: () => $('snap').click(),
       mirror,
       remove,
       escape: () => select(null),
+      nudgeLeft: () => nudge(-1, 0),
+      nudgeRight: () => nudge(1, 0),
+      nudgeUp: () => nudge(0, -1),
+      nudgeDown: () => nudge(0, 1),
+      nudgeLeftFar: () => nudge(-10, 0),
+      nudgeRightFar: () => nudge(10, 0),
+      nudgeUpFar: () => nudge(0, -10),
+      nudgeDownFar: () => nudge(0, 10),
+      measure: () => designToolsUI?.startMeasuring('points'),
+      measurePieces: () => designToolsUI?.startMeasuring('pieces'),
+      deleteLastMeasurement: () => designToolsUI?.deleteLastMeasurement(),
+      newTab: () => trackTabs?.add(),
+      nextTab: () => trackTabs?.step(1),
+      previousTab: () => trackTabs?.step(-1),
+      closeTab: () => trackTabs?.closeActive(),
       open: openTrackFile,
       newTrack: () => confirmReplace(newTrack),
     };
-    actions[action]();
+    actions[action]?.();
   });
   document.addEventListener('keyup', e => {
     if (e.code === 'Space') space = false;
@@ -3904,6 +4019,7 @@ interface SelectDrag {
     $('track-name').value = title;
     updateInspector();
     persist();
+    trackTabs?.render();
   };
   for (const [k, id] of [
     ['x', 'pos-x'],
@@ -4045,6 +4161,69 @@ interface SelectDrag {
     future = [];
     updateInspector();
   }
+
+  // Track tabs: several tracks open at once. The tab in front is the builder's current track.
+  function startTrackTabs(saved: unknown) {
+    trackTabs = TrackTabs.start(
+      {
+        capture: () => ({ data: layout(false), source: librarySource, title }),
+        title: () => title,
+        load(data, source) {
+          stop();
+          finishDrag(true);
+          if (data) {
+            try {
+              loadLayoutState(I.importLayout(data), source);
+              return;
+            } catch (e) {
+              say('This tab’s track could not be opened: ' + (e as Error).message, true);
+            }
+          }
+          librarySource = null;
+          integrationState = I.newState();
+          planning = F.Planning.validate();
+          power = F.Power.empty();
+          spaceGuide = null;
+          routedState = F.Routed.workspace();
+          syncRoutedPack();
+          items = [];
+          setSelection([]);
+          title = 'Untitled circuit';
+          $('track-name').value = title;
+          refresh();
+        },
+        undo: {
+          get: () => ({ history: [...history], future: [...future] }),
+          set(h) {
+            history = [...h.history];
+            future = [...h.future];
+            $('undo').disabled = !history.length;
+            $('redo').disabled = !future.length;
+          },
+        },
+        view: {
+          get: () => ({ x: view.x, y: view.y, w: view.w }),
+          set(v) {
+            if (!v) return fit();
+            Object.assign(view, v);
+            updateView();
+          },
+        },
+        copy: (data, name) => DL.prepare(data, name, true) as unknown as TrackTabs.Layout,
+        save: value => DS.putTabs(value),
+        say,
+        changed: () => {
+          updateInspector();
+          catalogue();
+        },
+      },
+      $('track-tabs'),
+      saved
+    );
+  }
+  DS.tabs()
+    .catch(() => null)
+    .then(startTrackTabs);
 
   let borderPlan: ReturnType<typeof F.planBorders> | null = null;
   function previewBorders() {
@@ -7127,13 +7306,29 @@ interface SelectDrag {
     // Shortcuts: the ones people use most, and the full list.
     const keys = sdCard('keys', 'Shortcuts', { link: { text: 'All shortcuts', run: () => CircuitHelp.shortcuts() } }),
       list = sdEl('dl', 'sd-keys'),
-      builder = CircuitHelp.SHORTCUTS.find(g => g.title === 'Track Builder') || CircuitHelp.SHORTCUTS[0];
-    for (const [label, ...combos] of builder.rows.slice(0, 5)) {
-      const dt = sdEl('dt');
-      for (const k of combos[0]) dt.append(sdEl('kbd', '', k));
-      list.append(dt, sdEl('dd', '', label));
-    }
-    keys.append(list);
+      change = sdEl('button', 'btn sm', 'Change shortcuts…');
+    const fillKeys = () => {
+      const builder = CircuitHelp.currentShortcuts().find(g => g.title === 'Track Builder')!;
+      list.replaceChildren();
+      for (const [label, ...combos] of builder.rows.slice(0, 5)) {
+        const dt = sdEl('dt');
+        for (const k of combos[0]) dt.append(sdEl('kbd', '', k));
+        list.append(dt, sdEl('dd', '', label));
+      }
+    };
+    fillKeys();
+    change.type = 'button';
+    change.id = 'sd-change-shortcuts';
+    change.onclick = () =>
+      KeymapUI.open({
+        get: () => keymap,
+        set: b => {
+          keymap = b;
+          Keymap.save(b);
+          fillKeys();
+        },
+      });
+    keys.append(list, change);
     // About.
     const about = sdCard('about', 'About Circuit', { wide: true }),
       line = sdEl(

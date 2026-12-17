@@ -1522,37 +1522,6 @@ function arrange<T extends { id: string }>(items: T[], selectedIds: Iterable<str
   return position === 'front' ? [...rest, ...chosen] : position === 'back' ? [...chosen, ...rest] : items.slice();
 }
 /** The command for a key press, or null. */
-function shortcut(e: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>): string | null {
-  const key = e.key.toLowerCase();
-  if (e.altKey) return null;
-  if (e.ctrlKey || e.metaKey)
-    return (
-      (
-        {
-          a: 'selectAll',
-          z: e.shiftKey ? 'redo' : 'undo',
-          y: 'redo',
-          d: 'duplicate',
-          s: 'save',
-          o: 'open',
-          n: 'newTrack',
-        } as Record<string, string>
-      )[key] || null
-    );
-  return (
-    (
-      {
-        r: e.shiftKey ? 'rotateBack' : 'rotate',
-        m: 'mirror',
-        f: 'fitSelection',
-        h: 'toggleSidebars',
-        delete: 'remove',
-        backspace: 'remove',
-        escape: 'escape',
-      } as Record<string, string>
-    )[key] || null
-  );
-}
 /** Calls render every frame between start() and stop(); request and cancel are e.g. requestAnimationFrame. */
 function animationLoop<H>(
   request: (tick: (t: number) => void) => H,
@@ -1661,7 +1630,6 @@ export {
   alternateRoutes,
   planBorders,
   mergeDefinitions,
-  shortcut,
   animationLoop,
   worldSegments,
   slotsMatch,

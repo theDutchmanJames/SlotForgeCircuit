@@ -456,6 +456,7 @@ declare namespace SF {
     'track-name': SF.Tag<'input'>;
     'track-sheet': SF.Tag<'section'>;
     'track-sheet-title': SF.Tag<'h2'>;
+    'track-tabs': SF.Tag<'div'>;
     'travel-direction': SF.Tag<'select'>;
     'ts-checks': SF.Tag<'div'>;
     'ts-copy-list': SF.Tag<'button'>;

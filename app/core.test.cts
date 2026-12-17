@@ -227,15 +227,6 @@ test('A saved catalogue piece is still that piece when its parameters are stored
   assert.equal(merged.pieces[0].definitionId, straight.id, 'no imported copy');
   assert.equal(Object.keys(merged.definitions).length, 0);
 });
-test('Browser shortcut modifiers cannot accidentally rotate or mirror a layout', () => {
-  // Partial key events: a modifier left out is simply not held.
-  assert.equal(F.shortcut({ key: 'r', ctrlKey: true } as KeyboardEvent), null);
-  assert.equal(F.shortcut({ key: 'm', metaKey: true } as KeyboardEvent), null);
-  assert.equal(F.shortcut({ key: 'r', altKey: true } as KeyboardEvent), null);
-  assert.equal(F.shortcut({ key: 'r' } as KeyboardEvent), 'rotate');
-  assert.equal(F.shortcut({ key: 'R', shiftKey: true } as KeyboardEvent), 'rotateBack');
-  assert.equal(F.shortcut({ key: 'z', ctrlKey: true, shiftKey: true } as KeyboardEvent), 'redo');
-});
 test('Preview start/stop never accumulates animation callbacks', () => {
   let next = 0,
     frames = 0;

@@ -254,6 +254,20 @@ const LocalWorkspace = {
   deferred,
   putCurrent: (data: RawData, source: LibrarySource) => put('current', data, source),
   putPacks: (data: RawData) => put('packs', data),
+  // The track tabs: on disk with the workspace, or in this browser when there is no disk.
+  async tabs(): Promise<unknown> {
+    if (mode === 'disk') return request('tabs');
+    try {
+      return JSON.parse(localStorage.getItem('slotforge.track-tabs.v1') as string);
+    } catch {
+      return null;
+    }
+  },
+  putTabs(value: unknown): Promise<unknown> {
+    if (mode === 'disk') return queue(() => request('tabs', 'PUT', value));
+    localStorage.setItem('slotforge.track-tabs.v1', JSON.stringify(value));
+    return Promise.resolve(value);
+  },
   list,
   summaries,
   page,

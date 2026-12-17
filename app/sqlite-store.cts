@@ -462,6 +462,25 @@ function trimTrash(db: Database, changes: Change[]) {
   }
   if (count) write(db, 'trash', '', old.slice(count), changes);
 }
+// any: the tab list from the app, checked field by field here
+function cleanTabs(raw: any) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tabs) || raw.tabs.length > 20)
+    fail('Choose up to 20 track tabs.');
+  const ids = new Set<string>();
+  const tabs = raw.tabs.map((t: any) => {
+    if (typeof t?.id !== 'string' || !/^[\w-]{1,100}$/.test(t.id) || ids.has(t.id)) fail('Invalid track tab.');
+    ids.add(t.id);
+    const data = t.data == null ? null : L.cleanLayout(t.data);
+    return {
+      id: t.id,
+      title: typeof t.title === 'string' ? t.title.slice(0, 100) : 'Untitled circuit',
+      data,
+      librarySource: data ? DL.validateSource(t.librarySource, data.design.id) : null,
+    };
+  });
+  if (!tabs.some((t: { id: string }) => t.id === raw.active)) fail('Invalid active track tab.');
+  return { active: raw.active as string, tabs };
+}
 function transaction<T>(db: Database, fn: (changes: Change[]) => T): T {
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -552,6 +571,7 @@ async function run(directory: string, method: string, args: any[]) {
     'previousBundle',
     'history',
     'trash',
+    'tabs',
   ].includes(method);
   // A read keeps the transaction the checks opened (one file lock instead of two), unless the
   // library summaries still need their one-time upgrade, which writes first.
@@ -652,6 +672,20 @@ async function run(directory: string, method: string, args: any[]) {
       });
     }
     if (method === 'history') return sql(db, 'SELECT seq,created FROM history ORDER BY seq DESC').all();
+    // The track tabs of the Track Builder: the open tracks besides the current one.
+    if (method === 'tabs') return meta(db, 'tabs') || null;
+    if (method === 'putTabs') {
+      const value = cleanTabs(args[0]);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        setMeta(db, 'tabs', value);
+        db.exec('COMMIT');
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+      return value;
+    }
     if (method === 'putCurrent') {
       const data = L.cleanLayout(args[0]),
         source = DL.validateSource(args[2], data.design.id);

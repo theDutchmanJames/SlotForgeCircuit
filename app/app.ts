@@ -19,6 +19,11 @@ import * as FreeFormTools from './freeform-tools.ts';
 import LocalWorkspace from './local-workspace.ts';
 import * as PdfLibrary from './pdf-library.ts';
 import * as PieceGuess from './piece-guess.ts';
+import * as Keymap from './keymap.ts';
+import * as TrackTabs from './track-tabs.ts';
+import * as KeymapUI from './keymap-ui.ts';
+import * as PackTools from './pack-tools.ts';
+import * as QuickPieces from './quick-pieces.ts';
 import * as SelectionBar from './selection-bar.ts';
 import * as PieceColours from './piece-colours.ts';
 import * as PlasticLanesUI from './plastic-lanes-ui.ts';
@@ -201,8 +206,11 @@ interface SelectDrag {
   let trackSheetTab = 'overview',
     trackSheetDirty = true,
     catalogueTab = 'Straights';
+  // All folders in one list, instead of one folder per tab.
+  let catalogueAll = false;
   try {
     catalogueTab = localStorage.getItem('slotforge.catalogue-tab.v1') || 'Straights';
+    catalogueAll = localStorage.getItem('slotforge.catalogue-all.v1') === 'true';
   } catch {}
   let colourByPiece = false,
     pieceColourModel = PieceColours.build([]);
@@ -220,7 +228,11 @@ interface SelectDrag {
     exportMenuGeneration = 0,
     exportSourceGeneration = 0;
   let planning = F.Planning.validate(),
-    designToolsUI: ReturnType<typeof DesignToolsUI.init> | null = null;
+    designToolsUI: ReturnType<typeof DesignToolsUI.init> | null = null,
+    /** The user's keyboard shortcuts (keymap.ts). */
+    keymap = Keymap.load(),
+    /** The track tabs above the canvas (track-tabs.ts), once started. */
+    trackTabs: ReturnType<typeof TrackTabs.start> | null = null;
   // Power base and feed wires on this track (power.js), and the latest check of them.
   let power = F.Power.empty(),
     powerCheck: SF.PowerAnalysis | null = null,
@@ -678,9 +690,17 @@ interface SelectDrag {
   // any: untrusted track JSON from a file or storage, checked by importLayout()
   function applyImport(raw: any, source: LibrarySource | null = null) {
     const result = I.importLayout(raw);
+    checkpoint();
+    loadLayoutState(result, source);
+    fit();
+    location.hash = 'builder';
+    routeSection();
+    say(source ? 'Saved track opened.' : 'Track imported. Choose Save to Library to keep a named copy.');
+  }
+  /** Shows a checked track in the builder (no undo step, no message): opening a file, a track tab. */
+  function loadLayoutState(result: ReturnType<typeof I.importLayout>, source: LibrarySource | null) {
     const merged = F.mergeDefinitions(result.definitions, result.pieces, defs);
     Object.assign(defs, merged.definitions);
-    checkpoint();
     librarySource = source;
     items = merged.pieces;
     planning = F.Planning.validate(result.workspace?.planning);
@@ -699,10 +719,6 @@ interface SelectDrag {
     updateSliders();
     updateCarControls();
     refresh();
-    fit();
-    location.hash = 'builder';
-    routeSection();
-    say(source ? 'Saved track opened.' : 'Track imported. Choose Save to Library to keep a named copy.');
   }
   const drawBody = (d: SF.PieceDefinition, print = false) =>
     d.parameters.routed
@@ -773,15 +789,18 @@ interface SelectDrag {
     layer.classList.toggle('locked', g.locked);
     $('space-guide-lock').textContent = g.locked ? 'Unlock guide' : 'Lock guide';
     $('space-guide-lock').setAttribute('aria-pressed', String(g.locked));
+    // Inside the guide, clicks and drags select pieces as anywhere else; the guide is moved by its
+    // edge (a wide band along the outline) and resized by its corner handle.
     svg(
       'path',
       {
         d: F.Routed.Table.path(g),
         class: 'space-guide-area' + (g.kind === 'table' ? ' space-guide-table' : ''),
-        'data-guide': 'move',
+        'pointer-events': 'none',
       },
       layer
     );
+    svg('path', { d: F.Routed.Table.path(g), class: 'space-guide-edge', 'data-guide': 'move' }, layer);
     if (g.shape?.type === 'boards')
       svg(
         'path',
@@ -996,6 +1015,7 @@ interface SelectDrag {
   }
   function renderCanvas(guide: SnapGuide | null = null) {
     updatePieceColours();
+    updatePiecesLeft();
     renderSnapGuide(guide);
     renderSpaceGuide();
     renderPieces();
@@ -1313,6 +1333,7 @@ interface SelectDrag {
     renderLapTimes();
     renderElevationProfile();
     renderTrackSheet();
+    trackTabs?.render();
     if (saveLocal) persist();
   }
   // Lap time per lane from the Tune profile (same speed plan as Live Preview).
@@ -1579,9 +1600,13 @@ interface SelectDrag {
     }
   }
   function updateFilterBadge() {
-    const n = [$('buildable').checked, $('search-all').checked, $('mirror-new').checked, colourByPiece].filter(
-        Boolean
-      ).length,
+    const n = [
+        $('buildable').checked,
+        $('search-all').checked,
+        $('mirror-new').checked,
+        colourByPiece,
+        catalogueAll,
+      ].filter(Boolean).length,
       badge = $('catalogue-filter-count');
     badge.textContent = String(n);
     badge.hidden = !n;
@@ -1644,8 +1669,8 @@ interface SelectDrag {
       say('FreeForm is one complete circuit. Use New track to begin a piece-based design.', true);
       return false;
     }
-    if (items.length >= 500) {
-      say('This first iteration supports up to 500 placed pieces.', true);
+    if (items.length >= F.MAX_PIECES) {
+      say(`A track holds up to ${F.MAX_PIECES} pieces.`, true);
       return false;
     }
     checkpoint();
@@ -1739,29 +1764,37 @@ interface SelectDrag {
     $('pack-info').textContent = text;
     $('pack-info').title = p.planningNote || '';
   }
-  // Recently used pieces, per pack: the Recent row above the catalogue.
-  let recentPieces: Record<string, string[]> = {};
-  try {
-    const saved = JSON.parse(localStorage.getItem('slotforge.recent-pieces.v1') as string); // JSON.parse(null) is null
-    if (saved && typeof saved === 'object')
-      for (const [k, v] of Object.entries(saved))
-        if (Array.isArray(v)) recentPieces[k] = v.filter(x => typeof x === 'string').slice(0, 6);
-  } catch {}
+  // Recently used pieces, per pack: the Recent row above the catalogue. Tiles keep their place, so
+  // placing a piece never moves the others under the pointer; a new piece takes the oldest tile.
+  let recentPieces = QuickPieces.readRecent(storedJSON('slotforge.recent-pieces.v1'));
+  // Favourite pieces, per pack, in the order they were starred.
+  let favouritePieces = QuickPieces.readFavourites(storedJSON('slotforge.favourite-pieces.v1'));
+  function storedJSON(key: string): unknown {
+    try {
+      return JSON.parse(localStorage.getItem(key) as string); // JSON.parse(null) is null
+    } catch {
+      return null;
+    }
+  }
   function rememberPiece(packId: string, id: string) {
-    recentPieces = {
-      ...recentPieces,
-      [packId]: [id, ...(recentPieces[packId] || []).filter(x => x !== id)].slice(0, 6),
-    };
+    recentPieces = QuickPieces.use(recentPieces, packId, id);
     try {
       localStorage.setItem('slotforge.recent-pieces.v1', JSON.stringify(recentPieces));
     } catch {}
+  }
+  function toggleFavourite(packId: string, id: string) {
+    favouritePieces = QuickPieces.toggle(favouritePieces, packId, id);
+    try {
+      localStorage.setItem('slotforge.favourite-pieces.v1', JSON.stringify(favouritePieces));
+    } catch {}
+    return (favouritePieces[packId] || []).includes(id);
   }
   // A click on a piece in the catalogue (or the Recent row): add it, or plan with its artwork.
   function place(d: CataloguePiece, pack: PackInfo) {
     if (d.geometry) {
       if (d.parameters.routed && pack.id === F.Routed.ID) {
-        if (items.length >= 500) {
-          say('This first iteration supports up to 500 placed pieces.', true);
+        if (items.length >= F.MAX_PIECES) {
+          say(`A track holds up to ${F.MAX_PIECES} pieces.`, true);
           return;
         }
         add(routedCatalogueDefinition(d), CP.preferredFlip(d, mirrorNew));
@@ -1813,7 +1846,7 @@ interface SelectDrag {
       : CF.group(list).map(f => ({ ...f, pack }));
     const found = folders.reduce((n, f) => n + f.pieces.length, 0);
     // Without a search, one folder at a time behind tabs; a search shows every folder that matches.
-    const tabbed = !query,
+    const tabbed = !query && !catalogueAll,
       tabs = tabbed ? folders.filter(f => f.pieces.length) : [],
       tab = tabs.find(f => f.name === catalogueTab) || tabs[0] || null;
     renderCatalogueTabs(tabs, tab?.name);
@@ -1821,40 +1854,19 @@ interface SelectDrag {
       ? `${found} pieces · ${folders.length} ${folders.length === 1 ? 'pack' : 'packs'}`
       : list.length + ' pieces';
     $('catalogue').replaceChildren();
-    const recent = query
-      ? []
-      : ((recentPieces[pack.id] || [])
-          .map(id => list.find(d => d.id === id))
-          .filter(Boolean)
-          .slice(0, 6) as CataloguePiece[]);
-    if (recent.length) {
-      const row = document.createElement('div');
-      row.className = 'recent-pieces';
-      row.setAttribute('role', 'group');
-      row.setAttribute('aria-label', 'Recently used pieces');
-      const label = document.createElement('span');
-      label.className = 'recent-label';
-      label.textContent = 'Recent';
-      row.append(label);
-      for (const d of recent) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'recent-piece';
-        b.title = 'Add ' + d.name + (d.sku ? ' · ' + d.sku : '');
-        b.setAttribute('aria-label', 'Add ' + d.name);
-        b.append(pieceThumb(d));
-        b.onclick = () => place(d, pack);
-        row.append(b);
-      }
-      $('catalogue').append(row);
-    }
+    const quick = document.createElement('div');
+    quick.id = 'quick-pieces';
+    $('catalogue').append(quick);
+    if (!query) renderQuickPieces(pack, list);
     for (const folder of folders) {
       if (query && !folder.pieces.length) continue;
       if (tabbed && tab && folder !== tab) continue;
       const details = document.createElement('details');
       details.className = 'catalogue-folder' + (tabbed ? ' lb-flat' : '');
       const key = folder.pack.id + ':' + folder.name;
-      details.open = tabbed || (query ? !!folder.pieces.length : (folderState[key] ?? folder.name === 'Straights'));
+      details.open =
+        tabbed ||
+        (query ? !!folder.pieces.length : (folderState[key] ?? (catalogueAll || folder.name === 'Straights')));
       const heading = document.createElement('summary');
       heading.textContent = folder.name;
       const count = document.createElement('span');
@@ -1905,10 +1917,32 @@ interface SelectDrag {
               ? 'Visual planning · approximate'
               : 'Reference · planning options');
         if (!d.geometry) small.className = 'reference';
+        const left = document.createElement('span');
+        left.className = 'piece-left';
+        left.dataset.key = DesignTools.inventoryKey(d);
+        small.append(left);
         words.append(name, small);
         button.append(words);
         button.onclick = () => place(d, folder.pack);
-        contents.append(button);
+        const row = document.createElement('div'),
+          star = document.createElement('button'),
+          packId = folder.pack.id;
+        row.className = 'piece-row';
+        star.type = 'button';
+        star.className = 'piece-star';
+        star.textContent = '★';
+        const showStar = (on: boolean) => {
+          star.setAttribute('aria-pressed', String(on));
+          star.title = on ? 'Remove from Favourites' : 'Add to Favourites';
+          star.setAttribute('aria-label', star.title + ': ' + d.name);
+        };
+        showStar((favouritePieces[packId] || []).includes(d.id));
+        star.onclick = () => {
+          showStar(toggleFavourite(packId, d.id));
+          if (!query && packId === pack.id) renderQuickPieces(pack, list);
+        };
+        row.append(button, star);
+        contents.append(row);
       }
     }
     if (!(everywhere ? found : list.length)) {
@@ -1920,6 +1954,60 @@ interface SelectDrag {
           ? 'No buildable pieces match. Turn off “Buildable only” to see reference artwork.'
           : 'No matching pieces.';
       $('catalogue').append(n);
+    }
+    updatePiecesLeft();
+  }
+  // The Favourites and Recent rows above the piece list.
+  function renderQuickPieces(pack: PackInfo, list: CataloguePiece[]) {
+    const host = document.getElementById('quick-pieces');
+    if (!host) return;
+    const byId = (id: string) => list.find(d => d.id === id),
+      favourites = (favouritePieces[pack.id] || []).map(byId).filter(Boolean) as CataloguePiece[],
+      recent = (recentPieces[pack.id]?.slots || [])
+        .filter(id => !favourites.some(d => d.id === id))
+        .map(byId)
+        .filter(Boolean) as CataloguePiece[];
+    const row = (label: string, aria: string, pieces: CataloguePiece[], cls: string) => {
+      const box = document.createElement('div');
+      box.className = 'recent-pieces ' + cls;
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', aria);
+      const title = document.createElement('span');
+      title.className = 'recent-label';
+      title.textContent = label;
+      box.append(title);
+      for (const d of pieces) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'recent-piece';
+        b.title = 'Add ' + d.name + (d.sku ? ' · ' + d.sku : '');
+        b.setAttribute('aria-label', 'Add ' + d.name);
+        b.append(pieceThumb(d));
+        b.onclick = () => place(d, pack);
+        box.append(b);
+      }
+      return box;
+    };
+    host.replaceChildren(
+      ...(favourites.length ? [row('Favourites', 'Favourite pieces', favourites, 'favourite-pieces')] : []),
+      ...(recent.length ? [row('Recent', 'Recently used pieces', recent, 'recently-used')] : [])
+    );
+  }
+  // “12 of 50 left” beside each piece you have set a You own count for.
+  function updatePiecesLeft() {
+    const spans = document.querySelectorAll<HTMLElement>('#catalogue .piece-left');
+    if (!spans.length) return;
+    const owned = ownedPieces(),
+      used: Record<string, number> = Object.create(null);
+    for (const item of items) {
+      const d = defs[item.definitionId];
+      if (d) used[DesignTools.inventoryKey(d)] = (used[DesignTools.inventoryKey(d)] || 0) + 1;
+    }
+    for (const s of spans) {
+      const have = owned[s.dataset.key!],
+        text = QuickPieces.leftText(have, used[s.dataset.key!] || 0);
+      s.textContent = text ? ' · ' + text : '';
+      s.classList.toggle('short', !!have && (used[s.dataset.key!] || 0) > have);
     }
   }
   function openReference(source: ReferenceSource, piece: SF.PlacedPiece | null = null) {
@@ -2177,8 +2265,8 @@ interface SelectDrag {
     }
     const group = selection();
     if (!group.length) return;
-    if (items.length + group.length > 500) {
-      say('The layout limit is 500 pieces.', true);
+    if (items.length + group.length > F.MAX_PIECES) {
+      say(`A track holds up to ${F.MAX_PIECES} pieces.`, true);
       return;
     }
     checkpoint();
@@ -2198,6 +2286,87 @@ interface SelectDrag {
     items.push(...(copies as SF.PlacedPiece[])); // copies carry locked: false; SF.PlacedPiece only allows true
     setSelection(copies.map(p => p.id));
     refresh();
+  }
+  // Arrow keys move the selection a millimetre (Shift: ten); a run of presses is one undo step.
+  let nudgeTimer = 0;
+  function nudge(dx: number, dy: number) {
+    if (!selectedIds.size || selectionLocked()) return;
+    if (!nudgeTimer) checkpoint();
+    clearTimeout(nudgeTimer);
+    nudgeTimer = window.setTimeout(() => (nudgeTimer = 0), 800);
+    items = items.map(p => (selectedIds.has(p.id) ? { ...p, x: p.x + dx, y: p.y + dy } : p));
+    refresh();
+    $('status').textContent =
+      `Moved ${selectedIds.size} ${selectedIds.size === 1 ? 'piece' : 'pieces'} ${Math.abs(dx || dy)} mm`;
+  }
+  // Copy, cut and paste: the clipboard holds pieces with their definitions, so they paste into
+  // another track (or track tab) as they are. It is kept in this browser profile.
+  const CLIPBOARD = 'slotforge.clipboard.v1';
+  let clipboard: { items: SF.PlacedPiece[]; definitions: SF.Definitions } | null = null;
+  function copySelection(cut: boolean) {
+    const group = selection();
+    if (!group.length) return say('Select pieces to ' + (cut ? 'cut.' : 'copy.'));
+    if (group.some(p => defOf(p).parameters.type === 'freeform'))
+      return say('FreeForm drawings are copied with Save to Library as a new copy.', true);
+    const definitions: SF.Definitions = Object.create(null);
+    for (const p of group) definitions[p.definitionId] = defOf(p);
+    clipboard = { items: group.map(p => ({ ...p })), definitions };
+    try {
+      localStorage.setItem(CLIPBOARD, JSON.stringify(clipboard));
+    } catch {}
+    if (cut) {
+      if (selectionLocked()) return say('Locked pieces are copied but not cut.');
+      remove();
+    }
+    say(`${cut ? 'Cut' : 'Copied'} ${group.length} ${group.length === 1 ? 'piece' : 'pieces'}.`);
+  }
+  function paste() {
+    let data = clipboard;
+    try {
+      const saved = JSON.parse(localStorage.getItem(CLIPBOARD) as string);
+      if (saved?.items?.length) data = saved;
+    } catch {}
+    if (!data?.items?.length) return say('Copy or cut pieces first.');
+    if (items.length + data.items.length > F.MAX_PIECES)
+      return say(`A track holds up to ${F.MAX_PIECES} pieces.`, true);
+    let incoming: SF.Definitions;
+    try {
+      incoming = Object.fromEntries(
+        Object.values(data.definitions).map(d => [d.id, F.validateDefinition(d)])
+      ) as SF.Definitions;
+    } catch {
+      return say('The clipboard could not be read. Copy the pieces again.', true);
+    }
+    const merged = F.mergeDefinitions(incoming, data.items, defs);
+    Object.assign(defs, merged.definitions);
+    // Paste in the middle of the view; when that is where the pieces already are, a little to the side.
+    const b = F.bounds(merged.pieces, defs),
+      cx = view.x + view.w / 2,
+      cy = view.y + view.h / 2;
+    let dx = cx - (b[0] + b[2] / 2),
+      dy = cy - (b[1] + b[3] / 2);
+    if (Math.hypot(dx, dy) < 60) {
+      dx += 120;
+      dy += 120;
+    }
+    checkpoint();
+    stop();
+    const groups = new Map<string, string>(),
+      copies = merged.pieces.map(p => {
+        if (p.groupId && !groups.has(p.groupId)) groups.set(p.groupId, F.uid());
+        const { locked: _locked, ...rest } = p;
+        return {
+          ...rest,
+          id: F.uid(),
+          ...(p.groupId ? { groupId: groups.get(p.groupId) } : {}),
+          x: p.x + dx,
+          y: p.y + dy,
+        };
+      });
+    items.push(...copies);
+    setSelection(copies.map(p => p.id));
+    refresh();
+    say(`Pasted ${copies.length} ${copies.length === 1 ? 'piece' : 'pieces'}. Drag them into place.`);
   }
   function remove() {
     if (!selectedIds.size || selectionLocked()) return;
@@ -2485,6 +2654,8 @@ interface SelectDrag {
     customToBuilder = false,
     /** The product code a copy keeps, so it shares the original's stock. */
     customSku: string | undefined,
+    /** The piece being edited in place (Edit measurements), or null when making a new piece. */
+    customEditId: string | null = null,
     customSlotOffsets: number[] | null = null;
   const plasticCustomHost = document.createElement('div');
   $('piece-form').querySelector('[name=family]')!.closest('label')!.after(plasticCustomHost); // in index.html
@@ -2501,8 +2672,8 @@ interface SelectDrag {
         const next: CustomLibrary = CP.read(CP.serialize(customLibrary)),
           pack = next.packs.find(p => p.id === packId);
         if (!pack) throw Error('Choose an existing custom pack.');
-        if (next.packs.reduce((n, p) => n + p.pieces.length, 0) >= 500)
-          throw Error('The custom library supports up to 500 pieces.');
+        if (next.packs.reduce((n, p) => n + p.pieces.length, 0) >= CP.MAX_CUSTOM)
+          throw Error(`Your packs hold up to ${CP.MAX_CUSTOM} custom pieces.`);
         d = { ...d, pack: pack.name };
         pack.pieces.push(d);
         pack.inLibrary = true;
@@ -2690,7 +2861,8 @@ interface SelectDrag {
     }
     return { source: d as CataloguePiece, pack: undefined };
   }
-  function openCustom(from?: SF.PieceDefinition) {
+  function openCustom(from?: SF.PieceDefinition, edit = false) {
+    customEditId = edit && from ? from.id : null;
     // A piece with only a picture starts from a guess; the user measures theirs and adjusts it.
     const guessed = !!from && (!from.parameters || from.parameters.type === 'reference');
     if (from && guessed) {
@@ -2701,8 +2873,12 @@ interface SelectDrag {
     customSku = from?.sku;
     customSlotOffsets = from?.parameters.laneOffsetsMm ? [...from.parameters.laneOffsetsMm] : null;
     customToBuilder = document.body.dataset.section === 'builder';
-    $('create-piece').textContent = customToBuilder ? 'Create & add to track' : 'Add piece to pack';
-    $('piece-pack-name').textContent = 'Adding to ' + activePack().name;
+    $('create-piece').textContent = customEditId
+      ? 'Save changes'
+      : customToBuilder
+        ? 'Create & add to track'
+        : 'Add piece to pack';
+    $('piece-pack-name').textContent = (customEditId ? 'Editing in ' : 'Adding to ') + activePack().name;
     const form = $('piece-form');
     form.reset();
     plasticCustomFields.set(from?.parameters.laneAdjustment as SF.PlasticLaneAdjustment | null); // undefined acts as null
@@ -2715,7 +2891,7 @@ interface SelectDrag {
     }
     if (from) {
       f.curveMode.value = 'independent';
-      f.name.value = from.name.slice(0, 91) + ' — custom';
+      f.name.value = customEditId ? from.name : from.name.slice(0, 91) + ' — custom';
       for (const [k, v] of Object.entries(from.parameters))
         if ((f as unknown as FormFields)[k]) (f as unknown as FormFields)[k].value = v;
       if (from.parameters.laneChange) f.type.value = 'lane-' + from.parameters.laneChange;
@@ -2745,8 +2921,9 @@ interface SelectDrag {
     e.preventDefault();
     updateCustom();
     if (!customDraft) return;
-    if (customs.length >= 500) {
-      say('The custom library supports up to 500 pieces.', true);
+    if (customEditId) return saveEditedPiece(customEditId, customDraft);
+    if (customs.length >= CP.MAX_CUSTOM) {
+      say(`Your packs hold up to ${CP.MAX_CUSTOM} custom pieces.`, true);
       return;
     }
     const d = { ...customDraft, id: 'custom:' + F.uid() };
@@ -2776,6 +2953,177 @@ interface SelectDrag {
       say(d.name + ' added to ' + activePack().name + '.');
     }
   }
+  // Edit measurements: the piece keeps its id, so pieces on the track take the new shape and
+  // are joined up again (PackTools.reflow).
+  function saveEditedPiece(id: string, draft: SF.PieceDefinition) {
+    const pack = customLibrary.packs.find(p => p.pieces.some(d => d.id === id));
+    if (!pack) return say('This piece is no longer in your packs.', true);
+    const d = { ...draft, id, pack: pack.name };
+    const owned = Number($('piece-form').elements.owned.value) || 0;
+    if (owned || customLibrary.stock?.[DesignTools.inventoryKey(d)])
+      customLibrary = CP.setStock(customLibrary, DesignTools.inventoryKey(d), owned);
+    $('piece-dialog').close();
+    if (wbEditing()) {
+      wbView.pack = pack.id;
+      wbView.piece = id;
+      undockPieceForm();
+    }
+    replacePackPieces(pack, [d]);
+  }
+  /** Puts changed pieces into a pack, saves it, and joins up the pieces on the current track. */
+  function replacePackPieces(pack: CustomPack, changed: SF.PieceDefinition[]) {
+    const before = { ...defs },
+      ids = new Set(changed.map(d => d.id)),
+      byId = new Map(changed.map(d => [d.id, d]));
+    pack.pieces = pack.pieces.map(d => byId.get(d.id) || d);
+    for (const d of changed) defs[d.id] = d;
+    persistCustom();
+    catalogue();
+    renderWorkbench();
+    const onTrack = items.filter(p => ids.has(p.definitionId)).length;
+    if (!onTrack) return say(changed.length === 1 ? changed[0].name + ' saved.' : changed.length + ' pieces saved.');
+    checkpoint();
+    const out = PackTools.reflow(items, before, defs, ids);
+    items = out.items;
+    refresh();
+    say(
+      `Saved. ${onTrack} ${onTrack === 1 ? 'piece' : 'pieces'} on this track changed` +
+        (out.moved ? `; ${out.moved} moved to stay joined` : '') +
+        (out.gaps.length
+          ? `. A loop no longer closes: ${out.gaps.map(g => g.toFixed(1) + ' mm').join(', ')} gap. Undo puts the pieces back.`
+          : '. Undo puts the pieces back.')
+    );
+  }
+  // Pack measurements: the road of every piece at once, and the standard pieces of a set.
+  function openPackMeasurements() {
+    const pack = customLibrary.packs.find(p => p.id === wbView.pack);
+    if (!pack) return;
+    customLibrary.activePackId = pack.id;
+    const f = $('pack-measure-form').elements as unknown as Record<string, HTMLInputElement>,
+      road = PackTools.packRoad(pack.pieces) || { widthMm: 156, laneCount: 2, laneSpacingMm: 78 },
+      straights = pack.pieces.filter(d => d.parameters?.type === 'straight' && !d.parameters.laneChange),
+      curves = pack.pieces.filter(d => d.parameters?.type === 'curve'),
+      family = pack.curveFamily,
+      tightest = Math.min(...curves.map(d => d.parameters.innerRadiusMm || Infinity));
+    f.widthMm.value = String(road.widthMm);
+    f.laneCount.value = String(road.laneCount);
+    f.laneSpacingMm.value = String(road.laneSpacingMm);
+    f.straightMm.value = String(Math.max(0, ...straights.map(d => d.parameters.lengthMm || 0)) || 350);
+    f.innerRadiusMm.value = String(family?.innerRadiusMm || (Number.isFinite(tightest) ? tightest : 214));
+    f.angleDeg.value = String(family?.angleDeg || curves[0]?.parameters.angleDeg || 45);
+    f.radii.value = '3';
+    $('pack-measure-pack').textContent = pack.name + ' · ' + pack.pieces.length + ' pieces';
+    $('pack-measure-error').textContent = '';
+    renderPackSuggestions();
+    $('pack-measure-dialog').showModal();
+  }
+  function packMeasurements(): PackTools.SetMeasurements {
+    const form = $('pack-measure-form'),
+      f = form.elements as unknown as Record<string, HTMLInputElement>,
+      n = (k: string) => Number(f[k].value);
+    return {
+      widthMm: n('widthMm'),
+      laneCount: Math.round(n('laneCount')),
+      laneSpacingMm: n('laneSpacingMm'),
+      straightMm: n('straightMm'),
+      innerRadiusMm: n('innerRadiusMm'),
+      angleDeg: n('angleDeg'),
+      radii: Math.round(n('radii')),
+      fractions: [...form.querySelectorAll<HTMLInputElement>('[name=fraction]:checked')].map(c => Number(c.value)),
+    };
+  }
+  function renderPackSuggestions() {
+    const host = $('pack-suggestions');
+    let list: PackTools.Suggestion[] = [];
+    try {
+      list = PackTools.suggestions(packMeasurements(), activePack().pieces);
+    } catch {}
+    host.replaceChildren(
+      ...list.map(s => {
+        const label = document.createElement('label'),
+          box = document.createElement('input');
+        label.className = 'lb-check';
+        box.type = 'checkbox';
+        box.value = s.key;
+        box.checked = !s.already;
+        box.disabled = s.already;
+        label.append(box, ' ' + s.name + (s.already ? ' · in the pack' : ''));
+        return label;
+      })
+    );
+    $('pack-suggest-add').disabled = !list.some(s => !s.already);
+  }
+  function applyPackRoad() {
+    const pack = activePack(),
+      m = packMeasurements();
+    try {
+      if (!(m.widthMm > 0 && m.laneCount >= 1 && m.laneSpacingMm > 0))
+        throw Error('Enter the road width, lanes and spacing.');
+      const changed = pack.pieces
+        .filter(d => PackTools.hasRoad(d))
+        .map(d => PackTools.withRoad(d, m))
+        .filter(d => JSON.stringify(d.parameters) !== JSON.stringify(defs[d.id]?.parameters));
+      if (!changed.length) return say('Every piece already has this road.');
+      if (pack.curveFamily)
+        pack.curveFamily = {
+          ...pack.curveFamily,
+          widthMm: m.widthMm,
+          laneCount: m.laneCount,
+          laneSpacingMm: m.laneSpacingMm,
+        };
+      replacePackPieces(pack, changed);
+      $('pack-measure-error').textContent = '';
+      renderPackSuggestions();
+    } catch (e) {
+      $('pack-measure-error').textContent = (e as Error).message;
+    }
+  }
+  function addSuggestedPieces() {
+    const pack = activePack(),
+      chosen = new Set(
+        [...$('pack-suggestions').querySelectorAll<HTMLInputElement>('input:checked:not(:disabled)')].map(b => b.value)
+      );
+    try {
+      const m = packMeasurements(),
+        list = PackTools.suggestions(m, pack.pieces).filter(s => chosen.has(s.key));
+      if (!list.length) throw Error('Choose at least one piece to add.');
+      if (customs.length + list.length > CP.MAX_CUSTOM)
+        throw Error(`Your packs hold up to ${CP.MAX_CUSTOM} custom pieces.`);
+      const made = list.map(s =>
+        F.validateDefinition({
+          id: 'custom:' + F.uid(),
+          name: s.name.replace(/ · [\d.]+ mm$/, ''),
+          pack: pack.name,
+          family: 'custom',
+          parameters: s.parameters,
+          color: '#3d4148',
+          status: 'user-defined',
+        })
+      );
+      pack.pieces.push(...made);
+      for (const d of made) defs[d.id] = d;
+      if (m.radii > 0)
+        pack.curveFamily = {
+          innerRadiusMm: m.innerRadiusMm,
+          widthMm: m.widthMm,
+          angleDeg: m.angleDeg,
+          laneCount: m.laneCount,
+          laneSpacingMm: m.laneSpacingMm,
+        };
+      persistCustom();
+      catalogue();
+      renderWorkbench();
+      renderPackSuggestions();
+      $('pack-measure-error').textContent = '';
+      say(made.length + (made.length === 1 ? ' piece' : ' pieces') + ' added to ' + pack.name + '.');
+    } catch (e) {
+      $('pack-measure-error').textContent = (e as Error).message;
+    }
+  }
+  $('wb-pack-measure').onclick = openPackMeasurements;
+  $('pack-road-apply').onclick = applyPackRoad;
+  $('pack-suggest-add').onclick = addSuggestedPieces;
+  $('pack-measure-form').addEventListener('input', renderPackSuggestions);
   // any: untrusted pack JSON from a file, checked by CustomPacks.importPack()
   async function importPack(raw: any) {
     if (raw?.format === 'slotforge.layout')
@@ -3125,16 +3473,26 @@ interface SelectDrag {
         setSelection(chosen);
         renderCanvas();
       }
-      const box = $('selection-box');
+      const box = $('selection-box'),
+        width = Math.abs(pos[0] - drag!.start[0]),
+        height = Math.abs(pos[1] - drag!.start[1]);
       box.style.display = 'block';
       for (const [k, v] of Object.entries({
         x: Math.min(pos[0], drag!.start[0]),
         y: Math.min(pos[1], drag!.start[1]),
-        width: Math.abs(pos[0] - drag!.start[0]),
-        height: Math.abs(pos[1] - drag!.start[1]),
+        width,
+        height,
       }))
         box.setAttribute(k, String(v));
-      $('status').textContent = selectedIds.size + ' pieces selected';
+      // The size of the box, beside the pointer: how big something is, without a space guide.
+      const size = guideSize({ lengthMm: Math.round(width), widthMm: Math.round(height) }),
+        tag = $('selection-size'),
+        wrap = tag.parentElement!.getBoundingClientRect();
+      tag.textContent = size;
+      tag.hidden = false;
+      tag.style.left = Math.min(wrap.width - 150, e.clientX - wrap.left + 14) + 'px';
+      tag.style.top = Math.max(4, e.clientY - wrap.top - 30) + 'px';
+      $('status').textContent = selectedIds.size + ' pieces selected · box ' + size;
       return;
     }
     const dx = pos[0] - drag!.start[0],
@@ -3209,6 +3567,7 @@ interface SelectDrag {
     }
     if (drag.type === 'select') {
       $('selection-box').style.display = 'none';
+      $('selection-size').hidden = true;
       if (cancel) {
         setSelection(drag.previous, drag.previousPrimary);
         renderCanvas();
@@ -3251,7 +3610,7 @@ interface SelectDrag {
       e.preventDefault();
       return;
     }
-    const action = F.shortcut(e);
+    const action = Keymap.actionFor(keymap, Keymap.combo(e));
     if (!action) return;
     e.preventDefault();
     if (drag) {
@@ -3267,18 +3626,40 @@ interface SelectDrag {
       undo,
       redo,
       duplicate,
+      copy: () => copySelection(false),
+      cut: () => copySelection(true),
+      paste,
       save,
       rotate,
       rotateBack: () => rotate(-1),
       fitSelection,
+      fitTrack: fit,
+      zoomIn: () => zoom(0.8),
+      zoomOut: () => zoom(1.25),
       toggleSidebars: () => BuilderLayout?.toggleSidebars(),
+      toggleSnap: () => $('snap').click(),
       mirror,
       remove,
       escape: () => select(null),
+      nudgeLeft: () => nudge(-1, 0),
+      nudgeRight: () => nudge(1, 0),
+      nudgeUp: () => nudge(0, -1),
+      nudgeDown: () => nudge(0, 1),
+      nudgeLeftFar: () => nudge(-10, 0),
+      nudgeRightFar: () => nudge(10, 0),
+      nudgeUpFar: () => nudge(0, -10),
+      nudgeDownFar: () => nudge(0, 10),
+      measure: () => designToolsUI?.startMeasuring('points'),
+      measurePieces: () => designToolsUI?.startMeasuring('pieces'),
+      deleteLastMeasurement: () => designToolsUI?.deleteLastMeasurement(),
+      newTab: () => trackTabs?.add(),
+      nextTab: () => trackTabs?.step(1),
+      previousTab: () => trackTabs?.step(-1),
+      closeTab: () => trackTabs?.closeActive(),
       open: openTrackFile,
       newTrack: () => confirmReplace(newTrack),
     };
-    actions[action]();
+    actions[action]?.();
   });
   document.addEventListener('keyup', e => {
     if (e.code === 'Space') space = false;
@@ -3455,6 +3836,14 @@ interface SelectDrag {
   };
   $('search').oninput = catalogue;
   $('buildable').onchange = catalogue;
+  $('catalogue-all').checked = catalogueAll;
+  $('catalogue-all').onchange = () => {
+    catalogueAll = $('catalogue-all').checked;
+    try {
+      localStorage.setItem('slotforge.catalogue-all.v1', String(catalogueAll));
+    } catch {}
+    catalogue();
+  };
   // The pack card opens the pack list; the options button opens the piece-list options.
   Menus.attach($('pack-card'), $('pack-menu'));
   {
@@ -3630,6 +4019,7 @@ interface SelectDrag {
     $('track-name').value = title;
     updateInspector();
     persist();
+    trackTabs?.render();
   };
   for (const [k, id] of [
     ['x', 'pos-x'],
@@ -3772,6 +4162,69 @@ interface SelectDrag {
     updateInspector();
   }
 
+  // Track tabs: several tracks open at once. The tab in front is the builder's current track.
+  function startTrackTabs(saved: unknown) {
+    trackTabs = TrackTabs.start(
+      {
+        capture: () => ({ data: layout(false), source: librarySource, title }),
+        title: () => title,
+        load(data, source) {
+          stop();
+          finishDrag(true);
+          if (data) {
+            try {
+              loadLayoutState(I.importLayout(data), source);
+              return;
+            } catch (e) {
+              say('This tab’s track could not be opened: ' + (e as Error).message, true);
+            }
+          }
+          librarySource = null;
+          integrationState = I.newState();
+          planning = F.Planning.validate();
+          power = F.Power.empty();
+          spaceGuide = null;
+          routedState = F.Routed.workspace();
+          syncRoutedPack();
+          items = [];
+          setSelection([]);
+          title = 'Untitled circuit';
+          $('track-name').value = title;
+          refresh();
+        },
+        undo: {
+          get: () => ({ history: [...history], future: [...future] }),
+          set(h) {
+            history = [...h.history];
+            future = [...h.future];
+            $('undo').disabled = !history.length;
+            $('redo').disabled = !future.length;
+          },
+        },
+        view: {
+          get: () => ({ x: view.x, y: view.y, w: view.w }),
+          set(v) {
+            if (!v) return fit();
+            Object.assign(view, v);
+            updateView();
+          },
+        },
+        copy: (data, name) => DL.prepare(data, name, true) as unknown as TrackTabs.Layout,
+        save: value => DS.putTabs(value),
+        say,
+        changed: () => {
+          updateInspector();
+          catalogue();
+        },
+      },
+      $('track-tabs'),
+      saved
+    );
+  }
+  DS.tabs()
+    .catch(() => null)
+    .then(startTrackTabs);
+
   let borderPlan: ReturnType<typeof F.planBorders> | null = null;
   function previewBorders() {
     const roads = selection().filter(p => ['straight', 'curve'].includes(defOf(p).parameters.type)),
@@ -3783,7 +4236,7 @@ interface SelectDrag {
         ? 'Inside and outside follow the connected circuit, including straights, bends and mirrored pieces.'
         : 'Open or unsupported circuits have no unique inside. Sides follow a connected bend; isolated straights use local right as inside and local left as outside. Use Both sides when unsure.';
     $('borders-summary').textContent = borderPlan.overflow
-      ? 'These borders would exceed the 500-piece layout limit. Select fewer road pieces.'
+      ? `These borders would take the track past ${F.MAX_PIECES} pieces. Select fewer road pieces.`
       : borderPlan.added.length +
         ' border pieces will be added.' +
         (borderPlan.duplicates ? ' ' + borderPlan.duplicates + ' already placed sections skipped.' : '');
@@ -4090,6 +4543,7 @@ interface SelectDrag {
       );
     host.replaceChildren(...parts);
     $('wb-new-piece').hidden = !wbOwn(p) || (p.pieces.every(d => d.parameters?.routed) && p.pieces.length > 0);
+    $('wb-pack-measure').hidden = $('wb-new-piece').hidden;
     return list;
   }
   function renderWbPiece(p: PackInfo, d: CataloguePiece) {
@@ -4148,7 +4602,7 @@ interface SelectDrag {
       'p',
       'wb-note',
       own
-        ? 'Your piece. Copy & adjust makes a new version; tracks keep the version they use.'
+        ? 'Your piece. Edit measurements changes it, and pieces on the current track follow. Copy & adjust makes a new version.'
         : !d.parameters || d.parameters.type === 'reference'
           ? 'Only a picture of this piece is known. Copy it into your pack to give it your own measurements.'
           : 'Built-in pieces keep their measurements. To change one, copy it into one of your packs.'
@@ -4171,6 +4625,13 @@ interface SelectDrag {
       place(d, p);
     });
     const tools = wbEl('div', 'wb-ins-tools');
+    if (own && d.parameters && !d.parameters.routed && d.parameters.type !== 'freeform')
+      tools.append(
+        button('Edit measurements', 'btn', () => {
+          customLibrary.activePackId = p.id;
+          openCustom(d, true);
+        })
+      );
     tools.append(copy);
     if (own) {
       const remove = button('Delete from pack', 'btn quiet danger', () => {
@@ -6245,7 +6706,7 @@ interface SelectDrag {
       $('guide-kind').value = 'table';
     },
     add: (d: SF.PieceDefinition, flip: boolean) => {
-      if (items.length >= 500) return false;
+      if (items.length >= F.MAX_PIECES) return false;
       defs[d.id] = d;
       return add(d, flip);
     },
@@ -6845,13 +7306,29 @@ interface SelectDrag {
     // Shortcuts: the ones people use most, and the full list.
     const keys = sdCard('keys', 'Shortcuts', { link: { text: 'All shortcuts', run: () => CircuitHelp.shortcuts() } }),
       list = sdEl('dl', 'sd-keys'),
-      builder = CircuitHelp.SHORTCUTS.find(g => g.title === 'Track Builder') || CircuitHelp.SHORTCUTS[0];
-    for (const [label, ...combos] of builder.rows.slice(0, 5)) {
-      const dt = sdEl('dt');
-      for (const k of combos[0]) dt.append(sdEl('kbd', '', k));
-      list.append(dt, sdEl('dd', '', label));
-    }
-    keys.append(list);
+      change = sdEl('button', 'btn sm', 'Change shortcuts…');
+    const fillKeys = () => {
+      const builder = CircuitHelp.currentShortcuts().find(g => g.title === 'Track Builder')!;
+      list.replaceChildren();
+      for (const [label, ...combos] of builder.rows.slice(0, 5)) {
+        const dt = sdEl('dt');
+        for (const k of combos[0]) dt.append(sdEl('kbd', '', k));
+        list.append(dt, sdEl('dd', '', label));
+      }
+    };
+    fillKeys();
+    change.type = 'button';
+    change.id = 'sd-change-shortcuts';
+    change.onclick = () =>
+      KeymapUI.open({
+        get: () => keymap,
+        set: b => {
+          keymap = b;
+          Keymap.save(b);
+          fillKeys();
+        },
+      });
+    keys.append(list, change);
     // About.
     const about = sdCard('about', 'About Circuit', { wide: true }),
       line = sdEl(

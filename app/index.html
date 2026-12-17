@@ -191,6 +191,7 @@
               <p class="menu-label">Show</p>
               <label class="lb-check"><input id="buildable" type="checkbox" checked /> Ready to place only</label>
               <label class="lb-check search-all"><input id="search-all" type="checkbox" /> Search every pack</label>
+              <label class="lb-check"><input id="catalogue-all" type="checkbox" /> All folders in one list</label>
               <p class="menu-label">When placing</p>
               <label class="lb-check mirror-preference"
                 ><input id="mirror-new" type="checkbox" /> Mirror new pieces</label
@@ -215,6 +216,7 @@
         </p>
       </aside>
       <section class="workspace" aria-label="Track canvas">
+        <div id="track-tabs" class="track-tabs" role="tablist" aria-label="Open tracks"></div>
         <div class="canvas-wrap">
           <svg
             id="canvas"
@@ -245,6 +247,7 @@
             <p>Pick a track piece on the left,<br />or create one with your own dimensions.</p>
             <button id="empty-demo" class="btn">Try the example circuit</button>
           </div>
+          <div id="selection-size" class="selection-size" aria-hidden="true" hidden></div>
           <div class="canvas-top">
             <span id="connection-state" class="pill">Closed circuit</span
             ><span id="measurement-basis" class="pill subtle">Nominal dimensions · mm</span
@@ -1049,6 +1052,7 @@
           /></label>
           <div id="wb-bin" class="wb-bin-list" role="listbox" aria-label="Pieces"></div>
           <button id="wb-new-piece" class="btn wb-new-piece" type="button" hidden>＋ New piece</button>
+          <button id="wb-pack-measure" class="btn quiet wb-new-piece" type="button" hidden>Pack measurements…</button>
         </aside>
         <section id="wb-stage" class="wb-stage" aria-label="Piece drawing"></section>
         <section id="wb-inspector" class="wb-inspector" aria-label="Piece details"></section>
@@ -1242,9 +1246,9 @@
         </div>
         <label><input id="guide-lock" type="checkbox" /> Lock guide when done</label>
         <p class="fine">
-          Unlocked: drag the tinted area to move it, or the bottom-right handle to resize. Hold Shift while resizing to
-          keep its proportions. Locked: clicks pass through the guide; use Unlock guide above the canvas to edit it
-          again.
+          Unlocked: drag its edge to move it, or the bottom-right handle to resize; inside it you select pieces as
+          usual. Hold Shift while resizing to keep its proportions. Locked: clicks pass through the guide; use Unlock
+          guide above the canvas to edit it again.
         </p>
         <p class="fine">
           Only the guide changes size; track pieces keep their physical dimensions. For routed sections, the planning
@@ -1255,6 +1259,58 @@
           <button id="guide-remove" type="button" class="btn danger">Remove guide</button
           ><button type="button" class="btn" data-close="space-guide-dialog">Cancel</button
           ><button type="submit" class="btn primary">Save guide</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="pack-measure-dialog" aria-labelledby="pack-measure-heading">
+      <form id="pack-measure-form" method="dialog">
+        <div class="dialog-heading">
+          <h2 id="pack-measure-heading">Pack measurements</h2>
+          <button type="button" class="btn square" data-close="pack-measure-dialog" aria-label="Close">×</button>
+        </div>
+        <p id="pack-measure-pack" class="fine"></p>
+        <h3>Road</h3>
+        <p class="fine">
+          The road of every straight, curve and lane changer in this pack. Borders keep their own width. Pieces on the
+          current track follow and stay joined.
+        </p>
+        <div class="form-grid three">
+          <label>Road width · mm<input name="widthMm" type="number" min="20" max="2000" step="any" required /></label>
+          <label>Lanes<input name="laneCount" type="number" min="1" max="8" step="1" required /></label>
+          <label
+            >Lane spacing · mm<input name="laneSpacingMm" type="number" min="10" max="1000" step="any" required
+          /></label>
+        </div>
+        <div class="dialog-actions start">
+          <button id="pack-road-apply" type="button" class="btn">Apply to every piece</button>
+        </div>
+        <h3>Standard pieces</h3>
+        <p class="fine">
+          Set the standard straight and the tightest curve; Circuit suggests the usual pieces of a set. Each curve
+          radius is one road width further out than the last.
+        </p>
+        <div class="form-grid three">
+          <label
+            >Standard straight · mm<input name="straightMm" type="number" min="20" max="5000" step="any" required
+          /></label>
+          <label
+            >R1 inner radius · mm<input name="innerRadiusMm" type="number" min="1" max="20000" step="any" required
+          /></label>
+          <label>Curve angle · °<input name="angleDeg" type="number" min="1" max="180" step="any" required /></label>
+          <label>Radii (R1 to R…)<input name="radii" type="number" min="0" max="8" step="1" required /></label>
+          <fieldset class="pack-fractions">
+            <legend>Straights</legend>
+            <label><input type="checkbox" name="fraction" value="1" checked /> Full</label>
+            <label><input type="checkbox" name="fraction" value="0.5" checked /> Half</label>
+            <label><input type="checkbox" name="fraction" value="0.3333333333" /> Third</label>
+            <label><input type="checkbox" name="fraction" value="0.25" checked /> Quarter</label>
+          </fieldset>
+        </div>
+        <div id="pack-suggestions" class="pack-suggestions" role="group" aria-label="Suggested pieces"></div>
+        <p id="pack-measure-error" class="error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" data-close="pack-measure-dialog">Close</button
+          ><button id="pack-suggest-add" type="button" class="btn primary">Add selected pieces</button>
         </div>
       </form>
     </dialog>

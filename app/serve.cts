@@ -118,6 +118,8 @@ function createHandler(directory: string, options: HandlerOptions = {}) {
           if (decoded === '/api/current' && req.method === 'GET') return json(200, await store.current());
           if (decoded === '/api/current' && req.method === 'PUT')
             return json(200, await store.putCurrent(body.data, body.expectedRevision, body.librarySource));
+          if (decoded === '/api/tabs' && req.method === 'GET') return json(200, await store.tabs());
+          if (decoded === '/api/tabs' && req.method === 'PUT') return json(200, await store.putTabs(body));
           if (decoded === '/api/packs' && req.method === 'GET') return json(200, await store.packs());
           if (decoded === '/api/packs' && req.method === 'PUT')
             return json(200, await store.putPacks(body.data, body.expectedRevision));

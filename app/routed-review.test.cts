@@ -686,7 +686,8 @@ test('A full layout rejects adding a section before checkpointing or discarding 
   const add = functionSource(source('app.ts'), 'add'),
     // any: the vm sandbox fills this in
     context: Record<string, any> = {
-      items: Array(500),
+      items: Array(2000),
+      F: { MAX_PIECES: 2000 },
       mirrorNew: false,
       CP: { preferredFlip: () => false },
       say() {},

@@ -253,3 +253,31 @@ test('Workspace restore preserves empty named packs and their curve settings', a
   assert.deepEqual(restored.curveFamily, source.packs[1].curveFamily);
   assert.equal((await s.importBundle(bundle)).packsAdded, 0);
 });
+test('Track tabs are saved with the workspace and checked like any track', async t => {
+  const s = await store(t),
+    raw = await fixture();
+  assert.equal(await s.tabs(), null);
+  const value = {
+    active: 'tab-a',
+    tabs: [
+      { id: 'tab-a', title: 'Main circuit', data: raw, librarySource: null },
+      { id: 'tab-b', title: 'New tab', data: null, librarySource: null },
+    ],
+  };
+  await s.putTabs(value);
+  const reopened = await new DiskStore(s.directory).init(),
+    back = await reopened.tabs();
+  assert.equal(back.active, 'tab-a');
+  assert.deepEqual(
+    back.tabs.map((x: { id: string; title: string }) => [x.id, x.title]),
+    [
+      ['tab-a', 'Main circuit'],
+      ['tab-b', 'New tab'],
+    ]
+  );
+  assert.equal(back.tabs[0].data.pieces.length, raw.pieces.length);
+  await assert.rejects(s.putTabs({ ...value, active: 'missing' }), /active track tab/);
+  await assert.rejects(s.putTabs({ active: 'x', tabs: [{ id: 'bad id!', data: null }] }), /Invalid track tab/);
+  await reopened.close();
+  await s.close();
+});

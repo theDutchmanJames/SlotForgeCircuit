@@ -14,6 +14,16 @@ declare namespace SF {
   interface Forms {
     'new-pack-form': {
     };
+    'pack-measure-form': {
+      angleDeg: SF.Tag<'input'>;
+      fraction: RadioNodeList;
+      innerRadiusMm: SF.Tag<'input'>;
+      laneCount: SF.Tag<'input'>;
+      laneSpacingMm: SF.Tag<'input'>;
+      radii: SF.Tag<'input'>;
+      straightMm: SF.Tag<'input'>;
+      widthMm: SF.Tag<'input'>;
+    };
     'piece-form': {
       angleDeg: SF.Tag<'input'>;
       baseRadiusMm: SF.Tag<'input'>;
@@ -82,6 +92,7 @@ declare namespace SF {
     'canvas-empty': SF.Tag<'div'>;
     'cars': SF.Tag<'g'>;
     'catalogue': SF.Tag<'div'>;
+    'catalogue-all': SF.Tag<'input'>;
     'catalogue-count': SF.Tag<'span'>;
     'catalogue-filter': SF.Tag<'button'>;
     'catalogue-filter-count': SF.Tag<'i'>;
@@ -224,7 +235,15 @@ declare namespace SF {
     'pack-export-note': SF.Tag<'p'>;
     'pack-file': SF.Tag<'input'>;
     'pack-info': SF.Tag<'p'>;
+    'pack-measure-dialog': SF.Tag<'dialog'>;
+    'pack-measure-error': SF.Tag<'p'>;
+    'pack-measure-form': SF.FormWith<Forms['pack-measure-form']>;
+    'pack-measure-heading': SF.Tag<'h2'>;
+    'pack-measure-pack': SF.Tag<'p'>;
     'pack-menu': SF.Tag<'div'>;
+    'pack-road-apply': SF.Tag<'button'>;
+    'pack-suggest-add': SF.Tag<'button'>;
+    'pack-suggestions': SF.Tag<'div'>;
     'packs-create': SF.Tag<'button'>;
     'packs-import': SF.Tag<'button'>;
     'packs-search': SF.Tag<'input'>;
@@ -374,6 +393,7 @@ declare namespace SF {
     'selection-empty': SF.Tag<'p'>;
     'selection-folder': SF.Tag<'details'>;
     'selection-name': SF.Tag<'strong'>;
+    'selection-size': SF.Tag<'div'>;
     'set-timing-line': SF.Tag<'button'>;
     'settings-dashboard': SF.Tag<'div'>;
     'settings-view': SF.Tag<'main'>;
@@ -436,6 +456,7 @@ declare namespace SF {
     'track-name': SF.Tag<'input'>;
     'track-sheet': SF.Tag<'section'>;
     'track-sheet-title': SF.Tag<'h2'>;
+    'track-tabs': SF.Tag<'div'>;
     'travel-direction': SF.Tag<'select'>;
     'ts-checks': SF.Tag<'div'>;
     'ts-copy-list': SF.Tag<'button'>;
@@ -467,6 +488,7 @@ declare namespace SF {
     'wb-inspector': SF.Tag<'section'>;
     'wb-new-piece': SF.Tag<'button'>;
     'wb-pack-bar': SF.Tag<'div'>;
+    'wb-pack-measure': SF.Tag<'button'>;
     'wb-packs': SF.Tag<'div'>;
     'wb-stage': SF.Tag<'section'>;
     'workspace-file': SF.Tag<'input'>;

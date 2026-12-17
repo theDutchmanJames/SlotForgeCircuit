@@ -196,3 +196,17 @@ test('PDF bounds include dimensions away from the road', () => {
       .map(Number);
   assert.ok(view[0] < -5000 && view[1] < -4000);
 });
+test('measuring between two pieces uses the centres of their closest ends', () => {
+  const m = F.validateLayout(fixture()),
+    defs = m.definitions,
+    [a, b] = m.pieces,
+    ends = T.closestEnds(a, b, defs)!;
+  // Neighbouring pieces of a closed oval meet: no gap, and the ends line up.
+  assert.ok(ends.lengthMm < 0.01);
+  assert.ok(Math.abs(ends.turnDeg) < 0.01);
+  // Moved apart along x, the gap is the distance moved and the ends still line up.
+  const far = T.closestEnds(a, { ...b, x: b.x + 1000 }, defs)!;
+  assert.ok(Math.abs(far.lengthMm - 1000) < 0.01);
+  const turned = T.closestEnds(a, { ...b, angle: b.angle + 15 }, defs)!;
+  assert.ok(Math.abs(Math.abs(turned.turnDeg) - 15) < 0.01);
+});

@@ -1,4 +1,5 @@
 // First-run welcome and the keyboard shortcut overview (press ? anywhere).
+import * as Keymap from './keymap.ts';
 
 const SEEN = 'slotforge.welcome.v1';
 const mod = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl';
@@ -127,6 +128,16 @@ const related = (links: [text: string, go: () => void][]) =>
   );
 let welcomeChoices: WelcomeChoices = {};
 
+/** The list as shown: the Track Builder keys are the user's own (keymap.ts). */
+function currentShortcuts() {
+  const b = Keymap.load(),
+    rows: ShortcutRow[] = Keymap.ACTIONS.filter(a => Keymap.keysOf(b, a.id).length).map(a => [
+      a.label,
+      ...Keymap.keysOf(b, a.id).map(k => Keymap.parts(k).map(p => (p === 'Ctrl' ? mod : p))),
+    ]);
+  return SHORTCUTS.map(g => (g.title === 'Track Builder' ? { ...g, rows } : g));
+}
+
 function shortcuts() {
   const d = dialog('shortcut-dialog', 'help-dialog', 'Keyboard shortcuts');
   d.replaceChildren(
@@ -150,7 +161,7 @@ function shortcuts() {
     el(
       'div',
       { class: 'shortcut-groups' },
-      ...SHORTCUTS.map(group =>
+      ...currentShortcuts().map(group =>
         el(
           'section',
           {},
@@ -306,4 +317,4 @@ if (typeof document !== 'undefined')
     shortcuts();
   });
 
-export { shortcuts, welcome, maybeWelcome, condense, SHORTCUTS };
+export { shortcuts, welcome, maybeWelcome, condense, SHORTCUTS, currentShortcuts };

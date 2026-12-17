@@ -227,15 +227,6 @@ test('A saved catalogue piece is still that piece when its parameters are stored
   assert.equal(merged.pieces[0].definitionId, straight.id, 'no imported copy');
   assert.equal(Object.keys(merged.definitions).length, 0);
 });
-test('Browser shortcut modifiers cannot accidentally rotate or mirror a layout', () => {
-  // Partial key events: a modifier left out is simply not held.
-  assert.equal(F.shortcut({ key: 'r', ctrlKey: true } as KeyboardEvent), null);
-  assert.equal(F.shortcut({ key: 'm', metaKey: true } as KeyboardEvent), null);
-  assert.equal(F.shortcut({ key: 'r', altKey: true } as KeyboardEvent), null);
-  assert.equal(F.shortcut({ key: 'r' } as KeyboardEvent), 'rotate');
-  assert.equal(F.shortcut({ key: 'R', shiftKey: true } as KeyboardEvent), 'rotateBack');
-  assert.equal(F.shortcut({ key: 'z', ctrlKey: true, shiftKey: true } as KeyboardEvent), 'redo');
-});
 test('Preview start/stop never accumulates animation callbacks', () => {
   let next = 0,
     frames = 0;
@@ -346,10 +337,12 @@ test('Preview guides stay on the exact arc, including reflected and reversed tra
   }
 });
 test('Maximum-size straight chain keeps only its two external ends open', () => {
-  const items = Array.from({ length: 500 }, (_, i) => ({ ...F.pose(straight), x: i * 345 }));
+  const items = Array.from({ length: F.MAX_PIECES }, (_, i) => ({ ...F.pose(straight), x: i * 345 }));
+  const started = performance.now();
   const network = F.connections(items, defs);
+  assert.ok(performance.now() - started < 2000, 'connections of a full layout stay quick');
   assert.equal(network.open.length, 2);
-  assert.equal(network.links.size, 998);
+  assert.equal(network.links.size, 2 * F.MAX_PIECES - 2);
   assert.equal(network.ambiguous.size, 0);
 });
 function borderDefinition(id: string, parameters: SF.PieceParameters, family = 'test') {
@@ -422,9 +415,10 @@ test('Border placement obeys requested sides and reports the layout limit before
     ds: SF.Definitions = { ...defs, border },
     road = F.pose(straight);
   assert.equal(F.planBorders([road], [road], ds, ['inner']).added.length, 1);
-  const full = Array.from({ length: 500 }, (_, i) => ({ ...F.pose(straight), x: i * 345 }));
+  const full = Array.from({ length: F.MAX_PIECES }, (_, i) => ({ ...F.pose(straight), x: i * 345 }));
   assert.equal(F.planBorders([full[0]], full, ds).overflow, true);
-  assert.equal(full.length, 500);
+  assert.equal(full.length, F.MAX_PIECES);
+  assert.equal(F.MAX_PIECES, 2000);
 });
 test('Published Policar and ScaleAuto borders repeat shorter sections without changing lane length', () => {
   const fs: typeof import('node:fs') = require('node:fs'),

@@ -89,19 +89,41 @@ function init(h: DesignToolsHost) {
     host.append(b);
     return b;
   };
-  let measuring = false,
+  // 'points': click two points. 'pieces': click two pieces; the closest ends are measured.
+  let measuring: false | 'points' | 'pieces' = false,
     first: number[] | null = null,
+    firstPiece: string | null = null,
     focusPoint: number[] | null = null,
     curvature = false,
     envelope = false,
     driftMm = 0;
-  const measureButton = action('Measure distance / angle', () => {
-    measuring = !measuring;
+  function startMeasuring(mode: 'points' | 'pieces') {
+    measuring = measuring === mode ? false : mode;
     first = null;
-    measureButton.setAttribute('aria-pressed', String(measuring));
-    h.message(measuring ? 'Click two points on the canvas. Escape cancels.' : 'Measurement cancelled.');
-  });
+    firstPiece = null;
+    measureButton.setAttribute('aria-pressed', String(measuring === 'points'));
+    piecesButton.setAttribute('aria-pressed', String(measuring === 'pieces'));
+    h.message(
+      measuring === 'points'
+        ? 'Click two points on the canvas. Escape cancels.'
+        : measuring === 'pieces'
+          ? 'Click two pieces: the closest ends are measured, centre to centre. Escape cancels.'
+          : 'Measurement cancelled.'
+    );
+  }
+  function stopMeasuring(message?: string) {
+    measuring = false;
+    first = null;
+    firstPiece = null;
+    measureButton.setAttribute('aria-pressed', 'false');
+    piecesButton.setAttribute('aria-pressed', 'false');
+    if (message) h.message(message);
+  }
+  const measureButton = action('Measure distance / angle', () => startMeasuring('points'));
   measureButton.id = 'measure-tool';
+  const piecesButton = action('Measure between two pieces', () => startMeasuring('pieces'));
+  piecesButton.id = 'measure-pieces-tool';
+  action('Delete last measurement', deleteLastMeasurement).id = 'delete-last-measurement';
   action('Saved measurements…', measurements);
   action('Reference image…', reference);
   action('Find problems…', problems);
@@ -205,6 +227,20 @@ function init(h: DesignToolsHost) {
   }
   function savePlanning(next: PlanningData) {
     h.commit({ planning: F.Planning.validate(next) });
+  }
+  function deleteLastMeasurement() {
+    const next = clone(h.get().planning);
+    if (!next.measurements.length) return h.message('There are no measurements to delete.');
+    next.measurements.pop();
+    savePlanning(next);
+    h.message('Last measurement deleted. Undo brings it back.');
+  }
+  /** Clears the red ring that Find problems draws; true if there was one. */
+  function clearFocus() {
+    if (!focusPoint) return false;
+    focusPoint = null;
+    h.render();
+    return true;
   }
   function measurements() {
     const body = open('Saved measurements'),
@@ -402,6 +438,7 @@ function init(h: DesignToolsHost) {
     focusPoint = issue.point || null;
     dialog.close();
     h.focus(issue);
+    if (focusPoint) h.message('The red ring marks the problem. Click the canvas or press Esc to clear it.');
   }
   function problems() {
     const s = h.get(),
@@ -575,7 +612,8 @@ function init(h: DesignToolsHost) {
           action(
             found.items.map(p => found.definitions[p.definitionId].name).join(' + '),
             () => {
-              if (s.items.length + found.items.length > 500) throw Error('The 500-piece limit would be exceeded.');
+              if (s.items.length + found.items.length > F.MAX_PIECES)
+                throw Error(`This would take the track past ${F.MAX_PIECES} pieces.`);
               const proposal = { items: [...s.items, ...found.items], definitions: found.definitions };
               preview(results, proposal);
               results.querySelector('[data-gap-apply]')?.remove();
@@ -705,10 +743,38 @@ function init(h: DesignToolsHost) {
   canvas.addEventListener(
     'pointerdown',
     e => {
+      if (e.button === 0 && !measuring) clearFocus();
       if (!measuring || e.button !== 0) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       const p = h.world(e);
+      if (measuring === 'pieces') {
+        const id = (e.target as Element | null)?.closest?.('[data-id]')?.getAttribute('data-id'),
+          s = h.get(),
+          piece = id ? s.items.find(q => q.id === id) : undefined;
+        if (!piece) return h.message('Click a piece. Escape cancels.');
+        if (!firstPiece || firstPiece === piece.id) {
+          firstPiece = piece.id;
+          h.message('Now click the second piece.');
+          return;
+        }
+        const other = s.items.find(q => q.id === firstPiece);
+        const ends = other && T.closestEnds(other, piece, s.defs);
+        if (!ends) return stopMeasuring('These pieces have no ends to measure between.');
+        const next = clone(s.planning);
+        next.measurements.push({ id: F.uid(), a: ends.a, b: ends.b, label: '', print: false });
+        try {
+          savePlanning(next);
+        } catch (err) {
+          return h.message((err as Error).message, true);
+        }
+        const turn =
+          Math.abs(ends.turnDeg) < 0.05
+            ? 'the ends line up'
+            : `the ends are ${Math.abs(ends.turnDeg).toFixed(1)}° off lining up`;
+        stopMeasuring(`${ends.lengthMm.toFixed(1)} mm between the closest ends; ${turn}.`);
+        return;
+      }
       if (!first) {
         first = p;
         h.message('Choose the second measurement point.');
@@ -720,21 +786,15 @@ function init(h: DesignToolsHost) {
         } catch (err) {
           h.message((err as Error).message, true);
         }
-        first = null;
-        measuring = false;
-        measureButton.setAttribute('aria-pressed', 'false');
-        h.message('Measurement saved. Open Saved measurements to label it or include it in PDF.');
+        stopMeasuring('Measurement saved. Open Saved measurements to label it or include it in PDF.');
       }
     },
     true
   );
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && measuring) {
-      measuring = false;
-      first = null;
-      measureButton.setAttribute('aria-pressed', 'false');
-      h.message('Measurement cancelled.');
-    }
+    if (e.key !== 'Escape') return;
+    if (measuring) stopMeasuring('Measurement cancelled.');
+    else clearFocus();
   });
   const drawn: Record<string, string> = {};
   return {
@@ -760,6 +820,9 @@ function init(h: DesignToolsHost) {
       for (const b of selectionHost.querySelectorAll('button')) b.disabled = !s.selected.length;
     },
     problems,
+    deleteLastMeasurement,
+    clearFocus,
+    startMeasuring,
     referenceFor: reference,
   };
 }

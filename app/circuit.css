@@ -1424,10 +1424,35 @@ input[readonly] {
   stroke-width: 1.5;
   stroke-dasharray: 9 5;
   vector-effect: non-scaling-stroke;
-  cursor: move;
 }
 .space-guide-label {
   fill: #9ccbe9;
+}
+/* The guide is moved by a wide, invisible band along its outline. */
+.space-guide-edge {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  cursor: move;
+}
+.space-guide-edge:hover {
+  stroke: #75b6df33;
+}
+/* The size of a selection box, beside the pointer. */
+.selection-size {
+  position: absolute;
+  z-index: 6;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--panel);
+  box-shadow: 0 2px 8px #0006;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .space-guide-handle {
   fill: #75b6df;
@@ -5056,6 +5081,56 @@ body[data-routed-catalogue='true'] .catalogue-panel .catalogue-help {
 #catalogue .piece-card :is(img, svg) {
   width: 52px;
   height: 38px;
+}
+/* A star on each piece adds it to the Favourites row; it shows on hover, focus, or when starred. */
+#catalogue .piece-row {
+  position: relative;
+}
+#catalogue .piece-row > .piece-card {
+  width: 100%;
+  padding-right: 34px;
+}
+#catalogue .piece-star {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.12s ease-out;
+}
+#catalogue .piece-row:hover .piece-star,
+#catalogue .piece-star:focus-visible,
+#catalogue .piece-star[aria-pressed='true'] {
+  opacity: 1;
+}
+#catalogue .piece-star:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+#catalogue .piece-star[aria-pressed='true'] {
+  color: #f5a524;
+}
+#catalogue .piece-star:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+#catalogue .piece-left.short {
+  color: var(--ui-warning, #f5a524);
+}
+#quick-pieces:empty {
+  display: none;
 }
 
 /* ---------- Right: the inspector as an icon rail ---------- */
@@ -9238,4 +9313,194 @@ html[data-theme] input.ss-switch:checked {
 html[data-theme] input.ss-switch:checked::after {
   background: #fff;
   transform: translateX(16px);
+}
+
+/* ---------- Pack measurements ---------- */
+#pack-measure-dialog {
+  width: min(620px, 94vw);
+}
+#pack-measure-dialog h3 {
+  margin: 18px 0 4px;
+}
+.form-grid.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.dialog-actions.start {
+  justify-content: flex-start;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.pack-fractions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  grid-column: span 2;
+  margin: 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+.pack-fractions legend {
+  padding: 0 4px;
+  color: var(--muted);
+}
+.pack-fractions label {
+  color: var(--ink);
+}
+.pack-suggestions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 14px;
+  max-height: 200px;
+  overflow: auto;
+}
+.pack-suggestions .lb-check:has(input:disabled) {
+  color: var(--muted);
+}
+
+/* ---------- Keyboard shortcut editor ---------- */
+#keymap-dialog {
+  width: min(640px, 94vw);
+}
+#keymap-dialog .km-list {
+  max-height: min(60vh, 560px);
+  overflow: auto;
+  margin: 10px 0 0;
+  padding-right: 4px;
+}
+#keymap-dialog .km-group {
+  margin: 14px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#keymap-dialog .km-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+#keymap-dialog .km-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+}
+#keymap-dialog .km-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+#keymap-dialog .km-chip:hover {
+  border-color: var(--ui-danger, #e5484d);
+}
+#keymap-dialog .km-x {
+  color: var(--muted);
+}
+#keymap-dialog .km-combo kbd + kbd {
+  margin-left: 3px;
+}
+#keymap-dialog .km-add.listening {
+  outline: 2px solid var(--ui-focus);
+}
+#keymap-dialog .km-status {
+  min-height: 1.4em;
+}
+#sd-change-shortcuts {
+  margin-top: 10px;
+}
+
+/* ---------- Track tabs above the canvas ---------- */
+.track-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-height: 34px;
+  padding: 4px 8px 0;
+  overflow-x: auto;
+  background: color-mix(in srgb, var(--bg) 60%, var(--panel));
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.track-tab {
+  display: flex;
+  flex: 0 1 200px;
+  align-items: center;
+  min-width: 90px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  color: var(--muted);
+}
+.track-tab:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.track-tab.active {
+  border-color: var(--line);
+  background: var(--ui-canvas);
+  color: var(--ink);
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+}
+.track-tab-open {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px 4px 6px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.track-tab-close {
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.track-tab-close:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
+.track-tab-add {
+  flex: none;
+  width: 28px;
+  height: 26px;
+  margin: 0 0 3px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.track-tab-add:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+.track-tab-open:focus-visible,
+.track-tab-close:focus-visible,
+.track-tab-add:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
 }

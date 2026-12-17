@@ -1,10 +1,20 @@
-SlotForge Circuit — editor iteration (v0.8.2)
+SlotForge Circuit — editor iteration (v0.9.0)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.9.0 — TRACK TABS, FAVOURITES AND YOUR OWN SHORTCUTS
+Several tracks open at once in tabs, each with its own stats and undo; open
+a track in a new tab, or copy one into a new tab, and copy and paste pieces
+between them. A track holds 2,000 pieces. The piece list has Favourites, a
+Recent row that keeps its order, and an All folders view. Your own packs
+gain Edit measurements, which keeps placed pieces joined, and Pack
+measurements, which also suggests a set's standard pieces. Measure between
+two pieces, delete the last measurement, see a selection box's size, and
+change every keyboard shortcut in Settings.
 
 NEW IN v0.8.2 — AN EDIT BAR YOU CAN MOVE
 The edit bar over the canvas stays on one row in small windows, can be

@@ -251,8 +251,17 @@
             ><button id="space-guide-edit" class="btn small">＋ Space guide</button
             ><button id="space-guide-lock" class="btn small" hidden>Lock guide</button>
           </div>
-          <!-- The tools of the selection: shown over the canvas while something is selected. -->
+          <!-- The tools of the selection: shown over the canvas while something is selected. It can be moved and collapsed. -->
           <div id="selection-bar" class="toolbar pb-tools selection-bar" role="toolbar" aria-label="Edit the selection">
+            <button
+              id="selection-bar-grip"
+              type="button"
+              class="pb-grip"
+              title="Drag to move the edit bar. Double-click puts it back."
+              aria-label="Move the edit bar (arrow keys; Home puts it back)"
+            >
+              <span aria-hidden="true">⠿</span>
+            </button>
             <div class="tool-group pb-grp">
               <span class="pb-gl">Edit</span
               ><button id="rotate" class="btn" title="Rotate 15° (R); Shift+R rotates back" aria-label="Rotate">
@@ -293,6 +302,7 @@
                 <option value="back">Send to back</option>
               </select></label
             >
+            <button id="selection-bar-collapse" type="button" class="btn pb-collapse" aria-expanded="true"></button>
           </div>
           <div class="canvas-bottom">
             <span>Drag to select · Shift-click to add · Space + drag to pan</span>

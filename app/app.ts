@@ -19,6 +19,7 @@ import * as FreeFormTools from './freeform-tools.ts';
 import LocalWorkspace from './local-workspace.ts';
 import * as PdfLibrary from './pdf-library.ts';
 import * as PieceGuess from './piece-guess.ts';
+import * as SelectionBar from './selection-bar.ts';
 import * as PieceColours from './piece-colours.ts';
 import * as PlasticLanesUI from './plastic-lanes-ui.ts';
 import * as PowerUI from './power-ui.ts';
@@ -1035,6 +1036,7 @@ interface SelectDrag {
     renderPower(); // power labels keep their size on screen
   }
   let fitPending = false;
+  let selectionBar: ReturnType<typeof SelectionBar.setup> | null = null;
   function fit() {
     // While the builder is hidden the canvas has no size; fit again once it is shown.
     const size = $('canvas').getBoundingClientRect();
@@ -1050,14 +1052,19 @@ interface SelectDrag {
     }
     fitTo(b);
   }
-  // Shows the box b = [x, y, width, height] in the canvas with a margin.
+  // Shows the box b = [x, y, width, height] in the canvas with a margin, clear of what floats
+  // over the canvas: the pills and the edit bar at the top, the zoom controls at the bottom.
   function fitTo(b: number[]) {
     const r = $('canvas').getBoundingClientRect(),
-      ratio = (r.width || 1000) / (r.height || 650);
-    view.w = Math.max(b[2] + 300, (b[3] + 340) * ratio, 500);
-    view.h = view.w / ratio;
+      width = r.width || 1000,
+      height = r.height || 650,
+      inset = r.width && r.height && selectionBar ? selectionBar.insets() : { top: 0, bottom: 0 },
+      free = Math.max(1, height - inset.top - inset.bottom),
+      mmPerPx = Math.max((b[2] + 300) / width, (b[3] + 200) / free, 500 / width);
+    view.w = mmPerPx * width;
+    view.h = mmPerPx * height;
     view.x = b[0] + b[2] / 2 - view.w / 2;
-    view.y = b[1] + b[3] / 2 - view.h / 2;
+    view.y = b[1] + b[3] / 2 - mmPerPx * (inset.top + free / 2);
     updateView();
     renderCanvas();
   }
@@ -3359,6 +3366,15 @@ interface SelectDrag {
     }
   });
   $('fit-selection').onclick = fitSelection;
+  selectionBar = SelectionBar.setup({
+    wrap: document.querySelector('.canvas-wrap') as HTMLElement,
+    bar: $('selection-bar'),
+    grip: $('selection-bar-grip'),
+    collapse: $('selection-bar-collapse'),
+    top: document.querySelector('.canvas-wrap > .canvas-top') as HTMLElement,
+    bottom: document.querySelector('.canvas-wrap .zoom-controls') as HTMLElement,
+    say: message => say(message),
+  });
   $('rotate-step').value = String(rotateStep);
   $('rotate-step').onchange = () => {
     const v = Number($('rotate-step').value);

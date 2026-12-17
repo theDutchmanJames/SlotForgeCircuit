@@ -366,6 +366,8 @@ declare namespace SF {
     'selection': SF.Tag<'div'>;
     'selection-badge': SF.Tag<'span'>;
     'selection-bar': SF.Tag<'div'>;
+    'selection-bar-collapse': SF.Tag<'button'>;
+    'selection-bar-grip': SF.Tag<'button'>;
     'selection-box': SF.Tag<'rect'>;
     'selection-code': SF.Tag<'span'>;
     'selection-details': SF.Tag<'p'>;

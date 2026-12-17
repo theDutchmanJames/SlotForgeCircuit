@@ -1,10 +1,15 @@
-SlotForge Circuit — editor iteration (v0.8.1)
+SlotForge Circuit — editor iteration (v0.8.2)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.8.2 — AN EDIT BAR YOU CAN MOVE
+The edit bar over the canvas stays on one row in small windows, can be
+dragged anywhere by its grip and collapses to a small Edit tab. Fit track
+keeps the track clear of it, and Recent pieces line up in even tiles.
 
 NEW IN v0.8.1 — COUNT YOUR PIECES ONCE
 In Track Packs every piece has a You own count: set it once and every

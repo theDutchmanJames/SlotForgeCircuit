@@ -575,7 +575,8 @@ function init(h: DesignToolsHost) {
           action(
             found.items.map(p => found.definitions[p.definitionId].name).join(' + '),
             () => {
-              if (s.items.length + found.items.length > 500) throw Error('The 500-piece limit would be exceeded.');
+              if (s.items.length + found.items.length > F.MAX_PIECES)
+                throw Error(`This would take the track past ${F.MAX_PIECES} pieces.`);
               const proposal = { items: [...s.items, ...found.items], definitions: found.definitions };
               preview(results, proposal);
               results.querySelector('[data-gap-apply]')?.remove();

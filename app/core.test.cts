@@ -346,10 +346,12 @@ test('Preview guides stay on the exact arc, including reflected and reversed tra
   }
 });
 test('Maximum-size straight chain keeps only its two external ends open', () => {
-  const items = Array.from({ length: 500 }, (_, i) => ({ ...F.pose(straight), x: i * 345 }));
+  const items = Array.from({ length: F.MAX_PIECES }, (_, i) => ({ ...F.pose(straight), x: i * 345 }));
+  const started = performance.now();
   const network = F.connections(items, defs);
+  assert.ok(performance.now() - started < 2000, 'connections of a full layout stay quick');
   assert.equal(network.open.length, 2);
-  assert.equal(network.links.size, 998);
+  assert.equal(network.links.size, 2 * F.MAX_PIECES - 2);
   assert.equal(network.ambiguous.size, 0);
 });
 function borderDefinition(id: string, parameters: SF.PieceParameters, family = 'test') {
@@ -422,9 +424,10 @@ test('Border placement obeys requested sides and reports the layout limit before
     ds: SF.Definitions = { ...defs, border },
     road = F.pose(straight);
   assert.equal(F.planBorders([road], [road], ds, ['inner']).added.length, 1);
-  const full = Array.from({ length: 500 }, (_, i) => ({ ...F.pose(straight), x: i * 345 }));
+  const full = Array.from({ length: F.MAX_PIECES }, (_, i) => ({ ...F.pose(straight), x: i * 345 }));
   assert.equal(F.planBorders([full[0]], full, ds).overflow, true);
-  assert.equal(full.length, 500);
+  assert.equal(full.length, F.MAX_PIECES);
+  assert.equal(F.MAX_PIECES, 2000);
 });
 test('Published Policar and ScaleAuto borders repeat shorter sections without changing lane length', () => {
   const fs: typeof import('node:fs') = require('node:fs'),

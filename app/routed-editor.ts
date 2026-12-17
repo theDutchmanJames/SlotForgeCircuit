@@ -812,8 +812,10 @@ function init(h: RoutedEditorHost) {
         $('routed-section-dialog').close();
         return;
       }
-      if (!saveOnly && model.items.length >= 500)
-        throw Error('The layout already has 500 pieces. Choose Save to pack to keep this section without placing it.');
+      if (!saveOnly && model.items.length >= F.MAX_PIECES)
+        throw Error(
+          `The layout already has ${F.MAX_PIECES} pieces. Choose Save to pack to keep this section without placing it.`
+        );
       let placement = null;
       if (bridge && !saveOnly) {
         placement = C.connectionPlacement(model.items, model.defs, bridge, draft);

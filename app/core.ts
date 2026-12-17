@@ -31,6 +31,8 @@ function direction(a: number, t: Pick<SF.Pose, 'angle' | 'flip'>): number {
  */
 /** The parts of a port that decide whether two ends fit. */
 type PortShape = Pick<Port, 'family' | 'routed' | 'width' | 'planning' | 'lanes' | 'position'>;
+/** The most pieces, and piece types, one layout can hold. */
+const MAX_PIECES = 2000;
 function pose(def: { id: string }, x = 0, y = 0): SF.PlacedPiece {
   return { id: uid(), definitionId: def.id, x, y, angle: 0, flip: false };
 }
@@ -1018,11 +1020,11 @@ function validateLayout(raw: any): ValidLayout {
   if (raw?.format !== 'slotforge.layout' || raw.version !== 1) throw Error('Choose a SlotForge v1 layout JSON file.');
   if (
     !Array.isArray(raw.definitions) ||
-    raw.definitions.length > 500 ||
+    raw.definitions.length > MAX_PIECES ||
     !Array.isArray(raw.pieces) ||
-    raw.pieces.length > 500
+    raw.pieces.length > MAX_PIECES
   )
-    throw Error('Layouts support up to 500 pieces and definitions.');
+    throw Error(`Layouts support up to ${MAX_PIECES} pieces and definitions.`);
   const defs: Record<string, SF.PieceDefinition> = Object.create(null);
   for (const d of raw.definitions) {
     const def = validateDefinition(d);
@@ -1232,7 +1234,7 @@ export interface BorderPlan {
   missing: { pieceId: string; name: string; side: string }[];
   /** Borders left out because the same border is already there. */
   duplicates: number;
-  /** Stopped at the 500-piece limit. */
+  /** Stopped at the piece limit (MAX_PIECES). */
   overflow?: boolean;
   /** 'circuit' when the inside came from a closed circuit, else 'connected-or-local'. */
   sideMode: string;
@@ -1324,7 +1326,8 @@ function planBorders(
         }
         occupied.add(key);
         added.push(p);
-        if (existing.length + added.length > 500) return { added, missing, duplicates, overflow: true, sideMode };
+        if (existing.length + added.length > MAX_PIECES)
+          return { added, missing, duplicates, overflow: true, sideMode };
       }
     }
   }
@@ -1638,6 +1641,7 @@ function worldSegments(
 }
 
 export {
+  MAX_PIECES,
   PD as Planning,
   PL as PlasticLanes,
   PC as PreviewCar,

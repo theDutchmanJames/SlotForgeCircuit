@@ -1644,8 +1644,8 @@ interface SelectDrag {
       say('FreeForm is one complete circuit. Use New track to begin a piece-based design.', true);
       return false;
     }
-    if (items.length >= 500) {
-      say('This first iteration supports up to 500 placed pieces.', true);
+    if (items.length >= F.MAX_PIECES) {
+      say(`A track holds up to ${F.MAX_PIECES} pieces.`, true);
       return false;
     }
     checkpoint();
@@ -1760,8 +1760,8 @@ interface SelectDrag {
   function place(d: CataloguePiece, pack: PackInfo) {
     if (d.geometry) {
       if (d.parameters.routed && pack.id === F.Routed.ID) {
-        if (items.length >= 500) {
-          say('This first iteration supports up to 500 placed pieces.', true);
+        if (items.length >= F.MAX_PIECES) {
+          say(`A track holds up to ${F.MAX_PIECES} pieces.`, true);
           return;
         }
         add(routedCatalogueDefinition(d), CP.preferredFlip(d, mirrorNew));
@@ -2177,8 +2177,8 @@ interface SelectDrag {
     }
     const group = selection();
     if (!group.length) return;
-    if (items.length + group.length > 500) {
-      say('The layout limit is 500 pieces.', true);
+    if (items.length + group.length > F.MAX_PIECES) {
+      say(`A track holds up to ${F.MAX_PIECES} pieces.`, true);
       return;
     }
     checkpoint();
@@ -2501,8 +2501,8 @@ interface SelectDrag {
         const next: CustomLibrary = CP.read(CP.serialize(customLibrary)),
           pack = next.packs.find(p => p.id === packId);
         if (!pack) throw Error('Choose an existing custom pack.');
-        if (next.packs.reduce((n, p) => n + p.pieces.length, 0) >= 500)
-          throw Error('The custom library supports up to 500 pieces.');
+        if (next.packs.reduce((n, p) => n + p.pieces.length, 0) >= CP.MAX_CUSTOM)
+          throw Error(`Your packs hold up to ${CP.MAX_CUSTOM} custom pieces.`);
         d = { ...d, pack: pack.name };
         pack.pieces.push(d);
         pack.inLibrary = true;
@@ -2745,8 +2745,8 @@ interface SelectDrag {
     e.preventDefault();
     updateCustom();
     if (!customDraft) return;
-    if (customs.length >= 500) {
-      say('The custom library supports up to 500 pieces.', true);
+    if (customs.length >= CP.MAX_CUSTOM) {
+      say(`Your packs hold up to ${CP.MAX_CUSTOM} custom pieces.`, true);
       return;
     }
     const d = { ...customDraft, id: 'custom:' + F.uid() };
@@ -3783,7 +3783,7 @@ interface SelectDrag {
         ? 'Inside and outside follow the connected circuit, including straights, bends and mirrored pieces.'
         : 'Open or unsupported circuits have no unique inside. Sides follow a connected bend; isolated straights use local right as inside and local left as outside. Use Both sides when unsure.';
     $('borders-summary').textContent = borderPlan.overflow
-      ? 'These borders would exceed the 500-piece layout limit. Select fewer road pieces.'
+      ? `These borders would take the track past ${F.MAX_PIECES} pieces. Select fewer road pieces.`
       : borderPlan.added.length +
         ' border pieces will be added.' +
         (borderPlan.duplicates ? ' ' + borderPlan.duplicates + ' already placed sections skipped.' : '');
@@ -6245,7 +6245,7 @@ interface SelectDrag {
       $('guide-kind').value = 'table';
     },
     add: (d: SF.PieceDefinition, flip: boolean) => {
-      if (items.length >= 500) return false;
+      if (items.length >= F.MAX_PIECES) return false;
       defs[d.id] = d;
       return add(d, flip);
     },

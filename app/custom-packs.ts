@@ -1,6 +1,8 @@
 import * as F from './core.ts';
 
 const STORAGE = 'slotforge.custom-library.v2';
+/** The most custom pieces across all packs. Kept at 500: older versions refuse a larger library. */
+const MAX_CUSTOM = 500;
 // Every step adds one full road width: adjacent annular road edges coincide.
 /** The shared dimensions of a pack's R1–R8 curves (saved as the R1 curve's parameters). */
 export type CurveFamily = Required<Pick<SF.PieceParameters, 'innerRadiusMm' | 'widthMm' | 'angleDeg'>> &
@@ -136,7 +138,7 @@ function read(raw: any): CustomLibrary {
       throw Error('Invalid or duplicate custom pack.');
     ids.add(p.id);
     total += p.pieces.length;
-    if (total > 500) throw Error('The custom library supports up to 500 pieces.');
+    if (total > MAX_CUSTOM) throw Error(`The custom library supports up to ${MAX_CUSTOM} pieces.`);
     const pieces = p.pieces.map((d: unknown) => {
       const clean = validatePiece(d);
       if (!clean.id.startsWith('custom:') || pieceIds.has(clean.id))
@@ -180,15 +182,15 @@ function importPack(raw: any, library: CustomLibrary): CustomPack {
     raw?.format !== 'slotforge.custom-pack' ||
     ![1, 2, 3].includes(raw.version) ||
     !Array.isArray(raw.pieces) ||
-    raw.pieces.length > 500
+    raw.pieces.length > MAX_CUSTOM
   )
     throw Error('Choose a SlotForge custom pack v1, v2 or v3 JSON file.');
   if (Object.hasOwn(raw, 'units') && raw.units !== 'mm') throw Error('Track packs support millimetres only.');
   if (
     library.packs.length >= 100 ||
-    library.packs.reduce((sum, p) => sum + p.pieces.length, 0) + raw.pieces.length > 500
+    library.packs.reduce((sum, p) => sum + p.pieces.length, 0) + raw.pieces.length > MAX_CUSTOM
   )
-    throw Error('The library supports 100 custom packs and 500 custom pieces.');
+    throw Error(`The library supports 100 custom packs and ${MAX_CUSTOM} custom pieces.`);
   const packName = name(raw.name, 'Imported track pack'),
     validated: SF.PieceDefinition[] = raw.pieces.map(validatePiece);
   if (new Set(validated.map(d => d.id)).size !== validated.length)
@@ -224,8 +226,8 @@ function addRouted(
 ) {
   const next = read(serialize(library));
   if (!raw?.parameters?.routed) throw Error('Choose a routed section to save.');
-  if (next.packs.reduce((n, p) => n + p.pieces.length, 0) >= 500)
-    throw Error('The custom library supports up to 500 pieces. Export a pack before making room.');
+  if (next.packs.reduce((n, p) => n + p.pieces.length, 0) >= MAX_CUSTOM)
+    throw Error(`The custom library supports up to ${MAX_CUSTOM} pieces. Export a pack before making room.`);
   let pack: CustomPack | undefined;
   if (packId && packId !== 'new') {
     pack = next.packs.find(p => p.id === packId);
@@ -255,6 +257,7 @@ function removePieces(library: CustomLibrary, packId: string, ids: string[]): Cu
   };
 }
 export {
+  MAX_CUSTOM,
   STORAGE,
   name,
   empty,

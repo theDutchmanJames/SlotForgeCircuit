@@ -3653,6 +3653,7 @@ interface SelectDrag {
       measurePieces: () => designToolsUI?.startMeasuring('pieces'),
       deleteLastMeasurement: () => designToolsUI?.deleteLastMeasurement(),
       newTab: () => trackTabs?.add(),
+      openInTab: openTrackFileInTab,
       nextTab: () => trackTabs?.step(1),
       previousTab: () => trackTabs?.step(-1),
       closeTab: () => trackTabs?.closeActive(),
@@ -3958,6 +3959,10 @@ interface SelectDrag {
     if (raw?.format === 'slotforge.custom-pack')
       throw Error('This is a track pack. Use Import pack JSON under Import & Export → Track Packs.');
     I.importLayout(raw);
+    if (openingInTab) {
+      openingInTab = false;
+      return openInNewTab(raw, null);
+    }
     confirmReplace(() => {
       try {
         applyImport(raw);
@@ -3966,7 +3971,29 @@ interface SelectDrag {
       }
     });
   }
+  // Open in a new tab: the track goes into a tab of its own; the tracks already open stay as they are.
+  let openingInTab = false;
+  // any: untrusted track JSON, checked by importLayout()
+  function openInNewTab(raw: any, source: LibrarySource | null) {
+    const result = I.importLayout(raw);
+    if (!trackTabs) return say('Track tabs are still starting. Try again in a moment.', true);
+    if (!trackTabs.open(raw, source, result.title)) return;
+    fit();
+    location.hash = 'builder';
+    routeSection();
+    say(`${result.title} opened in a new tab.`);
+  }
+  async function openTrackFileInTab() {
+    openingInTab = true;
+    try {
+      await openTrackFile();
+    } finally {
+      // The browser file picker answers later, through the file input's change event.
+      if (desktop?.openTrackDialog) openingInTab = false;
+    }
+  }
   function importTrackFile(file: TrackFile | null) {
+    openingInTab &&= !!file;
     if (!file) return;
     if (file.error) return say(file.error, true);
     try {
@@ -3998,7 +4025,11 @@ interface SelectDrag {
       item.setAttribute('role', 'menuitem');
       item.textContent = file.name;
       item.title = file.path;
-      item.onclick = async () => importTrackFile(await desktop.openRecent(file.path));
+      item.onclick = async e => {
+        openingInTab = e.ctrlKey || e.metaKey;
+        importTrackFile(await desktop.openRecent(file.path));
+      };
+      item.title = 'Ctrl-click opens it in a new tab.';
       box.append(item);
     }
     const clear = document.createElement('button');
@@ -4010,6 +4041,8 @@ interface SelectDrag {
     box.append(clear, document.createElement('hr'));
   }
   $('open').onclick = openTrackFile;
+  $('open-in-tab').onclick = openTrackFileInTab;
+  $('layout-file').addEventListener('cancel', () => (openingInTab = false));
   $('file-menu-button').addEventListener('click', renderRecentFiles);
   desktop?.onOpenFile?.(importTrackFile);
   $('layout-file').onchange = () => readFile($('layout-file'), importTrack);
@@ -4957,9 +4990,10 @@ interface SelectDrag {
     );
     host.hidden = chips.length < 2;
   }
-  async function garageOpen(id: string) {
+  async function garageOpen(id: string, inTab = false) {
     try {
       const fresh = await DL.get(id);
+      if (inTab) return openInNewTab(fresh.layout, DL.source(fresh));
       confirmReplace(() => {
         try {
           applyImport(fresh.layout, DL.source(fresh));
@@ -4979,6 +5013,7 @@ interface SelectDrag {
       y,
       [
         { label: 'Open in builder', action: () => garageOpen(r.id!) },
+        { label: 'Open in a new tab', action: () => garageOpen(r.id!, true) },
         { label: 'Rename…', action: () => garageRename(r), shortcut: 'F2' },
         { label: 'Duplicate', action: () => garageDuplicate(r) },
         { label: r.favourite ? 'Remove the star' : 'Add a star', action: () => garageStar(r) },
@@ -5116,7 +5151,11 @@ interface SelectDrag {
     open.type = 'button';
     open.className = 'btn sm';
     open.textContent = 'Open';
-    open.onclick = () => garageOpen(r.id!);
+    open.onclick = e => garageOpen(r.id!, e.ctrlKey || e.metaKey);
+    open.onauxclick = e => {
+      if (e.button === 1) garageOpen(r.id!, true);
+    };
+    open.title = 'Open in the builder. Ctrl-click or middle-click opens it in a new tab.';
     const more = document.createElement('button');
     more.type = 'button';
     more.className = 'btn sm icon garage-more-actions';

@@ -40,6 +40,7 @@ export const ACTIONS: Action[] = [
   { id: 'closeTab', label: 'Close track tab', group: 'Tracks', defaults: [] },
   { id: 'newTrack', label: 'New track', group: 'Tracks', defaults: ['Ctrl+N'] },
   { id: 'open', label: 'Open track file', group: 'Tracks', defaults: ['Ctrl+O'] },
+  { id: 'openInTab', label: 'Open track file in a new tab', group: 'Tracks', defaults: ['Ctrl+Shift+O'] },
   { id: 'save', label: 'Export track file', group: 'Tracks', defaults: ['Ctrl+S'] },
 ];
 

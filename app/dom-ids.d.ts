@@ -375,6 +375,7 @@ declare namespace SF {
     'selection-empty': SF.Tag<'p'>;
     'selection-folder': SF.Tag<'details'>;
     'selection-name': SF.Tag<'strong'>;
+    'selection-size': SF.Tag<'div'>;
     'set-timing-line': SF.Tag<'button'>;
     'settings-dashboard': SF.Tag<'div'>;
     'settings-view': SF.Tag<'main'>;

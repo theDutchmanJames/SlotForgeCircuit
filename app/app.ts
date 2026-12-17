@@ -777,15 +777,18 @@ interface SelectDrag {
     layer.classList.toggle('locked', g.locked);
     $('space-guide-lock').textContent = g.locked ? 'Unlock guide' : 'Lock guide';
     $('space-guide-lock').setAttribute('aria-pressed', String(g.locked));
+    // Inside the guide, clicks and drags select pieces as anywhere else; the guide is moved by its
+    // edge (a wide band along the outline) and resized by its corner handle.
     svg(
       'path',
       {
         d: F.Routed.Table.path(g),
         class: 'space-guide-area' + (g.kind === 'table' ? ' space-guide-table' : ''),
-        'data-guide': 'move',
+        'pointer-events': 'none',
       },
       layer
     );
+    svg('path', { d: F.Routed.Table.path(g), class: 'space-guide-edge', 'data-guide': 'move' }, layer);
     if (g.shape?.type === 'boards')
       svg(
         'path',
@@ -3197,16 +3200,26 @@ interface SelectDrag {
         setSelection(chosen);
         renderCanvas();
       }
-      const box = $('selection-box');
+      const box = $('selection-box'),
+        width = Math.abs(pos[0] - drag!.start[0]),
+        height = Math.abs(pos[1] - drag!.start[1]);
       box.style.display = 'block';
       for (const [k, v] of Object.entries({
         x: Math.min(pos[0], drag!.start[0]),
         y: Math.min(pos[1], drag!.start[1]),
-        width: Math.abs(pos[0] - drag!.start[0]),
-        height: Math.abs(pos[1] - drag!.start[1]),
+        width,
+        height,
       }))
         box.setAttribute(k, String(v));
-      $('status').textContent = selectedIds.size + ' pieces selected';
+      // The size of the box, beside the pointer: how big something is, without a space guide.
+      const size = guideSize({ lengthMm: Math.round(width), widthMm: Math.round(height) }),
+        tag = $('selection-size'),
+        wrap = tag.parentElement!.getBoundingClientRect();
+      tag.textContent = size;
+      tag.hidden = false;
+      tag.style.left = Math.min(wrap.width - 150, e.clientX - wrap.left + 14) + 'px';
+      tag.style.top = Math.max(4, e.clientY - wrap.top - 30) + 'px';
+      $('status').textContent = selectedIds.size + ' pieces selected · box ' + size;
       return;
     }
     const dx = pos[0] - drag!.start[0],
@@ -3281,6 +3294,7 @@ interface SelectDrag {
     }
     if (drag.type === 'select') {
       $('selection-box').style.display = 'none';
+      $('selection-size').hidden = true;
       if (cancel) {
         setSelection(drag.previous, drag.previousPrimary);
         renderCanvas();

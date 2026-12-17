@@ -461,8 +461,8 @@ uses separate browser storage; use JSON exports to transfer between origins.
 Choose + Space guide above the builder canvas. Set horizontal length and
 vertical width in millimetres (10–50,000 mm). Equal dimensions make a square.
 Apply scale adjusts both dimensions by a percentage while preserving their
-proportions. Save guide places it behind the roads; drag its tinted area to
-move it or its bottom-right handle to resize. Shift+resize preserves proportion.
+proportions. Save guide places it behind the roads; drag its edge to move it
+or its bottom-right handle to resize; inside it you select pieces as usual. Shift+resize preserves proportion.
 Lock guide makes the rectangle and label ignore pointer events: track-piece
 selection, dragging and marquee selection continue through it. Unlock guide or
 Space guide settings remain reachable above the canvas. Fit track includes the

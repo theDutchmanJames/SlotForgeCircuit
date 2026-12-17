@@ -548,7 +548,25 @@ function polyOverlap(a: Vec[], b: Vec[]) {
     }
   return true;
 }
+/** The closest pair of ends of two placed pieces, measured between the centres of the ends.
+ *  turnDeg is how far the ends are from facing each other: 0 means they line up to join. */
+function closestEnds(a: SF.PlacedPiece, b: SF.PlacedPiece, defs: SF.Definitions) {
+  let best: { a: SF.Point; b: SF.Point; lengthMm: number; turnDeg: number } | null = null;
+  for (const pa of F.ports(a, defs))
+    for (const pb of F.ports(b, defs)) {
+      const lengthMm = Math.hypot(pb.position[0] - pa.position[0], pb.position[1] - pa.position[1]);
+      if (!best || lengthMm < best.lengthMm - 1e-9)
+        best = {
+          a: [pa.position[0], pa.position[1]],
+          b: [pb.position[0], pb.position[1]],
+          lengthMm,
+          turnDeg: F.wrap(pb.angle - pa.angle - 180),
+        };
+    }
+  return best;
+}
 export {
+  closestEnds,
   expanded,
   editable,
   group,

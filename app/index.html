@@ -246,6 +246,7 @@
             <p>Pick a track piece on the left,<br />or create one with your own dimensions.</p>
             <button id="empty-demo" class="btn">Try the example circuit</button>
           </div>
+          <div id="selection-size" class="selection-size" aria-hidden="true" hidden></div>
           <div class="canvas-top">
             <span id="connection-state" class="pill">Closed circuit</span
             ><span id="measurement-basis" class="pill subtle">Nominal dimensions · mm</span
@@ -1243,9 +1244,9 @@
         </div>
         <label><input id="guide-lock" type="checkbox" /> Lock guide when done</label>
         <p class="fine">
-          Unlocked: drag the tinted area to move it, or the bottom-right handle to resize. Hold Shift while resizing to
-          keep its proportions. Locked: clicks pass through the guide; use Unlock guide above the canvas to edit it
-          again.
+          Unlocked: drag its edge to move it, or the bottom-right handle to resize; inside it you select pieces as
+          usual. Hold Shift while resizing to keep its proportions. Locked: clicks pass through the guide; use Unlock
+          guide above the canvas to edit it again.
         </p>
         <p class="fine">
           Only the guide changes size; track pieces keep their physical dimensions. For routed sections, the planning

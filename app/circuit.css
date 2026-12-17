@@ -1424,10 +1424,35 @@ input[readonly] {
   stroke-width: 1.5;
   stroke-dasharray: 9 5;
   vector-effect: non-scaling-stroke;
-  cursor: move;
 }
 .space-guide-label {
   fill: #9ccbe9;
+}
+/* The guide is moved by a wide, invisible band along its outline. */
+.space-guide-edge {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  cursor: move;
+}
+.space-guide-edge:hover {
+  stroke: #75b6df33;
+}
+/* The size of a selection box, beside the pointer. */
+.selection-size {
+  position: absolute;
+  z-index: 6;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--panel);
+  box-shadow: 0 2px 8px #0006;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .space-guide-handle {
   fill: #75b6df;

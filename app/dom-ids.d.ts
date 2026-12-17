@@ -82,6 +82,7 @@ declare namespace SF {
     'canvas-empty': SF.Tag<'div'>;
     'cars': SF.Tag<'g'>;
     'catalogue': SF.Tag<'div'>;
+    'catalogue-all': SF.Tag<'input'>;
     'catalogue-count': SF.Tag<'span'>;
     'catalogue-filter': SF.Tag<'button'>;
     'catalogue-filter-count': SF.Tag<'i'>;

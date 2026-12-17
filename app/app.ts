@@ -19,6 +19,7 @@ import * as FreeFormTools from './freeform-tools.ts';
 import LocalWorkspace from './local-workspace.ts';
 import * as PdfLibrary from './pdf-library.ts';
 import * as PieceGuess from './piece-guess.ts';
+import * as QuickPieces from './quick-pieces.ts';
 import * as SelectionBar from './selection-bar.ts';
 import * as PieceColours from './piece-colours.ts';
 import * as PlasticLanesUI from './plastic-lanes-ui.ts';
@@ -201,8 +202,11 @@ interface SelectDrag {
   let trackSheetTab = 'overview',
     trackSheetDirty = true,
     catalogueTab = 'Straights';
+  // All folders in one list, instead of one folder per tab.
+  let catalogueAll = false;
   try {
     catalogueTab = localStorage.getItem('slotforge.catalogue-tab.v1') || 'Straights';
+    catalogueAll = localStorage.getItem('slotforge.catalogue-all.v1') === 'true';
   } catch {}
   let colourByPiece = false,
     pieceColourModel = PieceColours.build([]);
@@ -996,6 +1000,7 @@ interface SelectDrag {
   }
   function renderCanvas(guide: SnapGuide | null = null) {
     updatePieceColours();
+    updatePiecesLeft();
     renderSnapGuide(guide);
     renderSpaceGuide();
     renderPieces();
@@ -1579,9 +1584,13 @@ interface SelectDrag {
     }
   }
   function updateFilterBadge() {
-    const n = [$('buildable').checked, $('search-all').checked, $('mirror-new').checked, colourByPiece].filter(
-        Boolean
-      ).length,
+    const n = [
+        $('buildable').checked,
+        $('search-all').checked,
+        $('mirror-new').checked,
+        colourByPiece,
+        catalogueAll,
+      ].filter(Boolean).length,
       badge = $('catalogue-filter-count');
     badge.textContent = String(n);
     badge.hidden = !n;
@@ -1739,22 +1748,30 @@ interface SelectDrag {
     $('pack-info').textContent = text;
     $('pack-info').title = p.planningNote || '';
   }
-  // Recently used pieces, per pack: the Recent row above the catalogue.
-  let recentPieces: Record<string, string[]> = {};
-  try {
-    const saved = JSON.parse(localStorage.getItem('slotforge.recent-pieces.v1') as string); // JSON.parse(null) is null
-    if (saved && typeof saved === 'object')
-      for (const [k, v] of Object.entries(saved))
-        if (Array.isArray(v)) recentPieces[k] = v.filter(x => typeof x === 'string').slice(0, 6);
-  } catch {}
+  // Recently used pieces, per pack: the Recent row above the catalogue. Tiles keep their place, so
+  // placing a piece never moves the others under the pointer; a new piece takes the oldest tile.
+  let recentPieces = QuickPieces.readRecent(storedJSON('slotforge.recent-pieces.v1'));
+  // Favourite pieces, per pack, in the order they were starred.
+  let favouritePieces = QuickPieces.readFavourites(storedJSON('slotforge.favourite-pieces.v1'));
+  function storedJSON(key: string): unknown {
+    try {
+      return JSON.parse(localStorage.getItem(key) as string); // JSON.parse(null) is null
+    } catch {
+      return null;
+    }
+  }
   function rememberPiece(packId: string, id: string) {
-    recentPieces = {
-      ...recentPieces,
-      [packId]: [id, ...(recentPieces[packId] || []).filter(x => x !== id)].slice(0, 6),
-    };
+    recentPieces = QuickPieces.use(recentPieces, packId, id);
     try {
       localStorage.setItem('slotforge.recent-pieces.v1', JSON.stringify(recentPieces));
     } catch {}
+  }
+  function toggleFavourite(packId: string, id: string) {
+    favouritePieces = QuickPieces.toggle(favouritePieces, packId, id);
+    try {
+      localStorage.setItem('slotforge.favourite-pieces.v1', JSON.stringify(favouritePieces));
+    } catch {}
+    return (favouritePieces[packId] || []).includes(id);
   }
   // A click on a piece in the catalogue (or the Recent row): add it, or plan with its artwork.
   function place(d: CataloguePiece, pack: PackInfo) {
@@ -1813,7 +1830,7 @@ interface SelectDrag {
       : CF.group(list).map(f => ({ ...f, pack }));
     const found = folders.reduce((n, f) => n + f.pieces.length, 0);
     // Without a search, one folder at a time behind tabs; a search shows every folder that matches.
-    const tabbed = !query,
+    const tabbed = !query && !catalogueAll,
       tabs = tabbed ? folders.filter(f => f.pieces.length) : [],
       tab = tabs.find(f => f.name === catalogueTab) || tabs[0] || null;
     renderCatalogueTabs(tabs, tab?.name);
@@ -1821,40 +1838,19 @@ interface SelectDrag {
       ? `${found} pieces · ${folders.length} ${folders.length === 1 ? 'pack' : 'packs'}`
       : list.length + ' pieces';
     $('catalogue').replaceChildren();
-    const recent = query
-      ? []
-      : ((recentPieces[pack.id] || [])
-          .map(id => list.find(d => d.id === id))
-          .filter(Boolean)
-          .slice(0, 6) as CataloguePiece[]);
-    if (recent.length) {
-      const row = document.createElement('div');
-      row.className = 'recent-pieces';
-      row.setAttribute('role', 'group');
-      row.setAttribute('aria-label', 'Recently used pieces');
-      const label = document.createElement('span');
-      label.className = 'recent-label';
-      label.textContent = 'Recent';
-      row.append(label);
-      for (const d of recent) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'recent-piece';
-        b.title = 'Add ' + d.name + (d.sku ? ' · ' + d.sku : '');
-        b.setAttribute('aria-label', 'Add ' + d.name);
-        b.append(pieceThumb(d));
-        b.onclick = () => place(d, pack);
-        row.append(b);
-      }
-      $('catalogue').append(row);
-    }
+    const quick = document.createElement('div');
+    quick.id = 'quick-pieces';
+    $('catalogue').append(quick);
+    if (!query) renderQuickPieces(pack, list);
     for (const folder of folders) {
       if (query && !folder.pieces.length) continue;
       if (tabbed && tab && folder !== tab) continue;
       const details = document.createElement('details');
       details.className = 'catalogue-folder' + (tabbed ? ' lb-flat' : '');
       const key = folder.pack.id + ':' + folder.name;
-      details.open = tabbed || (query ? !!folder.pieces.length : (folderState[key] ?? folder.name === 'Straights'));
+      details.open =
+        tabbed ||
+        (query ? !!folder.pieces.length : (folderState[key] ?? (catalogueAll || folder.name === 'Straights')));
       const heading = document.createElement('summary');
       heading.textContent = folder.name;
       const count = document.createElement('span');
@@ -1905,10 +1901,32 @@ interface SelectDrag {
               ? 'Visual planning · approximate'
               : 'Reference · planning options');
         if (!d.geometry) small.className = 'reference';
+        const left = document.createElement('span');
+        left.className = 'piece-left';
+        left.dataset.key = DesignTools.inventoryKey(d);
+        small.append(left);
         words.append(name, small);
         button.append(words);
         button.onclick = () => place(d, folder.pack);
-        contents.append(button);
+        const row = document.createElement('div'),
+          star = document.createElement('button'),
+          packId = folder.pack.id;
+        row.className = 'piece-row';
+        star.type = 'button';
+        star.className = 'piece-star';
+        star.textContent = '★';
+        const showStar = (on: boolean) => {
+          star.setAttribute('aria-pressed', String(on));
+          star.title = on ? 'Remove from Favourites' : 'Add to Favourites';
+          star.setAttribute('aria-label', star.title + ': ' + d.name);
+        };
+        showStar((favouritePieces[packId] || []).includes(d.id));
+        star.onclick = () => {
+          showStar(toggleFavourite(packId, d.id));
+          if (!query && packId === pack.id) renderQuickPieces(pack, list);
+        };
+        row.append(button, star);
+        contents.append(row);
       }
     }
     if (!(everywhere ? found : list.length)) {
@@ -1920,6 +1938,60 @@ interface SelectDrag {
           ? 'No buildable pieces match. Turn off “Buildable only” to see reference artwork.'
           : 'No matching pieces.';
       $('catalogue').append(n);
+    }
+    updatePiecesLeft();
+  }
+  // The Favourites and Recent rows above the piece list.
+  function renderQuickPieces(pack: PackInfo, list: CataloguePiece[]) {
+    const host = document.getElementById('quick-pieces');
+    if (!host) return;
+    const byId = (id: string) => list.find(d => d.id === id),
+      favourites = (favouritePieces[pack.id] || []).map(byId).filter(Boolean) as CataloguePiece[],
+      recent = (recentPieces[pack.id]?.slots || [])
+        .filter(id => !favourites.some(d => d.id === id))
+        .map(byId)
+        .filter(Boolean) as CataloguePiece[];
+    const row = (label: string, aria: string, pieces: CataloguePiece[], cls: string) => {
+      const box = document.createElement('div');
+      box.className = 'recent-pieces ' + cls;
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', aria);
+      const title = document.createElement('span');
+      title.className = 'recent-label';
+      title.textContent = label;
+      box.append(title);
+      for (const d of pieces) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'recent-piece';
+        b.title = 'Add ' + d.name + (d.sku ? ' · ' + d.sku : '');
+        b.setAttribute('aria-label', 'Add ' + d.name);
+        b.append(pieceThumb(d));
+        b.onclick = () => place(d, pack);
+        box.append(b);
+      }
+      return box;
+    };
+    host.replaceChildren(
+      ...(favourites.length ? [row('Favourites', 'Favourite pieces', favourites, 'favourite-pieces')] : []),
+      ...(recent.length ? [row('Recent', 'Recently used pieces', recent, 'recently-used')] : [])
+    );
+  }
+  // “12 of 50 left” beside each piece you have set a You own count for.
+  function updatePiecesLeft() {
+    const spans = document.querySelectorAll<HTMLElement>('#catalogue .piece-left');
+    if (!spans.length) return;
+    const owned = ownedPieces(),
+      used: Record<string, number> = Object.create(null);
+    for (const item of items) {
+      const d = defs[item.definitionId];
+      if (d) used[DesignTools.inventoryKey(d)] = (used[DesignTools.inventoryKey(d)] || 0) + 1;
+    }
+    for (const s of spans) {
+      const have = owned[s.dataset.key!],
+        text = QuickPieces.leftText(have, used[s.dataset.key!] || 0);
+      s.textContent = text ? ' · ' + text : '';
+      s.classList.toggle('short', !!have && (used[s.dataset.key!] || 0) > have);
     }
   }
   function openReference(source: ReferenceSource, piece: SF.PlacedPiece | null = null) {
@@ -3455,6 +3527,14 @@ interface SelectDrag {
   };
   $('search').oninput = catalogue;
   $('buildable').onchange = catalogue;
+  $('catalogue-all').checked = catalogueAll;
+  $('catalogue-all').onchange = () => {
+    catalogueAll = $('catalogue-all').checked;
+    try {
+      localStorage.setItem('slotforge.catalogue-all.v1', String(catalogueAll));
+    } catch {}
+    catalogue();
+  };
   // The pack card opens the pack list; the options button opens the piece-list options.
   Menus.attach($('pack-card'), $('pack-menu'));
   {

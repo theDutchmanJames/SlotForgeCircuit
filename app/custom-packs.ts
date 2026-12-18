@@ -73,7 +73,13 @@ export type CustomPack = {
  * The user's own packs, and stock: how many of each piece they own, by inventory key
  * (design-tools.ts inventoryKey), for built-in and own pieces alike. Every track's parts list checks against it.
  */
-export type CustomLibrary = { activePackId: string; packs: CustomPack[]; stock?: Record<string, number> };
+export type CustomLibrary = {
+  activePackId: string;
+  packs: CustomPack[];
+  stock?: Record<string, number>;
+  /** Set when you deleted your last pack: the empty starter pack left behind stays out of sight. */
+  hideStarter?: boolean;
+};
 
 /** Stock as saved: whole numbers from 0 to 100,000, at most 5,000 kinds; zero counts are left out. */
 // any: untrusted stock from saved storage, checked here
@@ -159,6 +165,7 @@ function read(raw: any): CustomLibrary {
     packs,
     activePackId: ids.has(raw.activePackId) ? raw.activePackId : packs[0].id,
     ...(Object.keys(stock).length ? { stock } : {}),
+    ...(raw.hideStarter === true ? { hideStarter: true } : {}),
   };
 }
 /** The library as saved (format slotforge.custom-library). */
@@ -174,6 +181,7 @@ function serialize(library: CustomLibrary) {
     packs: library.packs.map(p => ({ ...p, pieces: p.pieces.map(definition) })),
     // Older versions of Circuit ignore stock, so the library version stays as it is.
     ...(library.stock && Object.keys(library.stock).length ? { stock: { ...library.stock } } : {}),
+    ...(library.hideStarter ? { hideStarter: true } : {}),
   };
 }
 // any: untrusted pack JSON from an imported file, checked field by field here
@@ -256,8 +264,26 @@ function removePieces(library: CustomLibrary, packId: string, ids: string[]): Cu
     packs: library.packs.map(p => (p.id === packId ? { ...p, pieces: p.pieces.filter(d => !chosen.has(d.id)) } : p)),
   };
 }
+/** The library without one pack. Removing the last pack leaves the empty starter pack, which is hidden. */
+function removePack(library: CustomLibrary, packId: string): CustomLibrary {
+  if (!library.packs.some(p => p.id === packId)) throw Error('This pack is no longer available.');
+  const packs = library.packs.filter(p => p.id !== packId),
+    stock = library.stock && Object.keys(library.stock).length ? { stock: { ...library.stock } } : {};
+  if (!packs.length) return { ...empty(), ...stock, hideStarter: true };
+  return {
+    ...library,
+    packs,
+    activePackId: packs.some(p => p.id === library.activePackId) ? library.activePackId : packs[0].id,
+  };
+}
+/** The empty starter pack left after you deleted your last pack: kept for older versions of Circuit, not shown. */
+function placeholder(library: CustomLibrary, p: { id: string; pieces: unknown[] }): boolean {
+  return !!library.hideStarter && p.id === 'custom' && !p.pieces.length;
+}
 export {
   MAX_CUSTOM,
+  removePack,
+  placeholder,
   STORAGE,
   name,
   empty,

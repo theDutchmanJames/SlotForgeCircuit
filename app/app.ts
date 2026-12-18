@@ -429,7 +429,11 @@ interface SelectDrag {
     return customLibrary.packs.find(p => p.id === customLibrary.activePackId) || customLibrary.packs[0];
   }
   function allPacks(): PackInfo[] {
-    return [...packs, ...customLibrary.packs];
+    return [...packs, ...ownPacks()];
+  }
+  /** Your packs as listed: the empty starter pack stays hidden. */
+  function ownPacks(): CustomPack[] {
+    return customLibrary.packs.filter(p => !CP.placeholder(customLibrary, p));
   }
   function writeBrowserPacks(data: ReturnType<typeof CP.serialize>) {
     const value = JSON.stringify(data);
@@ -1575,7 +1579,7 @@ interface SelectDrag {
     menu.replaceChildren();
     for (const [label, list] of [
       ['Built-in', packs],
-      ['Your packs', customLibrary.packs],
+      ['Your packs', ownPacks()],
     ] as [string, PackInfo[]][]) {
       if (!list.length) continue;
       const heading = document.createElement('p');
@@ -4455,7 +4459,7 @@ interface SelectDrag {
       if (p.id === inBuilder) b.append(wbEl('span', 'wb-live'));
       return b;
     };
-    const own = customLibrary.packs;
+    const own = ownPacks();
     host.replaceChildren(...packs.map(tab), ...(own.length ? [wbEl('span', 'wb-pack-gap')] : []), ...own.map(tab));
     // Bring the chosen tab into view without scrolling the page itself.
     const on = host.querySelector('[aria-selected="true"]') as HTMLElement | null;
@@ -4528,6 +4532,7 @@ interface SelectDrag {
     const use = button($('pack').value === p.id ? 'In the builder' : 'Build with this pack', () => useInBuilder(p));
     use.disabled = !p.pieces.length;
     actions.append(use);
+    if (own) actions.append(button('Delete pack', () => askDeletePack(p), 'btn quiet danger'));
     bar.replaceChildren(left, actions);
   }
   function renderWbBin(p: PackInfo) {
@@ -4724,6 +4729,63 @@ interface SelectDrag {
         : 'Delete ' + pieces.length + ' pieces from “' + pack.name + '”?';
     $('delete-pack-pieces-error').textContent = '';
     $('delete-pack-pieces-dialog').showModal();
+  }
+  let deletePackId = '';
+  function askDeletePack(p: PackInfo) {
+    if (deletePackBusy) return;
+    deletePackId = p.id;
+    const n = p.pieces.length;
+    $('delete-pack-summary').textContent =
+      'Delete “' + p.name + '”' + (n ? ' and its ' + (n === 1 ? 'piece' : n + ' pieces') : '') + '?';
+    $('delete-pack-error').textContent = '';
+    $('delete-pack-dialog').showModal();
+  }
+  async function confirmDeletePack() {
+    if (!deletePackId || deletePackBusy) return;
+    deletePackBusy = true;
+    let committed = false;
+    const id = deletePackId,
+      name = customLibrary.packs.find(p => p.id === id)?.name || 'The pack';
+    $('delete-pack-confirm').disabled = $('delete-pack-cancel').disabled = true;
+    try {
+      if (!DS.disk && (browserPackBaseline === undefined || localStorage.getItem(CP.STORAGE) !== browserPackBaseline))
+        throw Error(
+          'Another browser tab changed the saved packs. Reload before deleting, or export your current pack to keep unsaved changes.'
+        );
+      const next: CustomLibrary = CP.removePack(customLibrary, id),
+        data = CP.serialize(next);
+      if (DS.disk) await DS.putPacks(data);
+      else writeBrowserPacks(data);
+      committed = true;
+      customLibrary = next;
+      customs = next.packs.flatMap(p => p.pieces);
+      browserPackUnsaved = false;
+      customPieceSelection.clear();
+      deletePackId = '';
+      $('delete-pack-dialog').close();
+      // Placed pieces keep their definitions, so open and saved tracks are unchanged.
+      if (wbView.pack === id) {
+        wbView.pack = '';
+        wbView.piece = '';
+      }
+      populatePacks();
+      renderPackControls();
+      renderCustomLibrary();
+      renderTrackPacks();
+      catalogue();
+      saveState('clean', DS.disk ? 'Saved to disk' : 'Saved in browser');
+      say(name + ' deleted. Tracks that use its pieces are kept.');
+    } catch (e) {
+      if (committed)
+        say(
+          'The pack was deleted, but the display could not refresh. Reload to update the view. ' + (e as Error).message,
+          true
+        );
+      else $('delete-pack-error').textContent = 'The pack was not deleted: ' + (e as Error).message;
+    } finally {
+      deletePackBusy = false;
+      $('delete-pack-confirm').disabled = $('delete-pack-cancel').disabled = false;
+    }
   }
   async function confirmDeletePackPieces() {
     if (!deletePackPieces || deletePackBusy) return;
@@ -5780,7 +5842,7 @@ interface SelectDrag {
     for (const line of [
       'The open track: ' + title,
       tracks + (tracks === 1 ? ' track' : ' tracks') + ' from your Track Library',
-      customLibrary.packs.length + (customLibrary.packs.length === 1 ? ' pack' : ' packs') + ' of your own',
+      ownPacks().length + (ownPacks().length === 1 ? ' pack' : ' packs') + ' of your own',
     ])
       list.append(shopEl('li', '', line));
     box.append(
@@ -6437,6 +6499,13 @@ interface SelectDrag {
   $('delete-pack-pieces-confirm').onclick = confirmDeletePackPieces;
   $('delete-pack-pieces-dialog').addEventListener('cancel', e => {
     if (deletePackBusy) e.preventDefault();
+  });
+  $('delete-pack-confirm').onclick = confirmDeletePack;
+  $('delete-pack-dialog').addEventListener('cancel', e => {
+    if (deletePackBusy) e.preventDefault();
+  });
+  $('delete-pack-dialog').addEventListener('close', () => {
+    if (!deletePackBusy) deletePackId = '';
   });
   $('delete-pack-pieces-dialog').addEventListener('close', () => {
     if (!deletePackBusy) deletePackPieces = null;
@@ -7214,7 +7283,7 @@ interface SelectDrag {
       tracks = (await DL.summaries()).length;
       binned = DL.hasBin() ? (await DL.bin()).length : 0;
     } catch {}
-    const own = customLibrary.packs.length,
+    const own = ownPacks().length,
       pieces = customLibrary.packs.reduce((n, p) => n + p.pieces.length, 0);
     let last: string | null = null;
     try {

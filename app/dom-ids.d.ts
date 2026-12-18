@@ -124,11 +124,16 @@ declare namespace SF {
     'delete-design-heading': SF.Tag<'h2'>;
     'delete-design-name': SF.Tag<'p'>;
     'delete-design-note': SF.Tag<'p'>;
+    'delete-pack-cancel': SF.Tag<'button'>;
+    'delete-pack-confirm': SF.Tag<'button'>;
+    'delete-pack-dialog': SF.Tag<'dialog'>;
+    'delete-pack-error': SF.Tag<'p'>;
     'delete-pack-pieces-cancel': SF.Tag<'button'>;
     'delete-pack-pieces-confirm': SF.Tag<'button'>;
     'delete-pack-pieces-dialog': SF.Tag<'dialog'>;
     'delete-pack-pieces-error': SF.Tag<'p'>;
     'delete-pack-pieces-summary': SF.Tag<'p'>;
+    'delete-pack-summary': SF.Tag<'p'>;
     'demo': SF.Tag<'button'>;
     'design-copy': SF.Tag<'input'>;
     'design-copy-label': SF.Tag<'label'>;

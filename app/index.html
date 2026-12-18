@@ -1165,6 +1165,19 @@
         ><button class="btn primary" id="delete-pack-pieces-confirm">Delete from pack</button>
       </div>
     </dialog>
+    <dialog id="delete-pack-dialog" class="appdlg appdlg-confirm appdlg-danger">
+      <h2>Delete this pack?</h2>
+      <p id="delete-pack-summary"></p>
+      <p class="fine">
+        The pack and its pieces leave Track Packs and the piece list. Tracks that use its pieces are kept, and so are
+        your You own counts. Export the pack first if you want a backup.
+      </p>
+      <p class="error" id="delete-pack-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="btn" id="delete-pack-cancel" data-close="delete-pack-dialog">Cancel</button
+        ><button class="btn primary" id="delete-pack-confirm">Delete pack</button>
+      </div>
+    </dialog>
     <dialog id="rename-design-dialog">
       <form id="rename-design-form">
         <div class="dialog-heading">

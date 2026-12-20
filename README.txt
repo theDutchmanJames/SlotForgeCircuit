@@ -1,10 +1,15 @@
-SlotForge Circuit — editor iteration (v0.9.1)
+SlotForge Circuit — editor iteration (v0.9.2)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.9.2 — HELP ON EVERY PAGE
+Press F1, or click Help beside a page's title, for a guide to the page or
+panel you are using. The ? button opens Help & Guides: first steps, 34
+guides and search.
 
 NEW IN v0.9.1 — DELETE A PACK
 A Delete pack button in Track Packs removes a pack of your own and its

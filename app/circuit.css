@@ -9504,3 +9504,598 @@ html[data-theme] input.ss-switch:checked::after {
   outline: 2px solid var(--ui-focus);
   outline-offset: -2px;
 }
+
+/* ---------- Help & Guides (guides.ts), after SlotForge Anvil and Frame ---------- */
+.hg-k,
+.hg-crumb {
+  display: block;
+  color: var(--muted);
+  font: 700 10.5px/1.4 var(--r-font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hg-muted {
+  color: var(--muted);
+}
+
+/* The "? Help F1" pill beside a page's title. */
+.hg-titlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.hg-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 5px 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 500 12px/1.4 var(--r-font-ui);
+  cursor: pointer;
+}
+.hg-pill:hover,
+.hg-chip:hover,
+.hg-step:hover,
+.hg-hit:hover,
+.hg-tile:hover,
+.hg-steps button:hover {
+  border-color: color-mix(in srgb, var(--ink) 35%, var(--line));
+}
+:is(.hg-pill, .hg-dialog button, .hg-drawer button, .hg-dialog summary):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+.hg-q {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font: 700 11px/1 var(--r-font-ui);
+}
+:is(.hg-pill, .hg-dialog, .hg-drawer) kbd,
+.hg-key {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--ui-inset);
+  color: var(--muted);
+  font: 600 10px/1.5 var(--font-numbers);
+}
+.hg-body kbd {
+  color: var(--ink);
+  font-size: 11.5px;
+}
+/* In the side panel the pill has a row of its own above the open section. */
+.insp-body > .hg-pill {
+  display: flex;
+  width: max-content;
+  margin: 0 14px 6px auto;
+}
+
+/* ---- the Help window */
+.hg-dialog {
+  width: min(1080px, 94vw);
+  max-width: none;
+  height: min(820px, 90dvh);
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+.hg-hub {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-top: 3px solid var(--accent);
+}
+.hg-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.hg-heading {
+  flex: 1 1 250px;
+}
+html[data-theme] .hg-hub .hg-heading h2 {
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  font: italic 700 26px/1.1 var(--font-title);
+  text-transform: uppercase;
+}
+.hg-heading p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.hg-search {
+  display: grid;
+  flex: 0 1 340px;
+  gap: 6px;
+  margin: 0;
+}
+.hg-search input[type='search'] {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px var(--r-font-ui);
+}
+.hg-search input[type='search']:focus {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -1px;
+}
+.hg-close {
+  align-self: flex-start;
+}
+.hg-shell {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 244px minmax(0, 1fr);
+  min-height: 0;
+}
+.hg-rail {
+  display: block;
+  padding: 14px 10px;
+  border-right: 1px solid var(--line);
+  background: var(--ui-rail);
+  overflow-y: auto;
+}
+.hg-reader {
+  min-width: 0;
+  padding: 24px 28px 40px;
+  overflow-y: auto;
+}
+.hg-topic {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: 13px/1.4 var(--r-font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.hg-topic:hover {
+  background: var(--ui-quiet-hover);
+  color: var(--ink);
+}
+.hg-topic[aria-current='page'] {
+  background: var(--ui-selected);
+  box-shadow: inset 3px 0 0 var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+.hg-topic kbd,
+.hg-herek {
+  margin-left: auto;
+}
+.hg-start {
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.hg-herek {
+  color: var(--ui-success);
+  font: 600 9.5px/1.4 var(--r-font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hg-group {
+  margin: 2px 0;
+}
+.hg-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  color: var(--muted);
+  font: 700 10.5px/1.4 var(--r-font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  list-style: none;
+  cursor: pointer;
+}
+.hg-group > summary::-webkit-details-marker {
+  display: none;
+}
+.hg-group > summary::before {
+  content: '›';
+  font-size: 14px;
+  transition: transform 0.15s;
+}
+.hg-group[open] > summary::before {
+  transform: rotate(90deg);
+}
+.hg-group > summary:hover {
+  color: var(--ink);
+}
+.hg-group > summary em {
+  margin-left: auto;
+  font: 600 10px var(--font-numbers);
+  letter-spacing: 0;
+}
+.hg-group > .hg-topic {
+  padding-left: 24px;
+}
+.hg-rail-foot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---- guides, in the window and in the drawer */
+.hg-crumb {
+  margin-bottom: 10px;
+}
+html[data-theme] :is(.hg-shell .hg-reader, .hg-drawer .hg-dbody) h3 {
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  font: italic 700 28px/1.1 var(--font-title);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+html[data-theme] .hg-drawer .hg-dbody .hg-article h3 {
+  font-size: 25px;
+}
+:is(.hg-reader, .hg-dbody) h3:focus {
+  outline: none;
+}
+.hg-here {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ui-success) 16%, transparent);
+  color: var(--ui-success);
+  font: 700 11px/1.5 var(--r-font-ui);
+}
+.hg-plain {
+  margin: 12px 0 16px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+}
+.hg-plain > b {
+  color: var(--muted);
+  font: 700 10.5px/1.4 var(--r-font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hg-plain p {
+  margin: 5px 0 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.hg-body {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.hg-dbody .hg-body {
+  font-size: 13.5px;
+}
+.hg-body p {
+  margin: 0 0 12px;
+  color: inherit;
+  font-size: inherit;
+}
+.hg-body h4 {
+  margin: 20px 0 8px;
+  color: var(--muted);
+  font: 700 11px/1.4 var(--r-font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hg-list {
+  margin: 0 0 14px;
+  padding-left: 20px;
+}
+.hg-list li {
+  margin: 0 0 7px;
+}
+.hg-howto {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  counter-reset: howto;
+}
+.hg-howto li {
+  position: relative;
+  margin-bottom: 10px;
+  padding: 2px 0 2px 34px;
+  counter-increment: howto;
+}
+.hg-howto li::before {
+  content: counter(howto);
+  position: absolute;
+  top: 2px;
+  left: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font: 700 12px/22px var(--r-font-ui);
+  text-align: center;
+}
+.hg-body .hg-tip {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--ui-box);
+}
+.hg-more {
+  margin: 12px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.hg-more > summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.hg-more > p {
+  margin: 8px 0 0;
+}
+.hg-hit mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ui-warning) 35%, transparent);
+  color: inherit;
+}
+.hg-actions {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0 6px;
+}
+.hg-article > .hg-k {
+  margin: 20px 0 8px;
+}
+.hg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+.hg-chip,
+.hg-step,
+.hg-hit,
+.hg-tile,
+.hg-steps button {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  font: 13px/1.4 var(--r-font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.hg-chip {
+  padding: 5px 11px;
+  font-size: 12.5px;
+}
+.hg-nextprev {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 22px;
+}
+.hg-step {
+  display: grid;
+  gap: 3px;
+  padding: 9px 12px;
+  font-weight: 600;
+}
+.hg-step.next {
+  text-align: right;
+}
+.hg-step small {
+  color: var(--muted);
+  font: 700 10px/1.4 var(--r-font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hg-hit {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+}
+.hg-hit :is(small, span) {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* ---- the start page */
+.hg-home {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.hg-startcard {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ui-inset);
+}
+html[data-theme] .hg-shell .hg-reader .hg-startcard h3 {
+  margin-top: 4px;
+}
+.hg-progress {
+  height: 5px;
+  margin: 4px 0 14px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  overflow: hidden;
+}
+.hg-progress span {
+  display: block;
+  height: 100%;
+  background: var(--ui-good);
+}
+.hg-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.hg-steps button {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 9px 12px;
+  background: var(--panel);
+}
+.hg-steps i {
+  grid-row: span 2;
+  color: var(--muted);
+  font: 700 10.5px/1.4 var(--r-font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hg-steps small,
+.hg-tile small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.hg-steps li.done i {
+  color: var(--ui-success);
+}
+.hg-steps li.next button {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+.hg-steps li.next i {
+  color: var(--ui-link);
+}
+.hg-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.hg-tile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  padding: 12px 14px;
+}
+.hg-tile em {
+  color: var(--muted);
+  font: 600 11px var(--font-numbers);
+}
+.hg-tile small {
+  grid-column: 1 / -1;
+}
+
+/* ---- the drawer */
+.hg-drawer {
+  --hg-width: min(420px, 100vw);
+  position: fixed;
+  top: var(--hg-top, 0);
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: var(--hg-width);
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: -18px 0 40px rgb(0 0 0 / 28%);
+}
+.hg-drawer[hidden] {
+  display: none;
+}
+.hg-dhead {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.hg-dhead .hg-search {
+  flex: 1;
+}
+.hg-key {
+  padding: 9px 10px;
+  color: var(--ink);
+  font-size: 11px;
+  cursor: pointer;
+}
+.hg-dbody {
+  flex: 1;
+  padding: 18px 20px 28px;
+  overflow-y: auto;
+}
+.hg-dfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+/* With room to spare the page moves over, so nothing is under the drawer. */
+@media (min-width: 1200px) {
+  body.hg-drawer-open > :is(main, .projectbar, .editor) {
+    margin-right: 420px;
+  }
+  body.hg-drawer-open #builder-view.editor:not(.left-off) {
+    --lw: 250px;
+  }
+  body.hg-drawer-open #builder-view.editor:not(.right-off) {
+    --rw: 300px;
+  }
+}
+/* The canvas is narrow then: its hint (also under Help) would wrap into a column. */
+body.hg-drawer-open #builder-view .canvas-bottom > span {
+  display: none;
+}
+/* The FreeForm bar then takes two rows, as it does in a narrow window. */
+@media (min-width: 1200px) and (max-width: 1900px) {
+  body.hg-drawer-open #freeform-dialog .ff-header.pitboard {
+    flex-wrap: wrap;
+  }
+  body.hg-drawer-open #freeform-dialog .ff-header .ff-toolbar {
+    order: 10;
+    flex: 1 0 100%;
+    margin: 0;
+    padding: 6px 0 0;
+    border-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  .hg-shell {
+    grid-template-columns: 1fr;
+  }
+  .hg-rail {
+    display: none;
+  }
+}

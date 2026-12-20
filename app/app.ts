@@ -1,5 +1,6 @@
 import * as BuilderLayout from './builder-layout.ts';
 import * as CircuitHelp from './help.ts';
+import { createGuides } from './guides.ts';
 import * as DialogFamily from './dialog-family.ts';
 import * as Menus from './menus.ts';
 import * as RoutedBench from './routed-bench.ts';
@@ -7174,9 +7175,74 @@ interface SelectDrag {
       if (!items.length) example();
     },
   };
-  Menus.attach($('help-button'), $('help-menu'));
-  $('help-shortcuts').onclick = () => CircuitHelp.shortcuts();
-  $('help-welcome').onclick = () => CircuitHelp.welcome(welcomeChoices);
+  // Help & Guides: which guide belongs to the page or panel in use, and the way back to that page.
+  const PANEL_GUIDES: Record<string, string> = {
+    selection: 'edit-pieces',
+    heights: 'heights',
+    timing: 'timing',
+    power: 'power',
+    lengths: 'lengths',
+    routed: 'routed-materials',
+    parts: 'parts',
+    car: 'preview',
+  };
+  const FREEFORM_GUIDES: Record<string, string> = {
+    'ff-step-lanes': 'ff-lanes',
+    'ff-step-heights': 'ff-heights',
+    'ff-step-check': 'ff-check',
+    'ff-tab-points': 'ff-points',
+    'ff-tab-lanes': 'ff-lanes',
+    'ff-tab-table': 'ff-table',
+    'ff-tab-checks': 'ff-check',
+  };
+  function guideHere() {
+    const section = document.body.dataset.section || 'builder';
+    if (section === 'builder') {
+      const panel = $('builder-view').classList.contains('right-off') ? null : BuilderLayout.rail()?.current();
+      return PANEL_GUIDES[panel || ''] || 'track-builder';
+    }
+    if (section === 'freeform') {
+      // The settings panel when it is open, otherwise the step in the guide strip.
+      const on = [...document.querySelectorAll('#freeform-view [role="tab"][aria-selected="true"]')].filter(
+        t => t.getClientRects().length
+      );
+      const tab = on.find(t => t.id.startsWith('ff-tab-')) || on[0];
+      return FREEFORM_GUIDES[tab?.id || ''] || 'freeform';
+    }
+    if (section === 'routed') return 'routed-wood';
+    if (section === 'packs') return wbEditing() ? 'own-pieces' : 'packs';
+    if (section === 'export') return shopFormat() === 'cad' ? 'cad' : shopFormat() === 'backup' ? 'backup' : 'export';
+    return section; // library, settings
+  }
+  const guides = createGuides({
+    here: guideHere,
+    openTool: tool => {
+      const [page, panel] = tool.split('/');
+      location.hash = page;
+      routeSection();
+      if (!panel) return;
+      if ($('builder-view').classList.contains('right-off')) document.getElementById('show-inspector')?.click();
+      BuilderLayout.rail()?.select(panel, true);
+    },
+    done: () => [
+      items.length > 0,
+      network.closed,
+      !!power.base,
+      Object.values(ownedPieces()).some(n => n > 0),
+      !!librarySource,
+    ],
+    shortcuts: () => CircuitHelp.shortcuts(),
+    welcome: () => CircuitHelp.welcome(welcomeChoices),
+  });
+  $('help-button').onclick = () => guides.open();
+  // The "? Help F1" pill beside every page's title.
+  for (const view of ['routed-view', 'library-view', 'packs-view', 'export-view', 'settings-view'] as const) {
+    const title = $(view).querySelector('h1')!, // in index.html
+      row = document.createElement('div');
+    row.className = 'hg-titlerow';
+    title.replaceWith(row);
+    row.append(title, guides.pill());
+  }
   CircuitHelp.condense();
   Units.start();
   // ---------------------------------------------------------------- Settings: the dashboard
@@ -7480,5 +7546,7 @@ interface SelectDrag {
   RoutedBench.mount();
   // The Tools menu, the inspector's side rail and the sidebar buttons (builder-layout.js).
   BuilderLayout.mount();
+  BuilderLayout.rail()?.body.prepend(guides.pill());
+  document.getElementById('ff-guide')?.append(guides.pill());
   CircuitHelp.maybeWelcome(welcomeChoices);
 })();

@@ -454,6 +454,10 @@ if (!app.requestSingleInstanceLock()) {
         label: 'Help',
         submenu: [
           {
+            label: 'Help && Guides',
+            click: () => win?.webContents.executeJavaScript("document.getElementById('help-button')?.click(); 0"),
+          },
+          {
             label: 'Keyboard shortcuts',
             accelerator: 'Shift+/',
             registerAccelerator: false, // The page handles "?" itself; this only shows the hint.
@@ -461,7 +465,7 @@ if (!app.requestSingleInstanceLock()) {
           },
           {
             label: 'Welcome screen',
-            click: () => win?.webContents.executeJavaScript("document.getElementById('help-welcome')?.click(); 0"),
+            click: () => win?.webContents.executeJavaScript('window.CircuitHelp?.welcome(); 0'),
           },
           { type: 'separator' },
           {

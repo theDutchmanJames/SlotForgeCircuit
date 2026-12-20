@@ -193,9 +193,6 @@ declare namespace SF {
     'guide-scale': SF.Tag<'input'>;
     'guide-width': SF.Tag<'input'>;
     'help-button': SF.Tag<'button'>;
-    'help-menu': SF.Tag<'div'>;
-    'help-shortcuts': SF.Tag<'button'>;
-    'help-welcome': SF.Tag<'button'>;
     'import-review': SF.Tag<'dialog'>;
     'import-review-actions': SF.Tag<'div'>;
     'import-review-error': SF.Tag<'p'>;

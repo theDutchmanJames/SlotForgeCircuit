@@ -44,8 +44,13 @@ export const ACTIONS: Action[] = [
   { id: 'save', label: 'Export track file', group: 'Tracks', defaults: ['Ctrl+S'] },
 ];
 
-/** Keys that keep their meaning: ? shows the shortcuts, Space pans the view. */
-export const RESERVED = new Set(['?', 'Space']);
+/** Keys that keep their meaning: ? shows the shortcuts, F1 opens Help, Space pans the view. */
+const RESERVED_FOR: Record<string, string> = {
+  '?': '? shows the shortcut list.',
+  F1: 'F1 opens Help.',
+  Space: 'Space pans the view.',
+};
+export const RESERVED = new Set(Object.keys(RESERVED_FOR));
 const KEY = 'slotforge.keymap.v1';
 const MAX_KEYS = 3;
 const byId = new Map(ACTIONS.map(a => [a.id, a]));
@@ -109,7 +114,7 @@ export function actionFor(b: Bindings, key: string): string | null {
 export function assign(b: Bindings, id: string, key: string): { bindings: Bindings; taken: string | null } {
   if (!byId.has(id)) throw Error('Unknown action.');
   if (!key) throw Error('Press a key.');
-  if (RESERVED.has(key)) throw Error(key === 'Space' ? 'Space pans the view.' : '? shows the shortcut list.');
+  if (RESERVED.has(key)) throw Error(RESERVED_FOR[key]);
   const next: Bindings = { ...b },
     owner = actionFor(b, key);
   let taken: string | null = null;

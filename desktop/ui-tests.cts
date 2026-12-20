@@ -436,6 +436,50 @@ test('the shortcuts window reads as a help page and its related chip opens the w
   await h.js(`document.getElementById('welcome-dialog').close();`);
 });
 
+test('Help & Guides: F1 opens the guide for the page, it follows you, and the window searches', async h => {
+  const title = () => h.js(`return document.querySelector('#guides-drawer .hg-dbody h3')?.textContent;`);
+  await h.resize(1440, 900);
+  await h.section('builder');
+  await h.click('#insp-sheet');
+  await h.key('F1');
+  await h.waitFor(`return document.getElementById('guides-drawer')?.hidden === false;`, 'Help drawer');
+  assert((await title()) === 'Track Builder', `F1 in the builder opened ${await title()}`);
+  await h.click('#insp-power');
+  await h.waitFor(
+    `return document.querySelector('#guides-drawer .hg-dbody h3').textContent === 'Power taps';`,
+    'Help to follow the side panel'
+  );
+  await h.section('library');
+  await h.waitFor(
+    `return document.querySelector('#guides-drawer .hg-dbody h3').textContent === 'Track Library';`,
+    'Help to follow the page'
+  );
+  await h.key('Escape');
+  assert(await h.js(`return document.getElementById('guides-drawer').hidden;`), 'Escape did not close Help');
+  // Every page has the pill beside its title.
+  for (const page of ['builder', 'routed', 'freeform', 'library', 'packs', 'export', 'settings']) {
+    await h.section(page);
+    const pills = await h.js(
+      `return [...document.querySelectorAll('.hg-pill')].filter(p => p.getClientRects().length).length;`
+    );
+    assert(pills === 1, `${page} shows ${pills} Help pills`);
+  }
+  // The window: from the header button, with search, and back to a panel with Show me.
+  await h.click('#help-button');
+  await h.waitFor(`return document.getElementById('guides-dialog')?.open;`, 'Help window');
+  await h.js(`const i = document.querySelector('#guides-dialog input');
+    i.value = 'shopping list'; i.dispatchEvent(new Event('input', { bubbles: true }));`);
+  await h.click('#guides-dialog .hg-hit');
+  await h.click('#guides-dialog [data-guide-tool]');
+  await h.waitFor(
+    `return document.body.dataset.section === 'builder' &&
+      document.getElementById('insp-parts').getAttribute('aria-selected') === 'true';`,
+    'Parts list from Show me'
+  );
+  assert(!(await h.js(`return document.getElementById('guides-dialog').open;`)), 'Help stayed open');
+  await h.click('#insp-sheet');
+});
+
 test('Track Packs workbench: pack tabs, a piece drawn with its size, and a new piece made in place', async h => {
   await h.section('packs');
   await h.resize(1600, 900);

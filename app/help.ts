@@ -11,6 +11,7 @@ const SHORTCUTS: { title: string; rows: ShortcutRow[] }[] = [
     title: 'Everywhere',
     rows: [
       ['Show this list', ['?']],
+      ['Help for this page', ['F1']],
       ['Close a dialog or menu', ['Esc']],
     ],
   },
@@ -231,7 +232,15 @@ function welcome(go?: WelcomeChoices) {
     el(
       'div',
       { class: 'welcome-foot' },
-      el('span', {}, 'Tip: press ', el('kbd', {}, '?'), ' any time for keyboard shortcuts.'),
+      el(
+        'span',
+        {},
+        'Tip: press ',
+        el('kbd', {}, 'F1'),
+        ' for help on any page, or ',
+        el('kbd', {}, '?'),
+        ' for keyboard shortcuts.'
+      ),
       el('button', { class: 'btn quiet', type: 'button', 'data-close-help': '1' }, 'Skip')
     )
   );

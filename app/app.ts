@@ -1463,6 +1463,16 @@ interface SelectDrag {
       li.textContent = 'Power: ' + powerCheck.message!.charAt(0).toLowerCase() + powerCheck.message!.slice(1); // 'problems' has a message
       list.append(li);
     }
+    // Overlapping pieces come first: Find problems shows where. They stay out of exported files.
+    const overlaps = F.Overlaps.issues(items, defs, F);
+    if (overlaps.length) {
+      const li = document.createElement('li');
+      li.textContent =
+        overlaps.length === 1
+          ? overlaps[0].message
+          : `${overlaps.length} pairs of pieces overlap. Find problems shows where.`;
+      list.append(li);
+    }
     for (const issue of issues.slice(0, 3)) {
       const li = document.createElement('li');
       li.textContent = issue.message;
@@ -7549,4 +7559,20 @@ interface SelectDrag {
   BuilderLayout.rail()?.body.prepend(guides.pill());
   document.getElementById('ff-guide')?.append(guides.pill());
   CircuitHelp.maybeWelcome(welcomeChoices);
+  // The geometry library for exact overlap checks loads once the page is up, so it never slows the start.
+  // Without it (an old browser, or a blocked script) the checks work as before.
+  {
+    const script = document.createElement('script');
+    script.src = 'geometry.bundle.js';
+    script.onload = async () => {
+      try {
+        const engine = (globalThis as unknown as { SlotForgeGeometry?: Promise<unknown> }).SlotForgeGeometry;
+        F.Overlaps.use((await engine) as Parameters<typeof F.Overlaps.use>[0]);
+        if (items.length) refresh(false);
+      } catch (e) {
+        console.warn('Exact overlap checks are off:', e);
+      }
+    };
+    setTimeout(() => document.head.append(script), 300);
+  }
 })();

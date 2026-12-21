@@ -12,6 +12,9 @@ Track Builder → right panel → Planning tools
   the design. It is downsampled for storage and excluded from PDF/CAD.
 - Find problems: click a check to locate its point or affected pieces.
   Existing FreeForm, routed and height checks can also be clicked.
+  Plastic pieces that overlap are found exactly, with the overlap area; joined
+  and side-by-side pieces don't count. Routed, FreeForm and picture-only pieces
+  keep their own checks.
 - Owned pieces / shopping list: compare used, owned and missing quantities;
   download a missing-only CSV. Counts are your stock in Track Packs (You own),
   shared by every track.

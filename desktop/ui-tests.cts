@@ -436,6 +436,27 @@ test('the shortcuts window reads as a help page and its related chip opens the w
   await h.js(`document.getElementById('welcome-dialog').close();`);
 });
 
+test('overlapping pieces: the geometry library loads, the Track sheet reports them and Find problems shows where', async h => {
+  await h.section('builder');
+  await h.click('#insp-sheet');
+  const said = `document.getElementById('ts-checks').textContent.includes('overlap')`;
+  assert(!(await h.js(`return ${said};`)), 'the example track is reported as overlapping');
+  // A copy of every piece, a little further on, lies across the track.
+  await h.js(`document.getElementById('canvas').focus();`);
+  await h.key('a', ['control']);
+  await h.click('#duplicate');
+  await h.waitFor(`return ${said};`, 'the overlap on the Track sheet');
+  await h.click('#ts-find-problems');
+  await h.waitFor(`return !!document.querySelector('dialog[open]');`, 'Find problems');
+  const found =
+    await h.js(`const b = [...document.querySelectorAll('dialog[open] button')].find(x => /overlap by/.test(x.textContent));
+    b?.click(); return !!b;`);
+  assert(found, 'Find problems does not list the overlap');
+  await h.waitFor(`return !document.querySelector('dialog[open]');`, 'Find problems to close');
+  await h.click('#undo');
+  await h.waitFor(`return !(${said});`, 'the overlap to go after Undo');
+});
+
 test('Help & Guides: F1 opens the guide for the page, it follows you, and the window searches', async h => {
   const title = () => h.js(`return document.querySelector('#guides-drawer .hg-dbody h3')?.textContent;`);
   await h.resize(1440, 900);

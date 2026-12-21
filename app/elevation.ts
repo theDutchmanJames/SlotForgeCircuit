@@ -154,6 +154,11 @@ function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge)
     cell = 300;
   let comparisons = 0,
     incomplete = false;
+  // With the geometry library loaded, plastic pieces are only compared when their footprints really overlap,
+  // so a big layout no longer runs out of comparisons.
+  const exact = F.Overlaps.find(pieces, defs, F),
+    plastic = new Set(exact ? pieces.filter(p => F.Overlaps.eligible(defs[p.definitionId])).map(p => p.id) : []),
+    overlapping = new Set((exact || []).map(o => [...o.pieceIds].sort().join(':')));
   for (const p of pieces) {
     const d = defs[p.definitionId];
     if (d.parameters.type === 'freeform') {
@@ -179,6 +184,8 @@ function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge)
           for (const other of grid.get(k) || []) {
             if (other.p.id === p.id || seen.has(other)) continue;
             seen.add(other);
+            if (plastic.has(p.id) && plastic.has(other.p.id) && !overlapping.has([p.id, other.p.id].sort().join(':')))
+              continue;
             if (++comparisons > 1000000) {
               incomplete = true;
               break;
@@ -205,12 +212,16 @@ function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge)
       ...pair,
       code: good ? 'overpass' : 'height-clearance',
       message:
-        (good ? 'Bridge clearance' : 'Insufficient bridge clearance') +
-        ': ' +
-        pair.gapMm.toFixed(1) +
-        ' mm below the upper deck; ' +
-        pair.requiredMm +
-        ' mm required.',
+        pair.gapMm < 0
+          ? 'Pieces overlap at nearly the same height: raise one by at least ' +
+            Math.ceil(pair.requiredMm - pair.gapMm) +
+            ' mm for a bridge, or move it.'
+          : (good ? 'Bridge clearance' : 'Insufficient bridge clearance') +
+            ': ' +
+            pair.gapMm.toFixed(1) +
+            ' mm below the upper deck; ' +
+            pair.requiredMm +
+            ' mm required.',
     });
   }
   const ports = pieces.flatMap(p => F.ports(p, defs));

@@ -9,6 +9,10 @@ License: SIL Open Font License 1.1. Full notice: app/vendor/NotoSans-OFL.txt.
 The unmodified TTF files are encoded in app/vendor/pdf-fonts.js for offline use
 from file:// as well as localhost. No font modifications or name changes.
 
+Manifold 3.5.5 (manifold-3d): https://github.com/elalish/manifold
+License: Apache License 2.0. Full notice: app/vendor/manifold-LICENSE.txt.
+Distributed inside app/geometry.bundle.js (unmodified WebAssembly build).
+
 app/vendor/SOURCES.json records source URLs and SHA-256 hashes.
 These libraries are bundled; users do not need npm or Internet access to export.
 Those dependency licenses remain unchanged. The first-party application uses

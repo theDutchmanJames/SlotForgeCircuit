@@ -102,7 +102,7 @@ export default [
     id: 'find-problems',
     title: 'Finding problems',
     note: 'Circuit lists what to look at. Click a line and it shows you the place on the track.',
-    words: 'check warning error overlap car envelope curvature colours ring circle',
+    words: 'check warning error overlap crossing on top car envelope curvature colours ring circle',
     related: ['close-loop', 'heights', 'power'],
     tool: 'builder',
     body: `<ol class="hg-howto">
@@ -110,6 +110,7 @@ export default [
       <li>Click a line. A ring marks the place on the track.</li>
       <li>Fix it, or press <kbd>Esc</kbd> to clear the ring.</li>
     </ol>
+    <p>Pieces that lie on top of each other are listed too, with how much they overlap. Move one, or give the pieces heights to make a bridge.</p>
     <p>Two more checks are in <b>Tools</b>:</p>
     <ul class="hg-list">
       <li><b>Car clearance envelope…</b> shows where a car would hang over the edge or touch the next lane.</li>

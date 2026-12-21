@@ -2,6 +2,7 @@ import * as G from '../track-packs/tools/geometry.ts';
 import * as R from './routed.ts';
 import * as FF from './freeform.ts';
 import * as H from './elevation.ts';
+import * as OV from './overlaps.ts';
 import * as PC from './preview-car.ts';
 import * as PL from './plastic-lanes.ts';
 import * as PD from './planning-data.ts';
@@ -1616,6 +1617,7 @@ export {
   PC as PreviewCar,
   PW as Power,
   H as Elevation,
+  OV as Overlaps,
   FF as FreeForm,
   R as Routed,
   validatePlanning,

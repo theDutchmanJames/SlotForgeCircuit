@@ -24,7 +24,10 @@ const options = {
   entryPoints: [
     { in: path.join(app, 'theme.ts'), out: 'theme.bundle' },
     { in: path.join(app, 'main.ts'), out: 'circuit.bundle' },
+    // The geometry library (Manifold) with its WebAssembly inside, loaded after the page has started.
+    { in: path.join(app, 'geometry-engine.ts'), out: 'geometry.bundle' },
   ],
+  loader: { '.wasm': 'binary' },
   outdir: app,
   bundle: true,
   format: 'iife',

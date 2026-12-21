@@ -67,7 +67,7 @@ function init(h: ElevationHost) {
     }
     $('measurement-note').textContent = H.active(pieces, defs)
       ? 'Lengths and footprints are plan-view values. See Heights & bridges for sampled clearance checks; ramp length is not included.'
-      : 'Lengths use nominal or user-entered geometry. Footprint is an approximate bounding box; overlap and clearance are not checked.';
+      : 'Lengths use nominal or user-entered geometry. Footprint is an approximate bounding box. Overlapping pieces are listed under Checks and in Find problems.';
     $('height-checks').replaceChildren();
     const issues = H.checks(pieces, defs, F);
     const badge = $('height-checks-badge');

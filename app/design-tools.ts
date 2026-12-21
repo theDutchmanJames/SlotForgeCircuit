@@ -288,6 +288,7 @@ function issues(items: SF.PlacedPiece[], defs: SF.Definitions, table: SpaceGuide
       pieceIds: [p.pieceId],
     });
   out.push(...F.Elevation.checks(items, defs, F));
+  out.push(...F.Overlaps.issues(items, defs, F));
   if (items.some(p => defs[p.definitionId].parameters.routed && defs[p.definitionId].parameters.type !== 'freeform'))
     out.push(...RC.checks(items, defs, table));
   for (const p of items) {

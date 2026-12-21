@@ -28,6 +28,20 @@ const def = (pack: PackFile, code: string) => {
     mirror: true,
   });
 };
+/** Deep equality, with numbers equal to within 1e-6. */
+function near(a: unknown, b: unknown, at = ''): void {
+  if (typeof a === 'number' && typeof b === 'number') {
+    assert.ok(Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)), `${at}: ${a} != ${b}`);
+    return;
+  }
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    assert.deepEqual(Object.keys(a).sort(), Object.keys(b).sort(), at);
+    for (const k of Object.keys(a))
+      near((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], at + '.' + k);
+    return;
+  }
+  assert.equal(a, b, at);
+}
 test('New pack catalogue bundles four distinct systems, scales, sources and loadable artwork', () => {
   // any: the vm sandbox fills this in
   const window: Record<string, any> = {};
@@ -50,8 +64,9 @@ test('New pack catalogue bundles four distinct systems, scales, sources and load
       assert.match(svg, /<svg/);
       assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
       assert.ok(piece.evidence.sources.every((id: string) => p.sources.some(s => s.id === id)));
+      // Equal to a millionth of a millimetre: maths libraries round curved lanes a little differently per system.
       if (piece.geometry)
-        assert.deepEqual(JSON.parse(JSON.stringify(F.G.derive(piece.geometry.parameters))), piece.geometry.derived);
+        near(JSON.parse(JSON.stringify(F.G.derive(piece.geometry.parameters))), piece.geometry.derived);
     }
     for (const product of p.products)
       for (const c of product.contents) {

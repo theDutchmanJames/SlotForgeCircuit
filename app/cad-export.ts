@@ -124,7 +124,7 @@ function options(raw: Record<string, unknown> = {}): CadOptions {
   }
   return out;
 }
-function edge(d: SF.PieceDefinition, offset: number): LocalPath {
+export function edge(d: SF.PieceDefinition, offset: number): LocalPath {
   const p = d.parameters;
   if (p.type === 'straight')
     return {

@@ -2,6 +2,7 @@ import * as Car from './car-envelope.ts';
 import * as F from './core.ts';
 import * as Gap from './gap-search.ts';
 import * as RC from './routed-checks.ts';
+import * as Space from './space.ts';
 // worldSegments() falls back to each lane's own length when a section has none.
 import type { Port, RouteSection } from './core.ts';
 import type { FreeformNode } from './freeform.ts';
@@ -302,8 +303,27 @@ function ramp(items: SF.PlacedPiece[], defs: SF.Definitions, ids: string[], star
     lengthMm: total,
   };
 }
-function issues(items: SF.PlacedPiece[], defs: SF.Definitions, table: SpaceGuide | null): DesignIssue[] {
+function issues(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  table: SpaceGuide | null,
+  car: { widthMm: number; lengthMm: number } | null = null
+): DesignIssue[] {
   const out: DesignIssue[] = [];
+  const over = table && items.length ? Space.sticksOut(items, defs, table) : null;
+  if (over?.length)
+    out.push({
+      code: 'space',
+      pieceIds: over.map(o => o.pieceId),
+      point: over[0].point,
+      message:
+        (over.length === 1
+          ? defs[items.find(p => p.id === over[0].pieceId)!.definitionId].name + ' sticks out'
+          : over.length + ' pieces stick out') +
+        (table!.kind === 'table' ? ' over the edge of the table' : ' of your space') +
+        `, by up to ${Math.max(1, Math.round(over[0].overMm))} mm.`,
+    });
+  if (car) out.push(...carIssues(items, defs, table, car));
   for (const p of F.connections(items, defs).open)
     out.push({
       code: 'open-end',
@@ -318,15 +338,18 @@ function issues(items: SF.PlacedPiece[], defs: SF.Definitions, table: SpaceGuide
   out.push(...F.Elevation.checks(items, defs, F));
   out.push(...F.Overlaps.issues(items, defs, F));
   if (items.some(p => defs[p.definitionId].parameters.routed && defs[p.definitionId].parameters.type !== 'freeform'))
-    out.push(...RC.checks(items, defs, table));
+    // With the library loaded the table's edge is checked above, with the distance.
+    out.push(...RC.checks(items, defs, table).filter(i => !(over && i.code === 'table')));
   for (const p of items) {
     const d = defs[p.definitionId];
     if (d.parameters.type === 'freeform')
       out.push(
-        ...F.FreeForm.check(d, table, p).map(i => {
-          const node = d.parameters.freeform!.nodes.find((n: FreeformNode) => n.id === i.nodeId);
-          return { ...i, ...(!i.point && node ? { point: F.point(node.p, p) } : {}), pieceIds: [p.id] };
-        })
+        ...F.FreeForm.check(d, table, p)
+          .filter(i => !(over && i.code === 'table'))
+          .map(i => {
+            const node = d.parameters.freeform!.nodes.find((n: FreeformNode) => n.id === i.nodeId);
+            return { ...i, ...(!i.point && node ? { point: F.point(node.p, p) } : {}), pieceIds: [p.id] };
+          })
       );
   }
   return out;
@@ -436,6 +459,30 @@ function overlay(
     }
   }
   return out;
+}
+/** Cars that would touch each other or stick out over the table, for the checks: only when the library is loaded. */
+function carIssues(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  table: SpaceGuide | null,
+  car: { widthMm: number; lengthMm: number }
+): DesignIssue[] {
+  // A car wider than the lanes are apart touches everywhere: most likely the car's scale is not that of the track.
+  let spacing = Infinity;
+  for (const p of items) {
+    const q = defs[p.definitionId].parameters;
+    if ((q.laneCount ?? 0) > 1 && q.laneSpacingMm && !q.squeeze && !q.laneAdjustment)
+      spacing = Math.min(spacing, q.laneSpacingMm);
+  }
+  if (car.widthMm > spacing)
+    return [
+      {
+        code: 'car-scale',
+        pieceIds: [],
+        message: `The preview car is ${Math.round(car.widthMm)} mm wide and the lanes are ${Math.round(spacing)} mm apart. Set the scale of your cars under Preview car to check if they touch.`,
+      },
+    ];
+  return Car.issues(items, defs, table, { ...car, driftMm: 0 }, sample) || [];
 }
 /** One sampled car position in clearance(). */
 interface CarSample {

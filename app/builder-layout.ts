@@ -40,9 +40,9 @@ const store = (key: string, value: unknown) => {
 
 const GROUPS: [string, string[]][] = [
   ['Check', ['Find problems…', 'Gap assistant…', 'Car clearance envelope…', 'Curvature colours']],
-  ['Measure', ['Measure distance / angle', 'Saved measurements…']],
+  ['Measure', ['Measure distance / angle', 'Measure between two pieces', 'Saved measurements…']],
   ['Selection', ['Replace piece…', 'Ramp across selection…']],
-  ['Plan', ['Owned pieces / shopping list…', 'Reference image…']],
+  ['Plan', ['Fit track in my space…', 'Owned pieces / shopping list…', 'Reference image…']],
   ['Convert', ['Convert routed layout to FreeForm…']],
 ];
 

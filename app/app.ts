@@ -1,5 +1,6 @@
 import * as BuilderLayout from './builder-layout.ts';
 import * as CircuitHelp from './help.ts';
+import * as Space from './space.ts';
 import { createGuides } from './guides.ts';
 import * as DialogFamily from './dialog-family.ts';
 import * as Menus from './menus.ts';
@@ -1024,6 +1025,7 @@ interface SelectDrag {
     renderSnapGuide(guide);
     renderSpaceGuide();
     renderPieces();
+    renderOverlaps();
     renderTimingLine();
     renderPower();
     const con = F.connections(items, defs),
@@ -1044,6 +1046,36 @@ interface SelectDrag {
     $('ports').replaceChildren(portFragment);
     $('canvas-empty').hidden = items.length > 0 || !!spaceGuide;
     if (designToolsUI) designToolsUI.render();
+  }
+  // Pieces that lie on each other light up in red, also while you drag.
+  let overlapsDrawn = '';
+  function renderOverlaps() {
+    const d = F.Overlaps.trouble(items, defs, F)
+      .slice(0, 300)
+      .flatMap(o => o.polygons)
+      .map(p => 'M' + p.map(v => v[0].toFixed(1) + ' ' + v[1].toFixed(1)).join('L') + 'Z')
+      .join('');
+    if (d === overlapsDrawn) return;
+    overlapsDrawn = d;
+    $('overlap-layer').innerHTML = d ? `<path d="${d}"/>` : '';
+  }
+  // Surfaces and the smallest room take a moment on a big track, so they follow once the track rests.
+  let spaceTimer = 0;
+  function measureSpace() {
+    clearTimeout(spaceTimer);
+    spaceTimer = window.setTimeout(() => {
+      const room = Space.smallestRoom(items, defs),
+        areas = Space.areas(items, defs, spaceGuide),
+        m2 = (mm2: number) => (mm2 / 1e6).toFixed(2) + ' m²',
+        turn = room ? Math.round(room.angle) : 0;
+      $('smallest-room').textContent = room
+        ? `${Math.ceil(room.lengthMm - 0.01)} × ${Math.ceil(room.widthMm - 0.01)} mm${turn ? ` (turned ${turn}°)` : ''}`
+        : '—';
+      $('track-area').textContent = areas ? m2(areas.trackMm2) : '—';
+      const free = areas?.freeMm2 ?? null;
+      $('free-area-label').hidden = $('free-area').hidden = free === null;
+      if (free !== null) $('free-area').textContent = m2(free);
+    }, 200);
   }
   // Connector dots keep the same size on screen at every zoom level.
   const portRadius = () => (4 * view.w) / Math.max(1, $('canvas').clientWidth);
@@ -1171,6 +1203,7 @@ interface SelectDrag {
           ? meters(s.length) + ' + unknown'
           : 'Not calculated'
         : meters(s.length);
+    measureSpace();
     $('footprint').textContent = items.length
       ? `${Math.ceil(s.bounds[2] - 1e-6)} × ${Math.ceil(s.bounds[3] - 1e-6)} mm`
       : '—';
@@ -3433,6 +3466,7 @@ interface SelectDrag {
   function renderDragFrame(guide: SnapGuide | undefined, openPorts: OpenPort[]) {
     renderSnapGuide(guide);
     renderPieces();
+    renderOverlaps();
     renderTimingLine();
     $('power-layer').replaceChildren(); // power marks follow the track once the pieces are dropped
     const radius = portRadius(),
@@ -4278,6 +4312,9 @@ interface SelectDrag {
     const roads = selection().filter(p => ['straight', 'curve'].includes(defOf(p).parameters.type)),
       side = $('border-sides').value;
     borderPlan = F.planBorders(roads, items, defs, side === 'both' ? ['inner', 'outer'] : [side]);
+    // Borders that would land on other track are left out.
+    const { clear, blocked } = F.Overlaps.clearOf(items, borderPlan.added, defs, F);
+    borderPlan.added = clear;
     $('borders-selection').textContent = roads.length + ' selected road pieces';
     $('border-side-help').textContent =
       borderPlan.sideMode === 'circuit'
@@ -4287,7 +4324,8 @@ interface SelectDrag {
       ? `These borders would take the track past ${F.MAX_PIECES} pieces. Select fewer road pieces.`
       : borderPlan.added.length +
         ' border pieces will be added.' +
-        (borderPlan.duplicates ? ' ' + borderPlan.duplicates + ' already placed sections skipped.' : '');
+        (borderPlan.duplicates ? ' ' + borderPlan.duplicates + ' already placed sections skipped.' : '') +
+        (blocked ? ` ${blocked} left out: there is other track in the way.` : '');
     $('borders-missing').replaceChildren();
     for (const missing of borderPlan.missing.slice(0, 10)) {
       const li = document.createElement('li');

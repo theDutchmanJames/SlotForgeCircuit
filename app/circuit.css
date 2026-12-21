@@ -10110,3 +10110,18 @@ body.hg-drawer-open #builder-view .canvas-bottom > span {
     display: none;
   }
 }
+
+/* Pieces that lie on each other, on the canvas; and the space behind a preview. */
+#overlap-layer path {
+  fill: #e5484d;
+  fill-opacity: 0.45;
+  stroke: #e5484d;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.tool-preview-space {
+  fill: color-mix(in srgb, var(--ink) 6%, transparent);
+  stroke: var(--muted);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}

@@ -18,11 +18,13 @@ export interface Overlap {
   pieceIds: [string, string];
   areaMm2: number;
   point: number[];
+  /** The area both pieces take up. */
+  polygons: number[][][];
 }
 
 let wasm: ManifoldToplevel | null = null;
 const shapes = new Map<string, { cs: CrossSection; box: number[] }>(),
-  pairs = new Map<string, { areaMm2: number; point: number[] } | null>();
+  pairs = new Map<string, Omit<Overlap, 'pieceIds'> | null>();
 const MAX_SHAPES = 6000,
   MAX_PAIRS = 40000;
 
@@ -110,7 +112,11 @@ export function find(
           area = both.area();
         if (area >= MIN_AREA) {
           const r = both.bounds();
-          hit = { areaMm2: area, point: [(r.min[0] + r.max[0]) / 2, (r.min[1] + r.max[1]) / 2] };
+          hit = {
+            areaMm2: area,
+            point: [(r.min[0] + r.max[0]) / 2, (r.min[1] + r.max[1]) / 2],
+            polygons: both.toPolygons(),
+          };
         } else hit = null;
         both.delete();
         pairs.set(key, hit);
@@ -120,6 +126,34 @@ export function find(
     }
   }
   return out;
+}
+
+/**
+ * The overlaps that cannot be built: pieces at the same height, or a bridge without enough room under it.
+ * Slots routed into one tabletop share their board, so those are left to the routed checks.
+ */
+export function trouble(items: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge): Overlap[] {
+  const found = find(items, defs, F, d => solid(d) && d.parameters.routed?.constructionMode !== 'table') || [];
+  if (!found.length || !F.Elevation.active(items, defs)) return found;
+  const pair = (ids: string[]) => ids.slice().sort().join(':'),
+    low = new Set(
+      F.Elevation.checks(items, defs, F)
+        .filter(i => i.code === 'height-clearance')
+        .map(i => pair(i.pieceIds!))
+    );
+  return found.filter(o => low.has(pair(o.pieceIds)));
+}
+/** The added pieces that keep clear of the track and of each other, and how many do not. */
+export function clearOf(existing: SF.PlacedPiece[], added: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge) {
+  const order = new Map(added.map((p, i) => [p.id, i])),
+    no = new Set<string>();
+  for (const { pieceIds } of trouble([...existing, ...added], defs, F)) {
+    const fresh = pieceIds.filter(id => order.has(id));
+    if (!fresh.length || fresh.some(id => no.has(id))) continue;
+    // Of two new pieces the later one goes.
+    no.add(fresh.reduce((a, b) => (order.get(a)! > order.get(b)! ? a : b)));
+  }
+  return { clear: added.filter(p => !no.has(p.id)), blocked: no.size };
 }
 
 /** The overlaps of a flat track as problems to fix. A track with heights has them in its height checks. */

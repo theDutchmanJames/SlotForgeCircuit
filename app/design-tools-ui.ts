@@ -1,5 +1,6 @@
 import * as DesignTools from './design-tools.ts';
 import * as Forge from './core.ts';
+import * as Space from './space.ts';
 import type { DesignIssue, GapSuggestion } from './design-tools.ts';
 import type { PlanningData } from './planning-data.ts';
 import type { SpaceGuide } from './core.ts';
@@ -126,6 +127,7 @@ function init(h: DesignToolsHost) {
   action('Delete last measurement', deleteLastMeasurement).id = 'delete-last-measurement';
   action('Saved measurements…', measurements);
   action('Reference image…', reference);
+  action('Fit track in my space…', fitSpace);
   action('Find problems…', problems);
   action('Owned pieces / shopping list…', inventory);
   action('Curvature colours', () => {
@@ -443,12 +445,67 @@ function init(h: DesignToolsHost) {
   function problems() {
     const s = h.get(),
       body = open('Find problems'),
-      list = T.issues(s.items, s.defs, s.table);
+      list = T.issues(s.items, s.defs, s.table, F.PreviewCar.dimensions(s.car));
     body.append(
       node('p', 'Click a check to find its location. Checks without a unique point frame the affected pieces.', 'fine')
     );
     for (const issue of list) action(issue.message, () => locate(issue), body);
     if (!list.length) body.append(node('p', 'No issues found by the current checks.'));
+  }
+  /** Finds a place for the whole track in the space guide or on the table, and moves it there. */
+  async function fitSpace() {
+    const s = h.get(),
+      body = open('Fit track in my space');
+    if (!s.items.length) return void body.append(node('p', 'Add some track pieces first.'));
+    const room = Space.smallestRoom(s.items, s.defs)!,
+      size = (a: number, b: number) => `${Math.ceil(a - 0.01)} × ${Math.ceil(b - 0.01)} mm`,
+      now = F.bounds(s.items, s.defs);
+    body.append(
+      node(
+        'p',
+        `As it lies now the track needs ${size(now[2], now[3])}.` +
+          (room.lengthMm * room.widthMm < now[2] * now[3] * 0.995
+            ? ` Turned by ${Math.round(room.angle)}° it fits a smaller room: ${size(room.lengthMm, room.widthMm)}.`
+            : ' No other angle needs less room.')
+      )
+    );
+    if (!s.table)
+      return void body.append(
+        node('p', 'To find a place for it, set your room or table first with Space guide above the track.', 'fine')
+      );
+    if (s.items.some(p => p.locked))
+      return void body.append(node('p', 'Some pieces are locked. Unlock them to move the track.'));
+    const note = result(body);
+    note.textContent = 'Looking for a place…';
+    await new Promise(done => setTimeout(done, 20));
+    const what = s.table.kind === 'table' ? 'table' : 'space',
+      place = Space.findPlace(s.items, s.defs, s.table);
+    if (!place) {
+      const over = Space.sticksOut(s.items, s.defs, s.table);
+      note.textContent =
+        `No place found on your ${what}, at any angle.` +
+        (over?.length ? ` Where it is now, it sticks out by up to ${Math.round(over[0].overMm)} mm.` : '') +
+        ' Take out a straight or make the space larger.';
+      return;
+    }
+    const turn = Math.round(place.angle * 4) / 4;
+    note.textContent = `It fits${turn ? `, turned by ${turn}°` : ' without turning it'}, with ${Math.floor(place.spareMm)} mm to spare all round.`;
+    const next = Space.moved(s.items, place),
+      planning = clone(s.planning);
+    for (const m of planning.measurements) {
+      m.a = next.point(m.a) as typeof m.a;
+      m.b = next.point(m.b) as typeof m.b;
+    }
+    preview(body, { items: next.items, definitions: s.defs }, s.table);
+    action(
+      'Apply: move the track',
+      () => {
+        h.commit({ items: next.items, planning }, s.token);
+        dialog.close();
+        h.message('The track is moved into your ' + what + '.');
+      },
+      body
+    );
   }
   function inventory() {
     const body = open('Owned pieces & shopping list'),
@@ -488,21 +545,29 @@ function init(h: DesignToolsHost) {
       body
     );
   }
-  function preview(body: Element, proposal: { items: SF.PlacedPiece[]; definitions: SF.Definitions }) {
+  function preview(
+    body: Element,
+    proposal: { items: SF.PlacedPiece[]; definitions: SF.Definitions },
+    table: SpaceGuide | null = null
+  ) {
     let svg = body.querySelector('.tool-preview');
     if (!svg) {
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.classList.add('tool-preview');
       body.append(svg);
     }
-    const b = F.bounds(proposal.items, proposal.definitions);
+    const b = table
+      ? [table.x, table.y, table.lengthMm, table.widthMm]
+      : F.bounds(proposal.items, proposal.definitions);
     svg.setAttribute('viewBox', [b[0] - 50, b[1] - 50, b[2] + 100, b[3] + 100].join(' '));
-    svg.innerHTML = proposal.items
-      .map(
-        p =>
-          `<g transform="translate(${p.x} ${p.y}) rotate(${p.angle}) scale(1 ${p.flip ? -1 : 1})">${F.drawBody(proposal.definitions[p.definitionId])}</g>`
-      )
-      .join('');
+    svg.innerHTML =
+      (table ? `<path d="${F.Routed.Table.path(table)}" class="tool-preview-space"/>` : '') +
+      proposal.items
+        .map(
+          p =>
+            `<g transform="translate(${p.x} ${p.y}) rotate(${p.angle}) scale(1 ${p.flip ? -1 : 1})">${F.drawBody(proposal.definitions[p.definitionId])}</g>`
+        )
+        .join('');
   }
   function replacement() {
     const s = h.get();

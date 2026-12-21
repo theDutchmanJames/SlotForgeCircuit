@@ -161,6 +161,8 @@ declare namespace SF {
     'fit': SF.Tag<'button'>;
     'fit-selection': SF.Tag<'button'>;
     'footprint': SF.Tag<'dd'>;
+    'free-area': SF.Tag<'dd'>;
+    'free-area-label': SF.Tag<'dt'>;
     'freeform-view': SF.Tag<'main'>;
     'garage-bench': SF.Tag<'section'>;
     'garage-bench-facts': SF.Tag<'p'>;
@@ -227,6 +229,7 @@ declare namespace SF {
     'open': SF.Tag<'button'>;
     'open-in-tab': SF.Tag<'button'>;
     'open-template': SF.Tag<'button'>;
+    'overlap-layer': SF.Tag<'g'>;
     'pack': SF.Tag<'select'>;
     'pack-card': SF.Tag<'button'>;
     'pack-card-facts': SF.Tag<'small'>;
@@ -413,6 +416,7 @@ declare namespace SF {
     'shop-sources': SF.Tag<'div'>;
     'shop-stage': SF.Tag<'section'>;
     'sliders': SF.Tag<'div'>;
+    'smallest-room': SF.Tag<'dd'>;
     'snap': SF.Tag<'button'>;
     'snap-guide': SF.Tag<'g'>;
     'space-guide-dialog': SF.Tag<'dialog'>;
@@ -455,6 +459,7 @@ declare namespace SF {
     'timing-position': SF.Tag<'input'>;
     'timing-section': SF.Tag<'p'>;
     'toast': SF.Tag<'div'>;
+    'track-area': SF.Tag<'dd'>;
     'track-facts': SF.Tag<'span'>;
     'track-name': SF.Tag<'input'>;
     'track-sheet': SF.Tag<'section'>;

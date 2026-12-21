@@ -231,6 +231,7 @@
             <g id="power-layer" pointer-events="none"></g>
             <g id="ports"></g>
             <g id="snap-guide" pointer-events="none" aria-hidden="true"></g>
+            <g id="overlap-layer" pointer-events="none"></g>
             <g id="design-overlay" pointer-events="none"></g>
             <g id="cars"></g>
             <rect id="selection-box" style="display: none" />
@@ -475,6 +476,12 @@
               <div class="inspector-folder-body">
                 <div id="lane-lengths"></div>
                 <dl class="measurements">
+                  <dt>Smallest room it fits in</dt>
+                  <dd id="smallest-room">—</dd>
+                  <dt>Track surface</dt>
+                  <dd id="track-area">—</dd>
+                  <dt id="free-area-label" hidden>Free space left</dt>
+                  <dd id="free-area" hidden></dd>
                   <dt>Border pieces</dt>
                   <dd id="border-total">0</dd>
                   <dt>Reference pictures</dt>
@@ -482,10 +489,7 @@
                 </dl>
                 <details class="inspector-subfolder">
                   <summary>Measurement notes</summary>
-                  <p class="fine" id="measurement-note">
-                    Lengths use nominal or user-entered geometry. Footprint is an approximate bounding box; overlap and
-                    clearance are not checked.
-                  </p>
+                  <p class="fine" id="measurement-note">Lengths use nominal or user-entered geometry.</p>
                 </details>
               </div>
             </details>

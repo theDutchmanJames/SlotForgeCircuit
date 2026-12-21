@@ -93,8 +93,8 @@ function laneGroups(items: SF.PlacedPiece[], defs: SF.Definitions) {
   for (const a of net.all) {
     const b = net.links.get(a.pieceId + ':' + a.index);
     if (!b) continue;
-    a.lanes.forEach((p, i) => {
-      const j = b.lanes.findIndex(q => F.dist(p, q) < 0.2);
+    a.lanes.forEach((_, i) => {
+      const j = F.laneAcross(a, b, i);
       if (j >= 0) parent.set(find(a.pieceId + ':' + i), find(b.pieceId + ':' + j));
     });
   }

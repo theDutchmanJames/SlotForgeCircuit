@@ -34,7 +34,7 @@ function build(raw: unknown) {
     title: clean.title,
     pieces,
     definitions,
-    network: I.network(pieces, definitions),
+    network: I.laps(pieces, definitions),
     inventory: [...inventory.values()],
     summary: {
       roads,
@@ -67,6 +67,14 @@ async function resolveSource(
     return build(record.layout);
   }
   throw Error('Choose a track to export.');
+}
+/** The lap of every lane: also with loops side by side or joints closed by hand, which other apps do not get. */
+function lapsOf(layout: {
+  track?: { lanes: { label: string; lengthMm: number }[] };
+  workspace?: object;
+}): { label: string; lengthMm: number }[] {
+  const laps = (layout.workspace as { laps?: { label: string; lengthMm: number }[] } | undefined)?.laps;
+  return layout.track?.lanes.length ? layout.track.lanes : laps || [];
 }
 function filename(title: string): string {
   return (title || 'Track').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').slice(0, 90) || 'Track';
@@ -118,4 +126,4 @@ function csv(model: Pick<TrackExportModel, 'inventory'>): string {
   ];
   return '\uFEFF' + rows.map(r => r.map(quote).join(',')).join('\r\n');
 }
-export { build, resolveSource, filename, csv, portableJSON, pieceLength };
+export { build, lapsOf, resolveSource, filename, csv, portableJSON, pieceLength };

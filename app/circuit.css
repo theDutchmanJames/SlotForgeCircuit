@@ -10166,3 +10166,21 @@ body.hg-drawer-open #builder-view .canvas-bottom > span {
   width: 100%;
   max-height: 420px;
 }
+
+/* Joints that nearly meet, on the Track sheet and on the canvas. */
+.ts-joints {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin: 8px 0 4px;
+}
+.ts-joints[hidden] {
+  display: none;
+}
+.port.slack-joint {
+  fill: none;
+  stroke: #f0bd6b;
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+}

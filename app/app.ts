@@ -121,7 +121,7 @@ interface LayoutChange {
   allowLocks?: boolean;
 }
 /** The lanes found in the layout (integration.ts network()): closed, routes, and why not when open. */
-type LaneNetwork = ReturnType<typeof SlotForgeIntegration.network>;
+type LaneNetwork = ReturnType<typeof SlotForgeIntegration.laps>;
 /** Where a dragged piece would snap: the outline and the pose it would take. */
 interface SnapGuide {
   d: string;
@@ -613,7 +613,7 @@ interface SelectDrag {
       label.append(input);
       $('timing-lanes').append(label);
     }
-    const messages = I.compatibility(items, defs, network, ref).issues.map(i => i.message);
+    const messages = I.compatibility(F.withJoints(items, []), defs, network, ref).issues.map(i => i.message);
     if (integrationState.requiresLaneRemap)
       messages.unshift('Route topology has changed. Reconfirm lane mapping in SlotForge Timing.');
     if (document.body.dataset.section !== 'export' && $('timing-compatibility'))
@@ -1044,9 +1044,66 @@ interface SelectDrag {
       });
       portFragment.append(c);
     }
+    // Joints closed by hand: a dashed line between the two ends.
+    for (const { a, b } of F.slackJoints(items, defs))
+      for (const [cx, cy] of [a.position, b.position])
+        portFragment.append(svg('circle', { cx, cy, r: radius, class: 'port slack-joint' }));
     $('ports').replaceChildren(portFragment);
     $('canvas-empty').hidden = items.length > 0 || !!spaceGuide;
     if (designToolsUI) designToolsUI.render();
+  }
+  /** Ends that nearly meet, to be closed by hand, and the ones that are. */
+  function renderJoints() {
+    const host = $('ts-joints'),
+      closed = F.slackJoints(items, defs),
+      near = F.nearJoints(items, defs),
+      say2 = (list: typeof near) => {
+        const gap = Math.max(...list.map(j => j.gapMm)),
+          turn = Math.max(...list.map(j => j.turnDeg));
+        return `${gap < 10 ? gap.toFixed(1) : Math.round(gap)} mm${turn >= 0.1 ? ` and ${turn.toFixed(1)}°` : ''}`;
+      },
+      row = (text: string, label: string, id: string, joints: typeof near, done: string) => {
+        const p = document.createElement('p'),
+          b = document.createElement('button');
+        p.className = 'ts-note';
+        p.textContent = text;
+        b.type = 'button';
+        b.className = 'btn sm';
+        b.id = id;
+        b.textContent = label;
+        b.onclick = () => {
+          checkpoint();
+          items = F.withJoints(items, joints);
+          refresh();
+          say(done);
+        };
+        host.append(p, b);
+      };
+    host.replaceChildren();
+    if (near.length)
+      row(
+        `${near.length === 1 ? 'Two ends nearly meet' : near.length + ' pairs of ends nearly meet'}: ${say2(near)} apart. Does the track fit together on your table? Then treat ${near.length === 1 ? 'the joint' : 'these joints'} as closed.`,
+        near.length === 1 ? 'Treat as closed' : `Treat ${near.length} joints as closed`,
+        'ts-join',
+        [...closed, ...near],
+        'Closed by hand. Lap lengths now count this joint as joined.'
+      );
+    if (closed.length) {
+      // What each joint of the loop has to give for the ends to meet.
+      const joints = Math.max(
+          1,
+          items.filter(p => defOf(p).geometry.connectors.length === 2).length / Math.max(1, network.loops)
+        ),
+        each = Math.max(...closed.map(j => j.gapMm)) / joints;
+      row(
+        `${closed.length === 1 ? 'One joint is' : closed.length + ' joints are'} closed by hand: ${say2(closed)} apart on paper${network.closed ? `, about ${each < 0.05 ? 'nothing' : each.toFixed(1) + ' mm'} for each joint in the loop` : ''}. Laps add up the pieces, so they can be a little off.`,
+        closed.length === 1 ? 'Open it again' : 'Open them again',
+        'ts-unjoin',
+        [],
+        'The joint is open again.'
+      );
+    }
+    host.hidden = !host.children.length;
   }
   // Pieces that lie on each other light up in red, also while you drag.
   let overlapsDrawn = '';
@@ -1326,10 +1383,16 @@ interface SelectDrag {
     $('redo').disabled = !future.length;
   }
   function refresh(saveLocal = true) {
-    network = I.network(items, defs);
+    network = I.laps(items, defs);
     integrationState = I.reconcile(integrationState, network);
     if (!network.closed) stop();
-    powerCheck = F.Power.analyse(network, items, defs, power);
+    powerCheck =
+      network.loops > 1
+        ? {
+            ...F.Power.analyse({ ...network, closed: false, routes: [] }, items, defs, power),
+            message: 'Power taps look at one loop at a time. Put each loop in a tab of its own to check them.',
+          }
+        : F.Power.analyse(network, items, defs, power);
     const visual = items.some(p => defOf(p).parameters.planning || defOf(p).parameters.foldOverride),
       known = items.some(p => defOf(p).geometry.lanePaths.length),
       visualEnds = visual
@@ -1343,7 +1406,9 @@ interface SelectDrag {
       : visual && !known
         ? 'Visual layout · ' + (visualEnds ? visualEnds + ' open ends' : 'ends aligned')
         : network.closed
-          ? '● Closed circuit'
+          ? network.loops > 1
+            ? `● ${network.loops} closed loops`
+            : '● Closed circuit' + (items.some(p => p.joins?.length) ? ' · by hand' : '')
           : network.openEnds
             ? `${network.openEnds} open ends`
             : items.length
@@ -1463,7 +1528,7 @@ interface SelectDrag {
           meters(diff) +
           ' longer than ' +
           label(lengths.indexOf(shortest)) +
-          '. A crossover would even the lanes out.';
+          (network.loops > 1 ? '.' : '. A crossover would even the lanes out.');
         note.classList.add('warn');
       } else if (lengths.length > 1) note.textContent = 'The lanes are within 1% of each other.';
     } else
@@ -1481,7 +1546,21 @@ interface SelectDrag {
     else
       heights.innerHTML = `<p class="ts-note">${route ? 'Flat: every piece is at table level.' : 'Join the track into one loop to see its heights.'}</p>`;
     // Checks.
-    const issues = items.length ? I.compatibility(items, defs, network, integrationState.startFinish).issues : [],
+    // What an export to SlotForge Timing needs: joints that meet and one loop. Said only when it is news.
+    const exact = F.withJoints(items, []),
+      byHand = network.closed && (network.loops > 1 || items.some(p => p.joins?.length)),
+      issues = !items.length
+        ? []
+        : byHand
+          ? [
+              {
+                message:
+                  network.loops > 1
+                    ? 'SlotForge Timing takes one loop per track, so an export there has no lap lengths.'
+                    : 'SlotForge Timing needs joints that meet exactly, so an export there has no lap lengths.',
+              },
+            ]
+          : I.compatibility(exact, defs, network, integrationState.startFinish).issues,
       checks = $('ts-checks');
     checks.replaceChildren();
     const list = document.createElement('ul');
@@ -1497,6 +1576,7 @@ interface SelectDrag {
       li.textContent = 'Power: ' + powerCheck.message!.charAt(0).toLowerCase() + powerCheck.message!.slice(1); // 'problems' has a message
       list.append(li);
     }
+    renderJoints();
     // Overlapping pieces come first: Find problems shows where. They stay out of exported files.
     const overlaps = F.Overlaps.issues(items, defs, F);
     if (overlaps.length) {
@@ -2321,7 +2401,7 @@ interface SelectDrag {
     checkpoint();
     stop();
     const groups = new Map<string, string>();
-    const copies = group.map(p => {
+    const copies = F.withJoints(group, []).map(p => {
       if (p.groupId && !groups.has(p.groupId)) groups.set(p.groupId, F.uid());
       return {
         ...p,
@@ -5761,7 +5841,7 @@ interface SelectDrag {
     const picture = shopEl('div', 'shop-paper-picture');
     picture.innerHTML = pdfDiagram(model.layout).svg;
     page.append(picture);
-    const lanes = model.layout.track?.lanes || [];
+    const lanes = XM.lapsOf(model.layout);
     if (lanes.length)
       page.append(
         shopTable(

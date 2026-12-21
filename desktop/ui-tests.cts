@@ -569,6 +569,49 @@ test('3D files: bridge supports for raised pieces and a routed board, with a pic
   await h.click('#shop-formats [data-format="pdf"]');
 });
 
+test('a loop that does not quite meet can be closed by hand, and opened again', async h => {
+  await h.section('builder');
+  await h.click('#insp-sheet');
+  const state = `document.getElementById('connection-state').textContent`,
+    laps = `document.querySelectorAll('#ts-lanes .ts-lane').length`;
+  assert((await h.js(`return ${laps};`)) === 2, 'the example has no two laps to start with');
+  // Pull one straight 14 mm out of the example: two joints open, each nearly meeting.
+  await h.js(`const p = document.querySelector('#canvas [data-id]'), at = { bubbles: true, button: 0, pointerId: 1, clientX: 0, clientY: 0 };
+    p.dispatchEvent(new PointerEvent('pointerdown', at)); p.dispatchEvent(new PointerEvent('pointerup', at));
+    document.getElementById('canvas').focus();`);
+  await h.key('Up', ['shift']);
+  for (let i = 0; i < 4; i++) await h.key('Up');
+  await h.waitFor(`return ${state}.includes('4 open ends') && ${laps} === 0;`, 'the open ends');
+  assert(
+    await h.js(
+      `return /2 pairs of ends nearly meet: 14 mm apart/.test(document.getElementById('ts-joints').textContent);`
+    ),
+    'the Track sheet does not offer the joints'
+  );
+  await h.click('#ts-join');
+  await h.waitFor(
+    `return ${state}.includes('Closed circuit · by hand') && ${laps} === 2;`,
+    'laps after closing by hand'
+  );
+  assert(!(await h.js(`return document.getElementById('play').disabled;`)), 'Live preview stays off');
+  assert(
+    !(await h.js(`return !!document.querySelector('#overlap-layer path');`)),
+    'the joint itself counts as an overlap'
+  );
+  // It is part of the track: still there after a restart.
+  await h.waitFor(`return !/Saving|Unsaved/.test(document.getElementById('save-state').textContent);`, 'the save');
+  await h.reload();
+  await h.waitFor(`return ${state}.includes('by hand');`, 'the joint after a restart');
+  await h.click('#ts-unjoin');
+  await h.waitFor(`return ${laps} === 0;`, 'the joint open again');
+  await h.click('#file-menu-button');
+  await h.click('#new');
+  await h.waitFor(`return document.getElementById('confirm-dialog').open;`, 'replace confirmation');
+  await h.click('#confirm-go');
+  await h.js(`document.getElementById('demo').click();`);
+  await h.waitFor(`return ${laps} === 2;`, 'the example back');
+});
+
 test('SVG / DXF: a merged outline and cut lines for the cutters you enter', async h => {
   await h.section('routed');
   await h.click('#routed-example');
@@ -844,8 +887,8 @@ test('Export… on a saved track opens the Print Shop with that track picked', a
   await h.waitFor(
     `const b = document.querySelector('#shop-sources [aria-selected="true"]');
     return !!b && b.dataset.choice.startsWith('saved:') && b.textContent.includes('Export landing check') &&
-      document.querySelectorAll('#shop-formats [data-format]').length === 5;`,
-    'the saved track picked, with the five track formats'
+      document.querySelectorAll('#shop-formats [data-format]').length === 6;`,
+    'the saved track picked, with the six track formats'
   );
   // Tidy up: delete the saved track again, and empty the Bin.
   await h.section('library');

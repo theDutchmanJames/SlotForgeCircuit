@@ -32,6 +32,7 @@ test('Timing folder warns about a removed timing piece and recovers when undo re
       network: { routes: [] },
       $: el,
       defOf: () => ({ name: 'Start straight', geometry: { lanePaths: [{}] } }),
+      F: { withJoints: (items: unknown[]) => items },
       I: { compatibility: () => ({ issues: [] as unknown[] }) },
       document: { body: { dataset: { section: 'builder' } } },
     };

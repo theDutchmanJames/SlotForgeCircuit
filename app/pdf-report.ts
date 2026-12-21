@@ -181,7 +181,7 @@ function create(
   text('Layout overview - fitted to page, not a 1:1 template.', margin, y, 7.5, false, muted);
   y += 8;
   if (network.closed) {
-    const lanes = model.layout.track.lanes;
+    const lanes = X.lapsOf(model.layout);
     paragraph(
       lanes.map((lane, i) => (lane.label || 'Lane ' + (i + 1)) + ': ' + metres(lane.lengthMm)).join('   |   '),
       9,
@@ -342,7 +342,12 @@ function create(
     const P = F.Power,
       saved = model.layout.workspace?.power;
     if (!P || !saved || !P.used(P.settings(saved))) return;
-    const a = P.analyse(model.network, model.pieces, model.definitions, saved);
+    const a = P.analyse(
+      network.loops > 1 ? { ...network, closed: false } : network,
+      model.pieces,
+      model.definitions,
+      saved
+    );
     if (!a.stretches?.length) return;
     newPage();
     text('Power taps and test sheet', margin, y + 5, 13, true);

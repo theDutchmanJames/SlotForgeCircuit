@@ -98,13 +98,15 @@ export function find(
     .filter(p => include(defs[p.definitionId]))
     .map(p => ({ id: p.id, ...shape(p, defs[p.definitionId], F) }))
     .sort((a, b) => a.box[0] - b.box[0]);
-  const out: Overlap[] = [];
+  const out: Overlap[] = [],
+    // Pieces at a joint closed by hand may lie a little over each other.
+    joined = new Set(items.flatMap(p => (p.joins || []).flatMap(j => [p.id + ':' + j.to, j.to + ':' + p.id])));
   // Sweep along x: only pieces whose boxes meet are compared.
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
     for (let j = i + 1; j < list.length && list[j].box[0] <= a.box[2]; j++) {
       const b = list[j];
-      if (b.box[1] > a.box[3] || b.box[3] < a.box[1]) continue;
+      if (b.box[1] > a.box[3] || b.box[3] < a.box[1] || joined.has(a.id + ':' + b.id)) continue;
       const key = a.key < b.key ? a.key + '#' + b.key : b.key + '#' + a.key;
       let hit = pairs.get(key);
       if (hit === undefined) {

@@ -157,7 +157,10 @@ function facts(layout: any) {
           .filter(name => name && !/^routed (wood|freeform)$/i.test(name))
       ),
     ].sort(),
-    lanes = ((layout?.track?.lanes || []) as { lengthMm: unknown }[])
+    // workspace.laps: loops side by side, or closed by hand.
+    lanes = (
+      (layout?.track?.lanes?.length ? layout.track.lanes : layout?.workspace?.laps || []) as { lengthMm: unknown }[]
+    )
       .map(l => Number(l.lengthMm))
       .filter(Number.isFinite),
     lapMm = lanes.length ? Math.round(lanes.reduce((a, b) => a + b, 0) / lanes.length) : 0;
@@ -188,7 +191,7 @@ function summarize(r: { id?: string; revision?: string; updatedAt?: unknown; lay
     title: String(r.layout?.title || 'Unreadable saved track'),
     designRevision: r.layout?.design?.revision || '',
     pieceCount: r.layout?.pieces?.length || 0,
-    laneCount: r.layout?.track?.laneCount || 0,
+    laneCount: r.layout?.track?.laneCount || r.layout?.workspace?.laps?.length || 0,
     favourite: !!r.favourite,
     ...facts(r.layout),
   };

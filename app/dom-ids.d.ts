@@ -471,6 +471,7 @@ declare namespace SF {
     'ts-edit-heights': SF.Tag<'button'>;
     'ts-find-problems': SF.Tag<'button'>;
     'ts-heights': SF.Tag<'div'>;
+    'ts-joints': SF.Tag<'div'>;
     'ts-lane-note': SF.Tag<'p'>;
     'ts-lanes': SF.Tag<'div'>;
     'ts-overview': SF.Tag<'div'>;

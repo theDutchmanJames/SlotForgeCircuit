@@ -152,7 +152,8 @@ function connections(items: SF.PlacedPiece[], defs: SF.Definitions, tolerance = 
       p.angle +
       ',' +
       (p.flip ? 1 : 0) +
-      (p.elevation ? ',' + JSON.stringify(p.elevation) : '');
+      (p.elevation ? ',' + JSON.stringify(p.elevation) : '') +
+      (p.joins ? ',' + JSON.stringify(p.joins) : '');
   }
   const hit = connectionMemo.find(
     m => m.key === key && m.refs.length === refs.length && m.refs.every((r, i) => r === refs[i])
@@ -194,7 +195,93 @@ function computeConnections(items: SF.PlacedPiece[], defs: SF.Definitions, toler
     else if (matches.length > 1) ambiguous.add(key(a));
   }
   for (const [k, b] of [...links]) if (!links.has(key(b)) || key(links.get(key(b))!) !== k) links.delete(k);
+  // Joints accepted by hand close what is still open, as long as the ends lie near each other.
+  if (items.some(p => p.joins?.length)) {
+    const at = new Map(all.map(p => [key(p), p]));
+    for (const p of items)
+      for (const j of p.joins || []) {
+        const a = at.get(p.id + ':' + j.index),
+          b = at.get(j.to + ':' + j.toIndex);
+        if (a && b && !links.has(key(a)) && !links.has(key(b)) && nearlyMeet(a, b)) {
+          links.set(key(a), b);
+          links.set(key(b), a);
+          ambiguous.delete(key(a));
+          ambiguous.delete(key(b));
+        }
+      }
+  }
   return { all, links, ambiguous, open: all.filter(p => !links.has(key(p))) };
+}
+/** How far apart ends may be, in mm and degrees, to be accepted as a joint by hand. */
+const SLACK_MM = 60,
+  SLACK_DEG = 12;
+function nearlyMeet(a: Port, b: Port): boolean {
+  return (
+    a.pieceId !== b.pieceId &&
+    !a.planning &&
+    !b.planning &&
+    dist(a.position, b.position) <= SLACK_MM &&
+    Math.abs(Math.abs(wrap(a.angle - b.angle)) - 180) <= SLACK_DEG &&
+    compatible(a, b) &&
+    Math.abs(a.heightMm - b.heightMm) < 0.15
+  );
+}
+/** A joint that does not quite meet: how far its ends are apart, and by how many degrees. */
+export interface SlackJoint {
+  a: Port;
+  b: Port;
+  gapMm: number;
+  turnDeg: number;
+}
+const slack = (a: Port, b: Port): SlackJoint => ({
+  a,
+  b,
+  gapMm: dist(a.position, b.position),
+  turnDeg: Math.abs(Math.abs(wrap(a.angle - b.angle)) - 180),
+});
+/** Open ends that nearly meet, each with the nearest other one: joints to offer for closing by hand. */
+function nearJoints(items: SF.PlacedPiece[], defs: SF.Definitions): SlackJoint[] {
+  const { open } = connections(items, defs),
+    pairs: SlackJoint[] = [],
+    used = new Set<Port>();
+  for (let i = 0; i < open.length; i++)
+    for (let j = i + 1; j < open.length; j++) if (nearlyMeet(open[i], open[j])) pairs.push(slack(open[i], open[j]));
+  return pairs
+    .sort((x, y) => x.gapMm - y.gapMm)
+    .filter(p => !used.has(p.a) && !used.has(p.b) && used.add(p.a) && used.add(p.b));
+}
+/** The joints closed by hand that are in use now. */
+function slackJoints(items: SF.PlacedPiece[], defs: SF.Definitions): SlackJoint[] {
+  if (!items.some(p => p.joins?.length)) return [];
+  const { all, links } = connections(items, defs);
+  return items.flatMap(p =>
+    (p.joins || []).flatMap(j => {
+      const b = links.get(p.id + ':' + j.index),
+        a = all.find(q => q.pieceId === p.id && q.index === j.index);
+      return a && b && b.pieceId === j.to && b.index === j.toIndex ? [slack(a, b)] : [];
+    })
+  );
+}
+/** The pieces with these joints closed by hand; with none, without any. */
+function withJoints(items: SF.PlacedPiece[], joints: SlackJoint[]): SF.PlacedPiece[] {
+  return items.map(p => {
+    const { joins: _old, ...rest } = p,
+      mine = joints
+        .filter(j => j.a.pieceId === p.id)
+        .map(j => ({ index: j.a.index, to: j.b.pieceId, toIndex: j.b.index }));
+    return mine.length ? { ...rest, joins: mine } : _old ? rest : p;
+  });
+}
+/** The lane of b that lane `lane` of a runs on into: the one in the same place across the track. */
+function laneAcross(a: Port, b: Port, lane: number): number {
+  const straight = b.lanes.findIndex(l => dist(l, a.lanes[lane]) < 0.2);
+  if (straight >= 0) return straight;
+  // At a joint closed by hand the slots do not touch: count them off from one side.
+  const side = (p: Port, i: number) =>
+      -(p.lanes[i][0] - p.position[0]) * Math.sin(rad(a.angle)) +
+      (p.lanes[i][1] - p.position[1]) * Math.cos(rad(a.angle)),
+    order = (p: Port) => p.lanes.map((_, i) => i).sort((i, j) => side(p, i) - side(p, j));
+  return order(b)[order(a).indexOf(lane)] ?? -1;
 }
 // Road-side magnets align surfaces only. They never create electrical ports,
 // stretch a radius, or join different connector families.
@@ -607,8 +694,21 @@ function routes(items: SF.PlacedPiece[], defs: SF.Definitions): RouteNetwork {
       total += len;
       const end = part.at(-1)!.p,
         next = order[(i + 1) % order.length],
-        nextPorts = ports(next.p, defs)[next.entry];
-      lane = nextPorts.lanes.findIndex(l => dist(l, end) < 0.2);
+        nextPorts = ports(next.p, defs)[next.entry],
+        out = ports(p, defs)[1 - entry],
+        at = nextPorts.lanes.findIndex(l => dist(l, end) < 0.2);
+      // Only a joint closed by hand may have its slots apart.
+      lane =
+        at < 0 && dist(out.position, nextPorts.position) > 0.15
+          ? laneAcross(
+              out,
+              nextPorts,
+              Math.max(
+                0,
+                out.lanes.findIndex(l => dist(l, end) < 0.2)
+              )
+            )
+          : at;
       if (lane < 0)
         return { closed: false, openEnds: 0, routes: [], reason: 'Slot positions do not match at a connection.' };
     }
@@ -1059,6 +1159,28 @@ function validateLayout(raw: any): ValidLayout {
       ...(p.elevation !== undefined ? { elevation: H.settings(p.elevation) } : {}),
     };
   });
+  // Joints closed by hand travel in the workspace: the pieces themselves are what other apps read.
+  if (raw.workspace?.joints !== undefined || raw.pieces.some((p: { joins?: unknown }) => p?.joins !== undefined)) {
+    const joints = [
+      ...(Array.isArray(raw.workspace?.joints) ? raw.workspace.joints : []),
+      ...raw.pieces.flatMap((p: { id: string; joins?: unknown }) =>
+        Array.isArray(p.joins) ? p.joins.map((j: object) => ({ ...j, from: p.id })) : []
+      ),
+    ];
+    const seen = new Set<string>();
+    for (const j of joints.slice(0, MAX_PIECES)) {
+      const p = pieces.find(q => q.id === j?.from),
+        end = (v: unknown) => v === 0 || v === 1;
+      if (!p || !ids.has(j.to) || j.to === j.from || !end(j.index) || !end(j.toIndex)) continue;
+      const mark = [j.from, j.index, j.to, j.toIndex].join();
+      if (seen.has(mark)) continue;
+      seen.add(mark);
+      (p as SF.PlacedPiece).joins = [
+        ...((p as SF.PlacedPiece).joins || []),
+        { index: j.index, to: j.to, toIndex: j.toIndex },
+      ];
+    }
+  }
   if (pieces.some(p => p.elevation && defs[p.definitionId].parameters.type === 'freeform'))
     throw Error('Set FreeForm heights on its anchors.');
   if (pieces.some(p => defs[p.definitionId].parameters.type === 'freeform') && pieces.length !== 1)
@@ -1653,6 +1775,10 @@ export {
   outline,
   bounds,
   repositionGroup,
+  nearJoints,
+  slackJoints,
+  withJoints,
+  laneAcross,
   inSelectionBox,
   routes,
   at,

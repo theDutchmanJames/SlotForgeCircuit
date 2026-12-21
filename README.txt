@@ -1,10 +1,18 @@
-SlotForge Circuit — editor iteration (v0.9.2)
+SlotForge Circuit — editor iteration (v0.10.0)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.10.0 — EXACT GEOMETRY THROUGHOUT
+Joints that nearly meet can be treated as closed, and loops side by side each
+get their lap lengths. Overlapping pieces turn red, Fit track in my space finds
+a place for the whole track, and Find problems says how far pieces stick out
+and where cars would touch. New exports: 3D files of bridge supports and routed
+boards, one merged outline, and cut lines for your cutters. The Gap assistant
+searches up to 8 pieces.
 
 NEW IN v0.9.2 — HELP ON EVERY PAGE
 Press F1, or click Help beside a page's title, for a guide to the page or

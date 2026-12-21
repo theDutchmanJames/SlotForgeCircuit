@@ -1,6 +1,6 @@
 import * as F from './core.ts';
 
-const VERSION = '0.10.0',
+const VERSION = '0.11.0',
   CONTRACT = '1.0.0-draft.2',
   ROUTED_CONTRACT = '1.0.0-draft.3',
   FLOWING_CONTRACT = '1.0.0-draft.4',
@@ -14,7 +14,8 @@ const VERSION = '0.10.0',
   SPREAD_CONTRACT = '1.0.0-draft.12',
   FOLD_CONTRACT = '1.0.0-draft.13',
   PLASTIC_CONTRACT = '1.0.0-draft.14',
-  STRETCH_CONTRACT = '1.0.0-draft.15';
+  STRETCH_CONTRACT = '1.0.0-draft.15',
+  PIECES_CONTRACT = '1.0.0-draft.16';
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** JSON with object keys sorted and undefined values left out, so equal data gives equal text. */
 function canonical(v: unknown): string {
@@ -133,6 +134,7 @@ function validateEnvelope(raw: any): void {
         FOLD_CONTRACT,
         PLASTIC_CONTRACT,
         STRETCH_CONTRACT,
+        PIECES_CONTRACT,
         '1.0.0-draft.1',
       ].includes(meta.contractVersion)
     )
@@ -165,6 +167,8 @@ function validateEnvelope(raw: any): void {
           PLASTIC_CONTRACT +
           ', ' +
           STRETCH_CONTRACT +
+          ', ' +
+          PIECES_CONTRACT +
           '.'
       );
   }
@@ -247,6 +251,28 @@ function network(pieces: SF.PlacedPiece[], defs: SF.Definitions): MappedNetwork 
   net.mappingRevision = net.closed ? hash(canonical(routeIds)) : null;
   return net;
 }
+/** The routes Timing can follow: none where the slots cross over, since each lane then takes several laps. */
+function timingNetwork(net: MappedNetwork): MappedNetwork {
+  return net.routes.some(r => r.laps)
+    ? {
+        ...net,
+        closed: false,
+        routes: [],
+        mappingRevision: null,
+        reason:
+          'The slots cross over, so a lane takes more than one lap to come back. Timing follows one lane per car.',
+      }
+    : net;
+}
+/** Whether a piece uses shapes from contract draft.16: shaped roads, moving slots, markings, trackside items. */
+function newPieceShape(p: SF.PieceParameters): boolean {
+  return (
+    ['track', 'scenery'].includes(p.type) ||
+    ['laneRoutes', 'slotless', 'endFamily', 'endWidthMm', 'taper', 'narrowMm', 'detail', 'box', 'label', 'tint'].some(
+      k => p[k] !== undefined
+    )
+  );
+}
 /** Every lap on the table: one loop, or several beside each other (four lanes made of two double tracks). */
 export interface LapNetwork extends MappedNetwork {
   /** How many separate loops there are. */
@@ -255,9 +281,9 @@ export interface LapNetwork extends MappedNetwork {
 function laps(pieces: SF.PlacedPiece[], defs: SF.Definitions): LapNetwork {
   const whole = network(pieces, defs);
   if (whole.closed || !pieces.length) return { ...whole, loops: whole.closed ? 1 : 0 };
-  const roads = pieces.filter(p => defs[p.definitionId].geometry.connectors.length === 2),
+  const roads = pieces.filter(p => defs[p.definitionId].geometry.connectors.length >= 2),
     net = F.connections(roads, defs);
-  if (!roads.length || net.open.length || net.ambiguous.size) return { ...whole, loops: 0 };
+  if (!roads.length || net.open.some(q => !q.branch) || net.ambiguous.size) return { ...whole, loops: 0 };
   // Follow the joints from piece to piece to tell the loops apart.
   const byId = new Map(roads.map(p => [p.id, p])),
     left = new Set(byId.keys()),
@@ -267,7 +293,7 @@ function laps(pieces: SF.PlacedPiece[], defs: SF.Definitions): LapNetwork {
     const loop = [id];
     left.delete(id);
     for (let i = 0; i < loop.length; i++)
-      for (const end of [0, 1]) {
+      for (const end of defs[byId.get(loop[i])!.definitionId].geometry.connectors.keys()) {
         const next = net.links.get(loop[i] + ':' + end)?.pieceId;
         if (next && left.delete(next)) loop.push(next);
       }
@@ -386,7 +412,7 @@ function compatibility(
       const id = queue.pop()!;
       if (visited.has(id)) continue;
       visited.add(id);
-      for (let i = 0; i < 2; i++) {
+      for (const i of defs[roads.find(r => r.id === id)!.definitionId].geometry.connectors.keys()) {
         const q = con.links.get(id + ':' + i);
         if (q && !visited.has(q.pieceId)) queue.push(q.pieceId);
       }
@@ -401,17 +427,13 @@ function compatibility(
       'Planning-only fold overrides require draft.13 and do not provide racing routes or manufacturing geometry. Repair them and turn off the override first.'
     );
   if (!roads.length) add('empty-layout', 'error', 'Add road pieces before using Live Tracker.');
-  if (con.open.length) add('open-circuit', 'error', 'Unconnected road ends: no usable lap lengths are exported.');
+  if (con.open.some(q => !q.branch))
+    add('open-circuit', 'error', 'Unconnected road ends: no usable lap lengths are exported.');
+
   if (components > 1) add('disconnected-circuits', 'error', 'This integration supports one connected circuit only.');
   if (con.ambiguous.size) add('ambiguous-connections', 'error', 'More than one road matches a connector.');
   if (roads.length && !net.closed && !con.open.length && components === 1 && !con.ambiguous.size)
     add('unsupported-route-geometry', 'error', net.reason);
-  if (pieces.some(p => defs[p.definitionId].parameters.type === 'reference'))
-    add(
-      'reference-artwork',
-      'warning',
-      'Reference pictures have approximate display sizes and no slot routes. They count in inventory, but not slot lengths or slot-circuit closure. Optional planning magnets only align estimated surfaces.'
-    );
   if (pieces.some(p => defs[p.definitionId].parameters.type === 'freeform'))
     add(
       'freeform-runtime',
@@ -496,7 +518,6 @@ function definition(d: SF.PieceDefinition): Omit<SF.PieceDefinition, 'geometry'>
     color: d.color,
     status: d.status,
     mirror: d.mirror,
-    ...(d.referenceImage ? { referenceImage: d.referenceImage } : {}),
   };
 }
 /** The layout as exported for Timing: checked, with its design revision, routes and (withGeometry) drawing. */
@@ -508,7 +529,7 @@ function prepare<G extends boolean = true>(raw: unknown, state?: TimingState, wi
     pieces = F.withJoints(clean.pieces, []),
     defs = clean.definitions,
     joints = F.slackJoints(clean.pieces, defs),
-    net = network(pieces, defs),
+    net = timingNetwork(network(pieces, defs)),
     lap = net.closed ? null : laps(clean.pieces, defs),
     s = reconcile(state || incoming, net);
   const timing = {
@@ -587,7 +608,8 @@ function prepare<G extends boolean = true>(raw: unknown, state?: TimingState, wi
               ? {
                   laps: lap.routes.map((r, i) => ({
                     label: s.routeLabels[r.id] || 'Lane ' + (i + 1),
-                    lengthMm: r.lengthMm,
+                    // Where the lanes cross over, a route runs several laps; this is one lap.
+                    lengthMm: r.lengthMm / (r.laps || 1),
                   })),
                 }
               : {}),
@@ -598,44 +620,46 @@ function prepare<G extends boolean = true>(raw: unknown, state?: TimingState, wi
     producer: { name: 'SlotForge Circuit', version: VERSION },
     integration: {
       target: 'SlotForge Timing',
-      contractVersion: model.definitions.some(d => d.parameters.freeform?.nodes.some(n => n.squeeze?.version === 3))
-        ? STRETCH_CONTRACT
-        : model.definitions.some(d => d.parameters.laneAdjustment)
-          ? PLASTIC_CONTRACT
-          : model.definitions.some(d => d.parameters.foldOverride)
-            ? FOLD_CONTRACT
-            : model.definitions.some(
-                  d =>
-                    d.parameters.squeeze?.version === 3 ||
-                    d.parameters.freeform?.nodes.some(n => n.squeeze?.version === 2)
-                )
-              ? SPREAD_CONTRACT
-              : clean.workspace?.spaceGuide?.shape?.type === 'boards'
-                ? PANELS_CONTRACT
-                : clean.workspace?.spaceGuide?.shape ||
-                    model.definitions.some(d => d.parameters.freeform?.nodes.some(n => n.squeeze))
-                  ? SHAPES_CONTRACT
-                  : pieces.some(p => p.elevation !== undefined) ||
-                      model.definitions.some(
-                        d =>
-                          d.parameters.freeform?.elevation !== undefined ||
-                          d.parameters.freeform?.nodes.some(n => n.heightMm !== undefined)
-                      )
-                    ? ELEVATION_CONTRACT
-                    : model.definitions.some(d => d.parameters.type === 'freeform')
-                      ? FREEFORM_CONTRACT
-                      : model.definitions.some(d => d.parameters.squeeze?.version === 2)
-                        ? APEX_CONTRACT
-                        : model.definitions.some(d => d.parameters.squeeze)
-                          ? SQUEEZE_CONTRACT
-                          : clean.workspace?.routed?.settings.constructionMode === 'table' ||
-                              model.definitions.some(d => d.parameters.routed?.constructionMode === 'table')
-                            ? TABLETOP_CONTRACT
-                            : model.definitions.some(d => d.parameters.type === 'routed-spline')
-                              ? FLOWING_CONTRACT
-                              : model.definitions.some(d => d.parameters.routed)
-                                ? ROUTED_CONTRACT
-                                : CONTRACT,
+      contractVersion: model.definitions.some(d => newPieceShape(d.parameters))
+        ? PIECES_CONTRACT
+        : model.definitions.some(d => d.parameters.freeform?.nodes.some(n => n.squeeze?.version === 3))
+          ? STRETCH_CONTRACT
+          : model.definitions.some(d => d.parameters.laneAdjustment)
+            ? PLASTIC_CONTRACT
+            : model.definitions.some(d => d.parameters.foldOverride)
+              ? FOLD_CONTRACT
+              : model.definitions.some(
+                    d =>
+                      d.parameters.squeeze?.version === 3 ||
+                      d.parameters.freeform?.nodes.some(n => n.squeeze?.version === 2)
+                  )
+                ? SPREAD_CONTRACT
+                : clean.workspace?.spaceGuide?.shape?.type === 'boards'
+                  ? PANELS_CONTRACT
+                  : clean.workspace?.spaceGuide?.shape ||
+                      model.definitions.some(d => d.parameters.freeform?.nodes.some(n => n.squeeze))
+                    ? SHAPES_CONTRACT
+                    : pieces.some(p => p.elevation !== undefined) ||
+                        model.definitions.some(
+                          d =>
+                            d.parameters.freeform?.elevation !== undefined ||
+                            d.parameters.freeform?.nodes.some(n => n.heightMm !== undefined)
+                        )
+                      ? ELEVATION_CONTRACT
+                      : model.definitions.some(d => d.parameters.type === 'freeform')
+                        ? FREEFORM_CONTRACT
+                        : model.definitions.some(d => d.parameters.squeeze?.version === 2)
+                          ? APEX_CONTRACT
+                          : model.definitions.some(d => d.parameters.squeeze)
+                            ? SQUEEZE_CONTRACT
+                            : clean.workspace?.routed?.settings.constructionMode === 'table' ||
+                                model.definitions.some(d => d.parameters.routed?.constructionMode === 'table')
+                              ? TABLETOP_CONTRACT
+                              : model.definitions.some(d => d.parameters.type === 'routed-spline')
+                                ? FLOWING_CONTRACT
+                                : model.definitions.some(d => d.parameters.routed)
+                                  ? ROUTED_CONTRACT
+                                  : CONTRACT,
       status: 'draft-for-coordination',
       profilePurpose: 'illustrative-animation',
       image: 'optional-separate-png',
@@ -710,6 +734,7 @@ function picture(
 }
 export {
   STRETCH_CONTRACT,
+  PIECES_CONTRACT,
   PLASTIC_CONTRACT,
   FOLD_CONTRACT,
   SPREAD_CONTRACT,

@@ -44,7 +44,7 @@ check('Nominal radial families nest with no gap', () => {
   );
 });
 check('Full-circle lane length difference follows configured slot spacing', () => {
-  for (const p of pack.pieces.filter(p => p.geometry?.template === 'curve')) {
+  for (const p of pack.pieces.filter(p => p.geometry?.template === 'curve' && p.geometry.status !== 'approximate')) {
     const g = p.geometry!.derived,
       a = p.geometry!.parameters.angleDeg!;
     near(((g.lanePaths[1].lengthMm - g.lanePaths[0].lengthMm) * 360) / a, 2 * Math.PI * 78);
@@ -61,7 +61,7 @@ check('Road width and lane spacing remain independent', () => {
   );
 });
 check('Stored models and connector positions match generated paths', () => {
-  for (const p of pack.pieces.filter(p => p.geometry)) {
+  for (const p of pack.pieces.filter(p => p.geometry && p.geometry.status !== 'approximate')) {
     assert.deepEqual(p.geometry!.derived, G.derive(p.geometry!.parameters));
     const g = p.geometry!.derived;
     g.lanePaths.forEach((l, i) => {
@@ -78,7 +78,8 @@ check('Unmeasured specials and borders cannot claim snapping or lane lengths', (
       assert.equal(p.capabilities.nominalLaneLength, false);
     }
   }
-  for (const id of ['C8201', 'C8203', 'C7036', 'C8295', 'C8210']) assert.equal(find(id).geometry, null);
+  for (const id of ['C8201', 'C8203', 'C7036', 'C8295', 'C8210'])
+    assert.equal(find(id).geometry!.status, 'approximate');
 });
 check('Published lengths and unresolved quantities are preserved', () => {
   near(find('C8200').geometry!.parameters.lengthMm, 87);
@@ -91,7 +92,7 @@ check('Published lengths and unresolved quantities are preserved', () => {
   assert.equal(pack.products.find(p => p.sku === 'C8295')!.contents[0].quantity, null);
 });
 check('Ordinary Scalextric artwork does not inherit Carrera centre dashes', () => {
-  for (const p of pack.pieces.filter(p => p.geometry)) {
+  for (const p of pack.pieces.filter(p => p.geometry && p.geometry.status !== 'approximate')) {
     const svg = fs.readFileSync(path.join(root, p.asset), 'utf8');
     assert.ok(!svg.includes('stroke-dasharray'));
     assert.ok(!svg.includes('url(#grain)'));

@@ -26,10 +26,12 @@ const near = (a: number | undefined, b: number | undefined, tol = 0.5) =>
   typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= tol;
 
 /** Pieces whose road can be changed: plain straights, curves and lane changers. Borders, routed,
- *  freeform and reference pieces keep their measurements. */
+ *  freeform pieces, and pieces whose slots move or that join another system keep their measurements. */
 export function hasRoad(d: Pick<SF.PieceDefinition, 'parameters'>): boolean {
   const p = d.parameters;
-  return !!p && (p.type === 'straight' || p.type === 'curve') && !p.routed && !p.planning;
+  return (
+    !!p && (p.type === 'straight' || p.type === 'curve') && !p.routed && !p.laneRoutes && !p.endFamily && !p.slotless
+  );
 }
 
 /** The pack's road as most of its pieces have it. */

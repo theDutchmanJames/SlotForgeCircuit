@@ -16,10 +16,10 @@ for (const dir of ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-au
     assert.ok(d.evidence.sources.every(id => p.sources.some(s => s.id === id)));
     if (d.geometry) {
       assert.deepEqual(JSON.parse(JSON.stringify(G.derive(d.geometry.parameters))), d.geometry.derived);
-      assert.equal(d.capabilities.nominalSnap, true);
+      assert.equal(d.capabilities.nominalSnap, d.geometry.derived.connectors.length > 0);
     } else assert.equal(d.capabilities.nominalLaneLength, false);
     if (p.trackSystem === 'slotless') {
-      assert.equal(d.geometry, null);
+      assert.equal(d.geometry!.status, 'approximate');
       assert.equal(d.mirror.mode, 'forbidden');
     }
   }
@@ -31,7 +31,7 @@ for (const dir of ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-au
   const result = {
     status: 'passed',
     drawingCount: p.pieces.length,
-    nominalRoadModels: p.pieces.filter(d => d.geometry).length,
+    nominalRoadModels: p.pieces.filter(d => d.geometry && d.geometry.status !== 'approximate').length,
     referenceDrawings: p.pieces.filter(d => !d.geometry).length,
     checks: [
       'Unique piece IDs and existing SVG assets',

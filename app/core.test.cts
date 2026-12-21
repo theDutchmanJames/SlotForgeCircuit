@@ -314,7 +314,8 @@ test('Every bundled buildable definition survives the same import/export validat
         );
         count++;
       }
-  assert.equal(count, 125);
+  // Every piece of every pack, special track and trackside items included.
+  assert.equal(count, 360);
 });
 test('Preview guides stay on the exact arc, including reflected and reversed travel', () => {
   for (const reflected of [false, true]) {

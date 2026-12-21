@@ -25,7 +25,12 @@ module.exports = function publish({ root, pack, art, defs, introduction, feature
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${rx}"/>`;
   const text = (x: number, y: number, s: string, size = 14, color = '#e8e6e1') =>
     `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-family="Segoe UI,sans-serif">${E(s)}</text>`;
-  const label = (p: PackPiece) => (p.geometry ? 'Nominal geometry' : 'Illustration only');
+  const label = (p: PackPiece) =>
+    p.geometry?.status === 'approximate'
+      ? 'Approximate geometry'
+      : p.geometry
+        ? 'Nominal geometry'
+        : 'Illustration only';
   const fit = (v: Artwork, x: number, y: number, w: number, h: number) => {
     const [bx, by, bw, bh] = v.bounds,
       k = Math.min(w / (bw + 48), h / (bh + 48));
@@ -35,6 +40,7 @@ module.exports = function publish({ root, pack, art, defs, introduction, feature
     path.resolve(__dirname, '../../designs/slotforge-reference.css'),
     path.join(root, 'slotforge-reference.css')
   );
+  require('./approximate.ts').apply(pack, art, root, undefined, defs);
   fs.writeFileSync(path.join(root, 'pack.json'), JSON.stringify(pack, null, 2));
   const coverage = {
     scope: pack.scope,

@@ -596,6 +596,8 @@ const pack = {
     'Resolve unmapped half-angle R1 pieces, printed-piece SKUs and unspecified retail counts',
   ],
 };
+const Approx: typeof import('./approximate.ts') = require('./approximate.ts');
+Approx.apply(pack, art, root, id => id.slice(10), grain);
 fs.writeFileSync(path.join(root, 'pack.json'), JSON.stringify(pack, null, 2));
 const counts = {
   drawingCount: pieces.length,

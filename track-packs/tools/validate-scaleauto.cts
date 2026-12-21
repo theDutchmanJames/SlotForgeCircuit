@@ -95,7 +95,7 @@ check('Curve borders meet their road edges, with inferred widths explicitly labe
   near(find('SC-10016').geometry!.parameters.angleDeg, 22.5);
 });
 check('Models preserve stored path endpoints and lane ordering', () => {
-  for (const p of pack.pieces.filter(p => p.geometry)) {
+  for (const p of pack.pieces.filter(p => p.geometry && p.geometry.status !== 'approximate')) {
     assert.deepEqual(p.geometry!.derived, G.derive(p.geometry!.parameters));
     const g = p.geometry!.derived;
     g.lanePaths.forEach((l, i) => {
@@ -114,7 +114,8 @@ check('Special pieces and accessories cannot claim complete route geometry or ph
     }
     if (p.category === 'Accessories') assert.equal(p.physicalTrackPieces, 0);
   }
-  for (const id of ['SC-10002', 'SC-10011', 'SC-10017', 'SC-10018', 'SC-10019']) assert.equal(find(id).geometry, null);
+  for (const id of ['SC-10002', 'SC-10011', 'SC-10017', 'SC-10018', 'SC-10019'])
+    assert.equal(find(id).geometry!.status, 'approximate');
   assert.equal(find('SC-10019').physicalTrackPieces, null);
   assert.equal(find('SC-10017').mirror.mode, 'forbidden');
 });
@@ -142,7 +143,7 @@ check('Mixed retail packs, physical sections and unknown quantities remain disti
   assert.equal(find('SC-10017').physicalTrackPieces, 2);
 });
 check('Grey standard artwork does not inherit coloured kerbs or centre dashes', () => {
-  for (const p of pack.pieces.filter(p => p.geometry)) {
+  for (const p of pack.pieces.filter(p => p.geometry && p.geometry.status !== 'approximate')) {
     const svg = fs.readFileSync(path.join(root, p.asset), 'utf8');
     assert.ok(svg.includes('sa-grain'));
     assert.ok(!svg.includes('stroke-dasharray'));

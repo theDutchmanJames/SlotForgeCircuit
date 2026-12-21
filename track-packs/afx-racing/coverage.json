@@ -10,7 +10,7 @@
   },
   "drawingCount": 17,
   "productCount": 10,
-  "roadGeometryCount": 10,
+  "roadGeometryCount": 17,
   "borderGeometryCount": 0,
   "coveredProductSkus": [
     "70600",
@@ -27,6 +27,6 @@
   "unresolved": [
     "This pack models modern Tomy/AFX connectors. Vintage Aurora A/FX has different connectors and is excluded; no direct compatibility is claimed.",
     "76.2 mm road width, 34.925 mm slot spacing and outer-edge radius convention use published owner observations. Centred edge offsets are derived; verify before a precision build.",
-    "Banked turns, hairpin, crossovers, chicane and terminal housing remain reference-only because their full routes or occupied outlines are not established."
+    "Banked turns, hairpin, crossovers, chicane and terminal housing use approximate dimensions from the catalogue drawings, so they place, snap and measure like the other pieces."
   ]
 }

@@ -1,4 +1,5 @@
 import * as G from '../track-packs/tools/geometry.ts';
+import * as D from '../track-packs/tools/details.ts';
 import * as R from './routed.ts';
 import * as FF from './freeform.ts';
 import * as H from './elevation.ts';
@@ -31,14 +32,13 @@ function direction(a: number, t: Pick<SF.Pose, 'angle' | 'flip'>): number {
 
  */
 /** The parts of a port that decide whether two ends fit. */
-type PortShape = Pick<Port, 'family' | 'routed' | 'width' | 'planning' | 'lanes' | 'position'>;
+type PortShape = Pick<Port, 'family' | 'routed' | 'width' | 'lanes' | 'position'>;
 /** The most pieces, and piece types, one layout can hold. */
 const MAX_PIECES = 2000;
 function pose(def: { id: string }, x = 0, y = 0): SF.PlacedPiece {
   return { id: uid(), definitionId: def.id, x, y, angle: 0, flip: false };
 }
-const magnets = (d: Pick<SF.PieceDefinition, 'geometry'>): SF.Connector[] =>
-  d.geometry.planningConnectors || d.geometry.connectors;
+const magnets = (d: Pick<SF.PieceDefinition, 'geometry'>): SF.Connector[] => d.geometry.connectors;
 /** A connector of a placed piece, in world coordinates (ports()). */
 export interface Port {
   pieceId: string;
@@ -51,7 +51,8 @@ export interface Port {
   lanes: SF.Point[];
   family: string;
   width: number;
-  planning: boolean;
+  /** A pit lane branch's own end, off the main road. */
+  branch: boolean;
   routed: boolean;
   heightMm: number;
 }
@@ -81,17 +82,16 @@ function ports(p: SF.PlacedPiece, defs: SF.Definitions): Port[] {
     position: point(c.position, p),
     angle: direction(c.outwardAngleDeg, p),
     lanes: c.lanes.map(l => point(l.position, p)),
-    family: d.family,
+    family: c.family ?? d.family,
     width: c.widthMm ?? d.parameters.widthMm,
-    planning: !!d.parameters.planning,
+    branch: !!c.branch,
     routed: !!d.parameters.routed,
-    heightMm: H.at(H.settings(p.elevation, d.parameters.routed?.boardThicknessMm || 10), i),
+    heightMm: H.at(H.settings(p.elevation, d.parameters.routed?.boardThicknessMm || 10), c.along ?? i % 2),
   }));
 }
 /** Whether two ends can join: same family, width and slot spacing. */
 function compatible(a: PortShape, b: PortShape): boolean {
   if (a.family !== b.family || (!(a.routed && b.routed) && Math.abs(a.width - b.width) >= 0.1)) return false;
-  if (a.planning || b.planning) return true;
   if (a.lanes.length !== b.lanes.length) return false;
   const offsets = (p: PortShape) => p.lanes.map(l => dist(l, p.position)).sort((x, y) => x - y),
     aa = offsets(a),
@@ -113,12 +113,7 @@ function join(
   n.y = target.position[1] - q[1];
   return n;
 }
-function slotsMatch(
-  a: Pick<Port, 'planning' | 'lanes'>,
-  b: Pick<Port, 'planning' | 'lanes'>,
-  tolerance = 0.15
-): boolean {
-  if (a.planning || b.planning) return true;
+function slotsMatch(a: Pick<Port, 'lanes'>, b: Pick<Port, 'lanes'>, tolerance = 0.15): boolean {
   if (a.lanes.length !== b.lanes.length) return false;
   const remaining = b.lanes.slice();
   return a.lanes.every(l => {
@@ -218,8 +213,6 @@ const SLACK_MM = 60,
 function nearlyMeet(a: Port, b: Port): boolean {
   return (
     a.pieceId !== b.pieceId &&
-    !a.planning &&
-    !b.planning &&
     dist(a.position, b.position) <= SLACK_MM &&
     Math.abs(Math.abs(wrap(a.angle - b.angle)) - 180) <= SLACK_DEG &&
     compatible(a, b) &&
@@ -470,9 +463,8 @@ function snap(
 /** A piece's footprint as a polygon in its own coordinates. */
 function outline(def: { parameters: SF.PieceParameters; geometry?: SF.PieceGeometry }): number[][] {
   if (def.geometry?.sampledOutline) return def.geometry.sampledOutline;
-  if (def.geometry?.planningOutline) return def.geometry.planningOutline;
   const p = def.parameters;
-  if (p.type === 'reference' || p.type.startsWith('straight'))
+  if (p.type === 'scenery' || p.type.startsWith('straight'))
     return [
       [0, 0],
       [p.lengthMm!, 0],
@@ -604,6 +596,8 @@ export interface LaneRoute {
   points?: RouteSample[];
   /** World coordinates, one per section (worldSegments()); routes() always sets them. */
   segments: SF.LaneSegment[];
+  /** Where the slots cross over: how many laps the route takes to come back to its start lane. */
+  laps?: number;
 }
 /** The racing routes of a layout (routes()); routes is empty unless closed. */
 export interface RouteNetwork {
@@ -611,6 +605,49 @@ export interface RouteNetwork {
   openEnds: number;
   routes: LaneRoute[];
   reason: string;
+}
+/** The end across a piece from end i (the other end of its road), or -1 for a branch's own end. */
+function across(def: SF.PieceDefinition, i: number): number {
+  for (const [a, b] of def.geometry.through || [[0, 1]]) {
+    if (a === i) return b;
+    if (b === i) return a;
+  }
+  return -1;
+}
+/** The lane path that meets end `end` of a piece at its slot `slot`. */
+function laneAt(def: SF.PieceDefinition, end: number, slot: number): number {
+  const id = def.geometry.connectors[end]?.lanes[slot]?.pathId,
+    i = def.geometry.lanePaths.findIndex(l => l.id === id);
+  return i >= 0 ? i : slot;
+}
+/** Whether roads other than the loop remain, beyond the pit lanes hanging off it. */
+function stray(roads: SF.PlacedPiece[], defs: SF.Definitions, net: Connections, seen: Set<string>): boolean {
+  const onLoop = new Set([...seen].map(k => k.slice(0, k.lastIndexOf(':')))),
+    side = new Set<string>(),
+    queue: string[] = [];
+  // Pit lanes: whatever hangs off a branch end of a piece on the loop, up to the loop again.
+  for (const q of net.all)
+    if (q.branch && onLoop.has(q.pieceId)) {
+      const to = net.links.get(q.pieceId + ':' + q.index)?.pieceId;
+      if (to && !onLoop.has(to)) queue.push(to);
+    }
+  while (queue.length) {
+    const id = queue.pop()!;
+    if (side.has(id)) continue;
+    side.add(id);
+    for (const q of net.all)
+      if (q.pieceId === id) {
+        const to = net.links.get(id + ':' + q.index)?.pieceId;
+        if (to && !onLoop.has(to) && !side.has(to)) queue.push(to);
+      }
+  }
+  return roads.some(
+    p =>
+      !side.has(p.id) &&
+      (defs[p.definitionId].geometry.through || [[0, 1]]).some(
+        ([a, b]: number[]) => !seen.has(p.id + ':' + Math.min(a, b))
+      )
+  );
 }
 function routes(items: SF.PlacedPiece[], defs: SF.Definitions): RouteNetwork {
   if (items.some(p => defs[p.definitionId].parameters.foldOverride))
@@ -647,9 +684,11 @@ function routes(items: SF.PlacedPiece[], defs: SF.Definitions): RouteNetwork {
     });
     return { closed: true, openEnds: 0, routes, reason: 'Closed FreeForm circuit' };
   }
-  const roads = items.filter(p => defs[p.definitionId].geometry.connectors.length === 2),
-    net = connections(roads, defs);
-  if (!roads.length || net.open.length || net.ambiguous.size)
+  const roads = items.filter(p => defs[p.definitionId].geometry.connectors.length >= 2),
+    net = connections(roads, defs),
+    // A pit lane branch left open does not stop the lap; it is still shown as an open end.
+    open = net.open.filter(q => !q.branch);
+  if (!roads.length || open.length || net.ambiguous.size)
     return {
       closed: false,
       openEnds: net.open.length,
@@ -658,19 +697,24 @@ function routes(items: SF.PlacedPiece[], defs: SF.Definitions): RouteNetwork {
     };
   const byId = Object.fromEntries(roads.map(p => [p.id, p])),
     start = roads[0],
-    order: { p: SF.PlacedPiece; entry: number }[] = [],
+    order: { p: SF.PlacedPiece; entry: number; exit: number }[] = [],
     seen = new Set<string>();
+  // Round the loop from the first piece's first end. A crossing is passed once on each of its roads.
   let cur = start,
     entry = 0;
-  while (!seen.has(cur.id)) {
-    seen.add(cur.id);
-    order.push({ p: cur, entry });
-    const next = net.links.get(cur.id + ':' + (1 - entry));
+  for (;;) {
+    const exit = across(defs[cur.definitionId], entry);
+    if (exit < 0) return { closed: false, openEnds: 0, routes: [], reason: 'The loop runs into a pit lane branch.' };
+    const key = cur.id + ':' + Math.min(entry, exit);
+    if (seen.has(key)) break;
+    seen.add(key);
+    order.push({ p: cur, entry, exit });
+    const next = net.links.get(cur.id + ':' + exit);
     if (!next) return { closed: false, openEnds: 1, routes: [], reason: 'Unconnected road end.' };
     cur = byId[next.pieceId];
     entry = next.index;
   }
-  if (cur.id !== start.id || entry !== 0 || seen.size !== roads.length)
+  if (cur.id !== start.id || entry !== 0 || stray(roads, defs, net, seen))
     return {
       closed: false,
       openEnds: 0,
@@ -679,47 +723,56 @@ function routes(items: SF.PlacedPiece[], defs: SF.Definitions): RouteNetwork {
     };
   const first = ports(start, defs)[0],
     result: LaneRoute[] = [];
-  for (let startLane = 0; startLane < first.lanes.length; startLane++) {
+  for (let slot = 0; slot < first.lanes.length; slot++) {
+    const startLane = laneAt(defs[start.definitionId], 0, slot);
     let lane = startLane,
       total = 0,
+      laps = 0,
       list: RouteSample[] = [],
       sections: RouteSection[] = [];
-    for (let i = 0; i < order.length; i++) {
-      const { p, entry } = order[i],
-        def = defs[p.definitionId],
-        part = samples(p, def, lane, entry === 1),
-        len = def.geometry.lanePaths[lane].lengthMm;
-      sections.push({ pieceId: p.id, laneIndex: lane, reverse: entry === 1, startMm: total, lengthMm: len });
-      list.push(...part.map(q => ({ ...q, d: q.d + total })));
-      total += len;
-      const end = part.at(-1)!.p,
-        next = order[(i + 1) % order.length],
-        nextPorts = ports(next.p, defs)[next.entry],
-        out = ports(p, defs)[1 - entry],
-        at = nextPorts.lanes.findIndex(l => dist(l, end) < 0.2);
-      // Only a joint closed by hand may have its slots apart.
-      lane =
-        at < 0 && dist(out.position, nextPorts.position) > 0.15
-          ? laneAcross(
-              out,
-              nextPorts,
-              Math.max(
-                0,
-                out.lanes.findIndex(l => dist(l, end) < 0.2)
+    // Where the slots cross over, a lane comes back to its start only after more than one lap.
+    do {
+      for (let i = 0; i < order.length; i++) {
+        const { p, entry, exit } = order[i],
+          def = defs[p.definitionId],
+          reverse = entry > exit,
+          part = samples(p, def, lane, reverse),
+          len = def.geometry.lanePaths[lane].lengthMm;
+        sections.push({ pieceId: p.id, laneIndex: lane, reverse, startMm: total, lengthMm: len });
+        list.push(...part.map(q => ({ ...q, d: q.d + total })));
+        total += len;
+        const end = part.at(-1)!.p,
+          next = order[(i + 1) % order.length],
+          nextPorts = ports(next.p, defs)[next.entry],
+          out = ports(p, defs)[exit],
+          at = nextPorts.lanes.findIndex(l => dist(l, end) < 0.2);
+        // Only a joint closed by hand may have its slots apart.
+        const slotAt =
+          at < 0 && dist(out.position, nextPorts.position) > 0.15
+            ? laneAcross(
+                out,
+                nextPorts,
+                Math.max(
+                  0,
+                  out.lanes.findIndex(l => dist(l, end) < 0.2)
+                )
               )
-            )
-          : at;
-      if (lane < 0)
-        return { closed: false, openEnds: 0, routes: [], reason: 'Slot positions do not match at a connection.' };
-    }
+            : at;
+        if (slotAt < 0)
+          return { closed: false, openEnds: 0, routes: [], reason: 'Slot positions do not match at a connection.' };
+        lane = laneAt(defs[next.p.definitionId], next.entry, slotAt);
+      }
+      laps++;
+    } while (lane !== startLane && laps < 8);
     if (lane !== startLane)
-      return {
-        closed: false,
-        openEnds: 0,
-        routes: [],
-        reason: 'Lane-swapping routes are not supported in this iteration.',
-      };
-    const route = { id: 'lane-' + (startLane + 1), lengthMm: total, points: list, sections } as LaneRoute; // segments are set next
+      return { closed: false, openEnds: 0, routes: [], reason: 'The lanes do not come back to where they started.' };
+    const route = {
+      id: 'lane-' + (slot + 1),
+      lengthMm: total,
+      points: list,
+      sections,
+      ...(laps > 1 ? { laps } : {}),
+    } as LaneRoute; // segments are set next
     route.segments = worldSegments(route, items, defs);
     result.push(route);
   }
@@ -835,68 +888,67 @@ function lapTime(
   }
   return { seconds, averageMmS: lengthMm / seconds, topMmS: top, slowestMmS: slowest };
 }
-// Drawing-only magnets never supply slot routes or measured circuit lengths.
-
-// any: untrusted planning shape from a saved or imported piece, checked field by field here
-function validatePlanning(raw: any): SF.PlanningArtwork {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !['straight', 'curve'].includes(raw.type))
-    throw Error('Choose a straight or curved visual planning shape.');
-  if (raw.reflectX !== undefined && typeof raw.reflectX !== 'boolean') throw Error('Invalid planning reflection.');
-  const q = {
-    type: raw.type,
-    widthMm: raw.widthMm,
-    ...(raw.type === 'straight'
-      ? { lengthMm: raw.lengthMm }
-      : { innerRadiusMm: raw.innerRadiusMm, angleDeg: raw.angleDeg }),
-  };
-  validateDefinition({
-    id: 'planning:check',
-    name: 'Planning outline',
-    parameters: { ...q, laneCount: 1, laneSpacingMm: 0 },
-  });
-  const padding = raw.artworkPaddingMm ?? 0;
-  if (!Number.isFinite(padding) || padding < 0 || padding > 100) throw Error('Invalid artwork padding.');
-  return { ...q, reflectX: raw.reflectX === true, artworkPaddingMm: padding };
+// Older versions placed some pieces as pictures ("reference" pieces) instead of real track. Loading a
+// layout turns each into the catalogue piece it showed, centred where its picture was; useCatalogue()
+// supplies the catalogue. Without it (or without a match), the picture's own shape is kept as a piece.
+let catalogueLookup: ((d: { family: string; sku: string; name: string }) => SF.PieceDefinition | null) | null = null;
+function useCatalogue(lookup: typeof catalogueLookup): void {
+  catalogueLookup = lookup;
 }
-function planningSize(raw: unknown): { lengthMm: number; widthMm: number } {
-  const q = validatePlanning(raw),
-    g = G.derive({ ...q, laneCount: 1, laneSpacingMm: 0 }),
-    pad = q.artworkPaddingMm;
-  return { lengthMm: g.boundsMm[2] + pad * 2, widthMm: g.boundsMm[3] + pad * 2 };
-}
-
-function referenceGeometry(p: SF.PieceParameters): SF.PieceGeometry {
-  const base: SF.PieceGeometry = G.derive(p);
-  if (!p.planning) return base;
-  const q = p.planning,
-    g = G.derive({ ...q, laneCount: 1, laneSpacingMm: 0 }),
-    b = g.boundsMm,
-    pad = q.artworkPaddingMm,
-    sx = p.lengthMm! / (b[2] + 2 * pad),
-    sy = p.widthMm / (b[3] + 2 * pad);
-  const map = ([x, y]: readonly number[]): SF.Point => [
-    ((q.reflectX ? b[0] * 2 + b[2] - x : x) - b[0] + pad) * sx,
-    (y - b[1] + pad) * sy,
-  ];
-  const heading = (a: number) => {
-    const angle = rad(a),
-      x = Math.cos(angle) * sx * (q.reflectX ? -1 : 1),
-      y = Math.sin(angle) * sy;
-    return wrap(deg(Math.atan2(y, x)));
-  };
-  base.planningConnectors = g.connectors.map((c): SF.Connector => {
-    const normal = rad(c.outwardAngleDeg + 90),
-      edge: SF.Point = [c.position[0] + Math.cos(normal) * q.widthMm, c.position[1] + Math.sin(normal) * q.widthMm];
-    return {
-      position: map(c.position),
-      outwardAngleDeg: heading(c.outwardAngleDeg),
-      lanes: [],
-      widthMm: dist(map(c.position), map(edge)),
+/** Where an upgraded picture's middle was (its own coordinates), and whether it was drawn turned round. */
+const legacy = new WeakMap<SF.PieceDefinition, { centre: number[]; turn: number }>();
+// any: an untrusted "reference" definition from an older saved layout, read field by field here
+function upgradeReference(raw: any): SF.PieceDefinition {
+  const p = raw.parameters,
+    L = Number(p.lengthMm) > 0 ? Number(p.lengthMm) : 350,
+    W = Number(p.widthMm) > 0 ? Number(p.widthMm) : 200,
+    plan = p.planning && typeof p.planning === 'object' ? p.planning : null,
+    family = typeof raw.family === 'string' ? raw.family : 'custom',
+    found = catalogueLookup?.({ family, sku: String(raw.sku || ''), name: String(raw.name || '').trim() }) || null;
+  let parameters: SF.PieceParameters;
+  if (found) parameters = structuredClone(found.parameters);
+  else if (plan?.type === 'curve' && plan.innerRadiusMm > 0 && plan.angleDeg > 0 && plan.widthMm > 0)
+    parameters = {
+      type: 'curve',
+      innerRadiusMm: plan.innerRadiusMm,
+      angleDeg: Math.min(180, plan.angleDeg),
+      widthMm: plan.widthMm,
+      laneCount: 2,
+      laneSpacingMm: plan.widthMm / 2,
     };
+  else if (plan?.type === 'straight' && plan.lengthMm > 0 && plan.widthMm > 0)
+    parameters = {
+      type: 'straight',
+      lengthMm: plan.lengthMm,
+      widthMm: plan.widthMm,
+      laneCount: 2,
+      laneSpacingMm: plan.widthMm / 2,
+    };
+  else parameters = { type: 'scenery', lengthMm: L, widthMm: W };
+  const def = validateDefinition({
+    id: raw.id,
+    name: found?.name || raw.name,
+    sku: found?.sku ?? raw.sku,
+    pack: found?.pack ?? raw.pack,
+    family: found?.family ?? family,
+    color: found?.color ?? raw.color,
+    status: 'nominal',
+    mirror: found ? found.mirror : raw.mirror !== false && !plan?.reflectX,
+    parameters,
   });
-  base.planningOutline = outline({ parameters: q }).map(map);
-  base.outlineSvgPath = 'M ' + base.planningOutline.map(v => v.join(' ')).join(' L ') + ' Z';
-  return base;
+  // A picture drawn reflected shows a left-hand curve turned half round from the catalogue's.
+  legacy.set(def, { centre: [L / 2, W / 2], turn: found && plan?.reflectX ? 180 : 0 });
+  return def;
+}
+/** A placed piece of an upgraded picture, moved so the new piece sits where the picture was. */
+function upgradedPose(p: SF.PlacedPiece, def: SF.PieceDefinition): SF.PlacedPiece {
+  const was = legacy.get(def);
+  if (!was) return p;
+  const centre = point(was.centre, p),
+    b = def.geometry.boundsMm,
+    moved = { ...p, x: 0, y: 0, angle: wrap(p.angle + was.turn), flip: !!def.mirror && p.flip },
+    at = point([b[0] + b[2] / 2, b[1] + b[3] / 2], moved);
+  return { ...moved, x: centre[0] - at[0], y: centre[1] - at[1] };
 }
 // any: untrusted piece definition from a file, pack or storage, checked field by field here
 function validateDefinition(raw: any): SF.PieceDefinition {
@@ -928,23 +980,25 @@ function validateDefinition(raw: any): SF.PieceDefinition {
       throw Error('FreeForm slot offsets disagree with its construction profile.');
     return { ...d, color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : d.color, mirror: raw.mirror !== false };
   }
+  if (p?.type === 'reference') return upgradeReference(raw);
   if (
     !p ||
     Array.isArray(p) ||
     typeof p !== 'object' ||
-    !['straight', 'curve', 'routed-spline', 'straight-border', 'curve-border', 'reference'].includes(p.type)
+    !['straight', 'curve', 'routed-spline', 'straight-border', 'curve-border', 'track', 'scenery'].includes(p.type)
   )
-    throw Error('Only straight, curve, border and reference templates are supported.');
+    throw Error('Only straight, curve, border, track and trackside templates are supported.');
   for (const v of Object.values(p))
     if (typeof v === 'number' && (!Number.isFinite(v) || Math.abs(v) > 10000))
       throw Error('Dimensions must be finite and no larger than 10,000 mm.');
   if (p.laneCount > 8) throw Error('At most 8 lanes are supported.');
   if (p.type === 'routed-spline' && !p.routed) throw Error('Flowing curves need a routed profile.');
+  if (p.type === 'track') return validateTrack(raw, p);
   for (const key of [
     'widthMm',
     ...(p.type === 'routed-spline'
       ? []
-      : p.type === 'reference' || p.type.startsWith('straight')
+      : p.type === 'scenery' || p.type.startsWith('straight')
         ? ['lengthMm']
         : ['innerRadiusMm', 'angleDeg']),
   ])
@@ -961,15 +1015,17 @@ function validateDefinition(raw: any): SF.PieceDefinition {
     clean.squeeze = R.Spline.squeezeSettings(p.squeeze, R.settings(p.routed));
   }
   if (p.type === 'routed-spline') clean.controlPointsMm = R.Spline.curve(p.controlPointsMm);
-  else if (p.type === 'reference' || p.type.startsWith('straight')) clean.lengthMm = p.lengthMm;
+  else if (p.type === 'scenery' || p.type.startsWith('straight')) clean.lengthMm = p.lengthMm;
   else {
     clean.innerRadiusMm = p.innerRadiusMm;
     clean.angleDeg = p.angleDeg;
   }
-  if (p.type === 'reference') {
-    if (p.planning !== undefined) clean.planning = validatePlanning(p.planning);
-  } else if (p.type.endsWith('border')) clean.side = p.side;
-  else if (p.laneOffsetsMm !== undefined) {
+  if (p.type === 'scenery') {
+  } else if (p.type.endsWith('border')) {
+    clean.side = p.side;
+    if (p.taper !== undefined) clean.taper = p.taper;
+    if (p.narrowMm !== undefined) clean.narrowMm = p.narrowMm;
+  } else if (p.laneOffsetsMm !== undefined) {
     if (!Array.isArray(p.laneOffsetsMm)) throw Error('Invalid lane offsets.');
     if (p.laneSpacingMm !== undefined || (p.laneCount !== undefined && p.laneCount !== p.laneOffsetsMm.length))
       throw Error('Use explicit lane offsets or uniform lane spacing, without conflicting lane counts.');
@@ -980,7 +1036,7 @@ function validateDefinition(raw: any): SF.PieceDefinition {
     clean.laneSpacingMm = p.laneSpacingMm;
   }
   if (
-    !clean.type.endsWith('border') &&
+    !['scenery', 'straight-border', 'curve-border'].includes(clean.type) &&
     !clean.laneOffsetsMm && // without a lane count this is NaN, not a throw; G.derive() reports it
     (clean.laneCount! - 1) * (clean.laneSpacingMm || 0) >= clean.widthMm
   )
@@ -990,28 +1046,117 @@ function validateDefinition(raw: any): SF.PieceDefinition {
     clean.switchStartMm = p.switchStartMm;
     clean.switchEndMm = p.switchEndMm;
   }
-  if (p.type === 'reference' && p.laneChange !== undefined)
-    throw Error('Reference pictures cannot define slot routes.');
-  if (
-    p.type === 'reference' &&
-    raw.referenceImage !== undefined &&
-    (typeof raw.referenceImage !== 'string' ||
-      raw.referenceImage.length > 500000 ||
-      !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(raw.referenceImage))
-  )
-    throw Error('Reference artwork must be an embedded PNG smaller than 500 KB.');
-  if (p.type !== 'reference' && p.planning !== undefined)
-    throw Error('Planning magnets are only for reference pieces.');
+  if (['straight', 'curve'].includes(p.type)) {
+    if (p.laneRoutes !== undefined) {
+      if (p.laneChange !== undefined) throw Error('A lane changer keeps its slots in place.');
+      clean.laneRoutes = numbers(p.laneRoutes, 3) as number[][][];
+    }
+    if (p.slotless !== undefined) {
+      if (p.slotless !== true) throw Error('Slotless must be true when set.');
+      clean.slotless = true;
+    }
+    if (p.endFamily !== undefined || p.endWidthMm !== undefined) {
+      if (typeof p.endFamily !== 'string' || !/^[-\w:.]{1,100}$/.test(p.endFamily) || !Number.isFinite(p.endWidthMm))
+        throw Error('An adapter needs the track system and width of its far end.');
+      clean.endFamily = p.endFamily;
+      clean.endWidthMm = p.endWidthMm;
+    }
+  }
+  Object.assign(clean, looks(p));
   if (p.laneAdjustment !== undefined) clean.laneAdjustment = PL.settings(p.laneAdjustment, p);
   if (p.routed !== undefined) clean.routed = R.validateParameters({ ...clean, routed: p.routed });
-  const geometry =
-    p.type === 'reference'
-      ? referenceGeometry(clean)
-      : clean.routed
-        ? R.geometry(clean)
-        : clean.laneAdjustment
-          ? PL.geometry(clean, raw.family)
-          : G.derive(clean);
+  const geometry = clean.routed
+    ? R.geometry(clean)
+    : clean.laneAdjustment
+      ? PL.geometry(clean, raw.family)
+      : G.derive(clean);
+  return finish(raw, clean, geometry);
+}
+/** Markings and housings a piece may carry (detail, label, box, tint), checked. */
+// any: untrusted parameters, read field by field here
+function looks(p: any): Partial<SF.PieceParameters> {
+  const out: Partial<SF.PieceParameters> = {};
+  if (p.detail !== undefined) {
+    if (!(D.DETAILS as readonly string[]).includes(p.detail)) throw Error('Unknown piece marking.');
+    out.detail = p.detail;
+  }
+  if (p.label !== undefined) {
+    if (typeof p.label !== 'string' || p.label.length > 24) throw Error('Labels are at most 24 characters.');
+    out.label = p.label;
+  }
+  if (p.tint !== undefined) {
+    if (!/^#[0-9a-f]{6}$/i.test(p.tint)) throw Error('Invalid colour.');
+    out.tint = p.tint;
+  }
+  if (p.box !== undefined) {
+    const box = numbers(p.box, 1) as number[];
+    if (box.length !== 4 || box[2] <= 0 || box[3] <= 0) throw Error('Invalid housing.');
+    out.box = box;
+  }
+  return out;
+}
+/** A copy of nested arrays of finite numbers, depth levels deep (checked). */
+function numbers(v: unknown, depth: number): unknown[] {
+  if (!Array.isArray(v) || v.length > 128) throw Error('Invalid list of numbers.');
+  return v.map(x => {
+    if (depth > 1) return numbers(x, depth - 1);
+    if (typeof x !== 'number' || !Number.isFinite(x) || Math.abs(x) > 100000) throw Error('Invalid number.');
+    return x;
+  });
+}
+// any: untrusted track-type parameters (roads, branches, outline), copied field by field here
+function validateTrack(raw: any, p: any): SF.PieceDefinition {
+  if (!Array.isArray(p.roads) || !p.roads.length || p.roads.length > 4)
+    throw Error('A track piece needs 1 to 4 roads.');
+  // any: one untrusted road of a track piece
+  const roads = p.roads.map((r: any) => {
+    const road: SF.PieceParameters = {
+      type: 'road',
+      x: r.x,
+      y: r.y,
+      angleDeg: r.angleDeg,
+      widthMm: r.widthMm,
+      parts: numbers(r.parts, 2) as number[][],
+    };
+    if (r.laneOffsetsMm !== undefined) road.laneOffsetsMm = numbers(r.laneOffsetsMm, 1) as number[];
+    else {
+      road.laneCount = r.laneCount;
+      if (r.laneSpacingMm !== undefined) road.laneSpacingMm = r.laneSpacingMm;
+    }
+    if (r.laneRoutes !== undefined) road.laneRoutes = numbers(r.laneRoutes, 3) as number[][][];
+    if (r.changes !== undefined) road.changes = numbers(r.changes, 2) as number[][];
+    if (r.slotless !== undefined) {
+      if (r.slotless !== true) throw Error('Slotless must be true when set.');
+      road.slotless = true;
+    }
+    const { type: _type, ...rest } = road;
+    return rest;
+  });
+  // any: one untrusted branch of a track piece
+  const spurs =
+    p.spurs === undefined
+      ? undefined
+      : (Array.isArray(p.spurs) ? p.spurs.slice(0, 4) : null)?.map((b: any) => ({
+          road: b.road,
+          lane: b.lane,
+          at: b.at,
+          end: numbers(b.end, 1),
+          widthMm: b.widthMm,
+        }));
+  if (p.spurs !== undefined && !spurs) throw Error('Invalid branches.');
+  const clean: SF.PieceParameters = {
+    type: 'track',
+    widthMm: roads[0]?.widthMm,
+    roads,
+    ...(spurs ? { spurs } : {}),
+    ...(p.outline !== undefined ? { outline: numbers(p.outline, 2) as number[][] } : {}),
+    ...looks(p),
+  };
+  return finish(raw, clean, G.derive(clean));
+}
+/** The checked definition around its parameters and geometry. */
+// any: the untrusted definition the parameters came from
+function finish(raw: any, clean: SF.PieceParameters, geometry: SF.PieceGeometry): SF.PieceDefinition {
   const family = typeof raw.family === 'string' && /^[-\w:.]{1,100}$/.test(raw.family) ? raw.family : 'custom';
   return {
     id: raw.id,
@@ -1021,8 +1166,7 @@ function validateDefinition(raw: any): SF.PieceDefinition {
     parameters: clean,
     geometry,
     color: /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : '#343a40',
-    status: p.type === 'reference' ? 'reference-only' : raw.status === 'nominal' ? 'nominal' : 'user-defined',
-    ...(p.type === 'reference' && raw.referenceImage ? { referenceImage: raw.referenceImage } : {}),
+    status: raw.status === 'nominal' ? 'nominal' : 'user-defined',
     sku: typeof raw.sku === 'string' ? raw.sku.slice(0, 80) : '',
     mirror: raw.mirror !== false,
   };
@@ -1141,23 +1285,27 @@ function validateLayout(raw: any): ValidLayout {
       throw Error('Invalid or duplicate placement ID.');
     ids.add(p.id);
     if (p.flip !== undefined && typeof p.flip !== 'boolean') throw Error('Reflection must be true or false.');
-    if (p.flip && !defs[p.definitionId].mirror) throw Error('This definition does not support reflection.');
+    if (p.flip && !defs[p.definitionId].mirror && !legacy.has(defs[p.definitionId]))
+      throw Error('This definition does not support reflection.');
     for (const k of ['x', 'y', 'angle'])
       if (!Number.isFinite(p[k]) || Math.abs(p[k]) > 1000000) throw Error('Invalid placement coordinates.');
     if (p.locked !== undefined && typeof p.locked !== 'boolean') throw Error('Invalid piece lock.');
     if (p.groupId !== undefined && (typeof p.groupId !== 'string' || !/^[-\w]{1,100}$/.test(p.groupId)))
       throw Error('Invalid piece group.');
-    return {
-      ...(p.locked ? { locked: true } : {}),
-      ...(p.groupId ? { groupId: p.groupId } : {}),
-      id: p.id,
-      definitionId: p.definitionId,
-      x: p.x,
-      y: p.y,
-      angle: wrap(p.angle),
-      flip: !!p.flip,
-      ...(p.elevation !== undefined ? { elevation: H.settings(p.elevation) } : {}),
-    };
+    return upgradedPose(
+      {
+        ...(p.locked ? { locked: true } : {}),
+        ...(p.groupId ? { groupId: p.groupId } : {}),
+        id: p.id,
+        definitionId: p.definitionId,
+        x: p.x,
+        y: p.y,
+        angle: wrap(p.angle),
+        flip: !!p.flip,
+        ...(p.elevation !== undefined ? { elevation: H.settings(p.elevation) } : {}),
+      },
+      defs[p.definitionId]
+    );
   });
   // Joints closed by hand travel in the workspace: the pieces themselves are what other apps read.
   if (raw.workspace?.joints !== undefined || raw.pieces.some((p: { joins?: unknown }) => p?.joins !== undefined)) {
@@ -1170,7 +1318,7 @@ function validateLayout(raw: any): ValidLayout {
     const seen = new Set<string>();
     for (const j of joints.slice(0, MAX_PIECES)) {
       const p = pieces.find(q => q.id === j?.from),
-        end = (v: unknown) => v === 0 || v === 1;
+        end = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 8;
       if (!p || !ids.has(j.to) || j.to === j.from || !end(j.index) || !end(j.toIndex)) continue;
       const mark = [j.from, j.index, j.to, j.toIndex].join();
       if (seen.has(mark)) continue;
@@ -1264,7 +1412,6 @@ function mergeDefinitions(
           d.status,
           d.mirror !== false,
           G.resolve(d.parameters),
-          d.referenceImage || '',
         ]);
   for (const d of Object.values(incoming)) {
     const old = existing[d.id];
@@ -1512,31 +1659,7 @@ function surfaceMarkings(def: SF.PieceDefinition, print = false): string {
     return marks + '</g>';
   }
   const p = def.parameters;
-  if (p.type === 'reference' && p.planning) {
-    const image = def.referenceImage
-      ? `<image href="${G.attrs(def.referenceImage)}" width="${p.lengthMm}" height="${p.widthMm}" preserveAspectRatio="none" pointer-events="none"/>`
-      : '';
-    return (
-      image +
-      G.path(
-        def.geometry.outlineSvgPath,
-        def.referenceImage ? 'transparent' : print ? '#f0f0ed' : def.color,
-        print ? '#777' : '#bd9958',
-        0.7,
-        'stroke-dasharray="5 7" pointer-events="all"'
-      )
-    );
-  }
-  if (p.type === 'reference') {
-    const label = Math.max(8, Math.min(p.widthMm / 8, p.lengthMm! / 10)),
-      image = def.referenceImage
-        ? `<image href="${G.attrs(def.referenceImage)}" width="${p.lengthMm}" height="${p.widthMm}" preserveAspectRatio="none"/>`
-        : '';
-    return (
-      image +
-      `<path d="${def.geometry.outlineSvgPath}" fill="${def.referenceImage ? 'none' : print ? '#f0f0ed' : def.color}" stroke="${print ? '#555' : '#d6b163'}" stroke-width="2" stroke-dasharray="8 5"/><text x="4" y="${label + 3}" font-size="${label}" fill="${print ? '#333' : '#ffd38b'}" stroke="${print ? '#fff' : '#171c23'}" stroke-width="1" paint-order="stroke">REFERENCE</text>`
-    );
-  }
+  if (p.laneRoutes || p.slotless) return '';
   if (p.type !== 'straight') return '';
   const ninco = def.family.includes('ninco') && def.sku === '10114',
     scalextric = def.family.includes('scalextric') && def.sku === 'C7018';
@@ -1585,7 +1708,7 @@ function drawBody(d: SF.PieceDefinition, print = false): string {
   const g = d.geometry,
     p = d.parameters;
   if (p.routed) return R.draw(d, print);
-  if (p.type === 'reference') return surfaceMarkings(d, print);
+  if (p.type === 'scenery') return D.details(p, print, g);
   const border = p.type.endsWith('border');
   let body = G.path(
     g.outlineSvgPath,
@@ -1617,10 +1740,17 @@ function drawBody(d: SF.PieceDefinition, print = false): string {
         G.path(line, 'none', print ? '#ccc' : '#ebe7db', curb) +
         G.path(line, 'none', print ? '#888' : '#d63a40', curb, 'stroke-dasharray="24 24"');
     }
-    return body;
+    return body + D.details(p, print, g);
   }
   body += surfaceMarkings(d, print);
-  if (d.family.includes('carrera') && d.family !== 'slotforge.carrera-go' && g.lanePaths.length === 2) {
+  const slotless = p.slotless || p.roads?.some(r => r.slotless);
+  if (
+    d.family.includes('carrera') &&
+    d.family !== 'slotforge.carrera-go' &&
+    g.lanePaths.length === 2 &&
+    ['straight', 'curve'].includes(p.type) &&
+    !p.laneRoutes
+  ) {
     const r = p.innerRadiusMm! + p.widthMm / 2,
       line =
         p.type === 'straight'
@@ -1631,11 +1761,16 @@ function drawBody(d: SF.PieceDefinition, print = false): string {
   const afx = d.family === 'slotforge.afx-racing',
     go = d.family === 'slotforge.carrera-go',
     fleischmann = d.family === 'slotforge.fleischmann-auto-rallye';
-  for (const l of [...g.lanePaths, ...(g.alternateLanePaths || []).map(route => ({ d: route.switchSvgPath }))])
-    body +=
-      G.path(l.d, 'none', print ? '#bbb' : '#aeb5b7', afx ? 4 : go ? 7 : fleischmann ? 11 : 8) +
-      G.path(l.d, 'none', print ? '#333' : '#14181d', afx ? 1.1 : go ? 2.4 : 2.8);
-  return body;
+  for (const l of [
+    ...g.lanePaths,
+    ...(g.alternateLanePaths || []).map(route => ({ d: route.switchSvgPath })),
+    ...(g.branches || []),
+  ])
+    body += slotless
+      ? G.path(l.d, 'none', print ? '#999' : '#e8e6e1', 3, 'stroke-dasharray="30 22"')
+      : G.path(l.d, 'none', print ? '#bbb' : '#aeb5b7', afx ? 4 : go ? 7 : fleischmann ? 11 : 8) +
+        G.path(l.d, 'none', print ? '#333' : '#14181d', afx ? 1.1 : go ? 2.4 : 2.8);
+  return body + D.details(p, print, g);
 }
 // SVG paints in array order. Keep the relative order within each group intact.
 function arrange<T extends { id: string }>(items: T[], selectedIds: Iterable<string>, position: string): T[] {
@@ -1742,9 +1877,7 @@ export {
   OV as Overlaps,
   FF as FreeForm,
   R as Routed,
-  validatePlanning,
-  planningSize,
-  referenceGeometry,
+  useCatalogue,
   drawBody,
   validateSpaceGuide,
   resizeSpaceGuide,

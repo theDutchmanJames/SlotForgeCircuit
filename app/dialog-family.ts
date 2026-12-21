@@ -36,7 +36,6 @@ const FAMILY: Record<string, DialogSpec> = {
   'import-review': ['in', null, 'Esc closes'],
   'space-guide-dialog': ['table', 'Track Builder', 'Esc closes'],
   'template-dialog': ['template', 'New track', 'Esc closes'],
-  'reference-dialog': ['image', 'Reference image', 'Esc closes'],
   'borders-dialog': ['border', 'Track Builder', 'Esc closes'],
   'pdf-dialog': ['doc', 'Export', 'Esc closes'],
   'storage-dialog': ['disk', 'Storage', 'Esc closes'],

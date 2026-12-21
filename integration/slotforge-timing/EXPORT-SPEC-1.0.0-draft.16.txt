@@ -1,0 +1,54 @@
+SlotForge integration draft.16 — Special track and trackside items
+21 December 2026. Main slotforge.layout envelope remains version 1.
+
+Select draft.16 when any piece definition uses a shape below. This is the
+highest priority contract; draft.16 carries everything earlier drafts do.
+Earlier contracts remain explicitly supported. Consumers must support
+draft.16 deliberately: these parameters change roads, slots and ends.
+
+Reference pictures are gone. A definition with parameters.type ===
+"reference" from an older file loads as the catalogue piece it showed,
+centred where the picture was, or else as its planning shape (a straight or
+curve with two lanes) or as a trackside item of the picture's size.
+
+New parameters (all optional unless stated; sizes in mm, angles in degrees):
+
+- type "track": a piece made of roads.
+  roads: 1..4 of {x, y, angleDeg, widthMm, parts, laneCount + laneSpacingMm
+    or laneOffsetsMm, laneRoutes?, changes?, slotless?}.
+    parts: 1..12 of [lengthMm] (straight) or [centreRadiusMm, angleDeg]
+    (bend; positive turns right, clockwise on screen with +y down).
+    Each road has an end at its start and one at its finish. Lane offsets
+    count from the road's left edge.
+    changes: [fromLane, toLane, startFraction, endFraction] lane changers.
+  spurs: 0..4 of {road, lane, at, end: [x, y, outwardAngleDeg], widthMm}.
+    A single-lane pit branch from a lane at fraction `at` to an end of its
+    own. That end has connector.branch === true and one lane.
+  outline: polygon, required when there are several roads or spurs.
+  A spur end that lands on another road's end of the same piece is a joint
+  inside the piece, not an end (pit lane kits).
+  geometry.through lists which ends each road runs between ([[0,1],[2,3]]).
+  geometry.branches holds the branch paths.
+- type "scenery": a trackside item with lengthMm, widthMm and no ends,
+  lanes or length. Not part of any circuit.
+- laneRoutes on straights and curves: per lane, 2..16 [fraction, offset]
+  knots from 0 to 1, first offset equal to the lane's offset. Offsets ease
+  between knots with e(x)=6x^5-15x^4+10x^3. Lanes are sampled polylines
+  (0.02 mm). Crossovers swap lanes this way.
+- slotless: true. One lane down the middle is the driving line.
+- endFamily + endWidthMm on straights: an adapter; end b joins that track
+  system (connector.family, connector.widthMm).
+- taper "in" | "out" (+ narrowMm) on straight borders: the width runs out.
+- detail, box [x, y, w, h], label (<=24 characters), tint (#rrggbb):
+  markings and housings for drawing only.
+
+Routes: a loop is followed through each piece's `through` pairs, so a
+crossing is passed once on each road. Pieces that hang off a branch end
+(the pit lane) are not part of the lap; open branch ends do not open the
+loop. Where slots cross over, a lane returns to its start only after more
+than one lap: Circuit's own routes then carry `laps` (>1) and length of
+all those laps. For Timing, such layouts export no routes
+(unsupported-route-geometry), as Timing follows one lane per car.
+workspace.laps gives one lap's length per lane for Circuit's reports.
+
+Connector.along (0..1) gives the height position of ends other than a/b.

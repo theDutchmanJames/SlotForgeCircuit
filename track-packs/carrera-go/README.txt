@@ -7,7 +7,7 @@ GO!!! is a distinct connector family from Carrera Evolution/Digital and Hybrid. 
 
 Measurement gaps:
 - Lengths and identities use Carrera documents; width, spacing and R1/R2 road-edge diameters use independent published measurements. Exact mould tolerances are not established.
-- Crossovers, narrow sections, banking, loops, junctions and digital switches are reference-only; their actual paths and elevation are not replaced by straight/flat geometry.
+- Crossovers, narrow sections, banking, junctions and switches use approximate dimensions from the catalogue drawings. Heights of banking and loops are not modelled.
 - R3 identity/45-degree angle is published, but its road-edge diameter remains unverified in this pack; no buildable model is supplied.
 
 Sources and per-piece evidence: pack.json. Open index.html for original SVG artwork.

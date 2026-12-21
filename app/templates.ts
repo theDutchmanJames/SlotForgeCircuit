@@ -33,8 +33,9 @@ function standardPieces(pack: TemplatePack, defs: SF.Definitions): TemplateParts
       d =>
         d?.geometry?.lanePaths?.length &&
         d.parameters &&
-        !d.parameters.planning &&
         !d.parameters.laneChange &&
+        // Plain road only: no moving slots, markings, housings or adapter ends.
+        !['laneRoutes', 'detail', 'box', 'endFamily', 'slotless'].some(k => d.parameters[k] !== undefined) &&
         !d.parameters.routed &&
         !SPECIAL.test(d.name)
     );

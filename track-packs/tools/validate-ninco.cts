@@ -70,8 +70,8 @@ check('Circular lane lengths differ by 2 pi times configured lane spacing', () =
   }
 });
 check('Stored models preserve path endpoints and lane identities', () => {
-  assert.equal(pack.pieces.filter(p => p.geometry).length, 13);
-  for (const p of pack.pieces.filter(p => p.geometry)) {
+  assert.equal(pack.pieces.filter(p => p.geometry && p.geometry.status !== 'approximate').length, 13);
+  for (const p of pack.pieces.filter(p => p.geometry && p.geometry.status !== 'approximate')) {
     const g = p.geometry!.derived;
     assert.deepEqual(g, G.derive(p.geometry!.parameters));
     g.lanePaths.forEach((l, i) => {
@@ -87,7 +87,8 @@ check('Half-angle outer borders are not mistaken for full matching-road coverage
   near(find('10108').geometry!.parameters.angleDeg, 22.5);
   near(find('10207').attachment!.nominalAngleDeg, 45);
   near(find('10211').attachment!.nominalAngleDeg, 22.5);
-  for (const p of pack.pieces.filter(p => p.category.includes('borders'))) assert.equal(p.geometry, null);
+  for (const p of pack.pieces.filter(p => p.category.includes('borders')))
+    assert.equal(p.geometry!.status, 'approximate');
 });
 check('Unverified illustrations and accessory elevations cannot provide fit or lane lengths', () => {
   for (const p of pack.pieces) {
@@ -99,7 +100,8 @@ check('Unverified illustrations and accessory elevations cannot provide fit or l
     }
     if (p.category === 'Accessories') assert.equal(p.physicalTrackPieces, 0);
   }
-  for (const id of ['10110', '10111', '40203', '40204', '40207', '40208']) assert.equal(find(id).geometry, null);
+  for (const id of ['10110', '10111', '40203', '40204', '40207', '40208'])
+    assert.equal(find(id).geometry!.status, 'approximate');
   assert.equal(find('40207').mirror.mode, 'forbidden');
   assert.equal(find('40208').mirror.mode, 'operation-unresolved');
 });
@@ -123,7 +125,7 @@ check('Retail quantities, unknown kit contents and disputed border counts remain
   assert.equal(find('10222').physicalAccessoryPieces, null);
 });
 check('Ninco road artwork uses its texture, with dashed markings confined to grid variants', () => {
-  for (const p of pack.pieces.filter(p => p.geometry)) {
+  for (const p of pack.pieces.filter(p => p.geometry && p.geometry.status !== 'approximate')) {
     const svg = fs.readFileSync(path.join(root, p.asset), 'utf8');
     assert.ok(svg.includes('ninco-grain'));
     if (p.manufacturerSku !== '10114') assert.ok(!svg.includes('stroke-dasharray'));

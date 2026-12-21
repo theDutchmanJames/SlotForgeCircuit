@@ -61,7 +61,7 @@ test('All six catalogues retain every item exactly once, including reference pie
     assert.equal(new Set(grouped.map(d => d.id)).size, p.pieces.length, p.name);
   }
 });
-test('Library snapshots retain reference artwork, geometry, profile, timing and design identity independently of edits', () => {
+test('Library snapshots retain geometry, profile, timing and design identity; old picture pieces become pieces', () => {
   const raw = fixture(),
     before = structuredClone(raw),
     saved = D.prepare(raw, '  My saved circuit  ');
@@ -70,7 +70,14 @@ test('Library snapshots retain reference artwork, geometry, profile, timing and 
   assert.deepEqual(saved.profile, raw.profile);
   assert.deepEqual(saved.timing, raw.timing);
   assert.deepEqual(saved.track.lanes, raw.track.lanes);
-  assert.deepEqual(saved.definitions, raw.definitions);
+  // This older layout holds a picture piece: it is saved as a real piece now, the others as they were.
+  const picture = (d: Pick<SF.PieceDefinition, 'parameters'>) => d.parameters.type === 'reference';
+  assert.ok(raw.definitions.some(picture));
+  assert.ok(!saved.definitions.some(picture));
+  assert.deepEqual(
+    saved.definitions.filter(d => !d.id.startsWith('reference')),
+    raw.definitions.filter((d: SF.PieceDefinition) => !picture(d))
+  );
   assert.deepEqual(raw, before);
   raw.pieces[0].x += 500;
   assert.notEqual(saved.pieces[0].x, raw.pieces[0].x);

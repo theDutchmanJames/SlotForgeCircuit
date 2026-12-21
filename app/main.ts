@@ -22,7 +22,6 @@ import './routed-curve-editor.ts';
 import './routed-editor.ts';
 import './routed-bench.ts';
 import './dialog-family.ts';
-import './reference-artwork.ts';
 import './integration.ts';
 import './custom-packs.ts';
 import './catalogue-folders.ts';

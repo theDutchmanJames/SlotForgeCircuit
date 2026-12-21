@@ -37,66 +37,104 @@ test('Pack family settings survive local and portable round trips without alteri
   assert.deepEqual(pack.pieces, before);
   assert.throws(() => C.importPack({ ...C.exportPack(pack), curveFamily: { innerRadiusMm: -1 } }, C.empty()));
 });
-const ref = () =>
-  F.validateDefinition({
-    id: 'reference:test',
-    name: 'Reference control unit',
-    sku: 'Example',
-    parameters: { type: 'reference', lengthMm: 350, widthMm: 220 },
-    referenceImage:
-      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
-  });
-test('Reference pieces preserve artwork, transformations and unknown lengths across layout round trips', () => {
-  const d = ref(),
-    p = { ...F.pose(d, 110, 230), angle: 37, flip: true },
-    raw = { format: 'slotforge.layout', version: 1, definitions: [d], pieces: [p] },
-    out = I.prepare(raw),
-    again = I.prepare(JSON.parse(JSON.stringify(out)));
-  assert.deepEqual(again, out);
-  assert.equal(out.integration.contractVersion, '1.0.0-draft.2');
-  assert.equal(d.status, 'reference-only');
-  assert.deepEqual(d.geometry.connectors, []);
-  assert.deepEqual(d.geometry.lanePaths, []);
-  assert.equal(d.geometry.centrelineLengthMm, 0);
-  assert.equal(out.track.laneCount, null);
-  assert.ok(out.compatibility.issues.some(x => x.code === 'reference-artwork'));
-  assert.match(I.picture(out).svg, /<image href="data:image\/png/);
-  assert.match(I.picture(out).svg, /REFERENCE/);
-  assert.equal(F.ports(p, { [d.id]: d }).length, 0);
-  assert.ok(F.bounds([p], { [d.id]: d }).every(Number.isFinite));
-  assert.equal(F.inSelectionBox(p, d, [0, 0], [1000, 1000]), true);
+// A picture piece as older versions saved it: a display box, optionally with planning magnets.
+const oldPicture = (planning?: object) => ({
+  id: 'reference:test',
+  name: 'R2 / 30° banked curve',
+  sku: '20020575',
+  family: 'slotforge.carrera-evolution-digital',
+  parameters: { type: 'reference', lengthMm: 300, widthMm: 260, ...(planning ? { planning } : {}) },
+  referenceImage:
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
 });
-test('Reference placement cannot supply missing connectors or change existing lane identities', () => {
-  const fs: typeof import('node:fs') = require('node:fs'),
-    raw = JSON.parse(
-      fs.readFileSync(
+const layoutOf = (d: object, piece: object) => ({
+  format: 'slotforge.layout',
+  version: 1,
+  definitions: [d],
+  pieces: [piece],
+});
+test('Old picture pieces load as the catalogue piece they showed, centred where the picture was', () => {
+  const banked = F.validateDefinition({
+    id: 'carrera:20575',
+    name: 'R2 / 30° banked curve',
+    sku: '20020575',
+    pack: 'Carrera Evolution / Digital',
+    family: 'slotforge.carrera-evolution-digital',
+    status: 'nominal',
+    parameters: {
+      type: 'curve',
+      innerRadiusMm: 400,
+      angleDeg: 30,
+      widthMm: 200,
+      laneCount: 2,
+      laneSpacingMm: 100,
+      detail: 'banked',
+    },
+  });
+  F.useCatalogue(d => (d.family === banked.family && d.sku === banked.sku ? banked : null));
+  try {
+    const placed = { id: 'p1', definitionId: 'reference:test', x: 500, y: 300, angle: 37, flip: false },
+      clean = F.validateLayout(layoutOf(oldPicture(), placed)),
+      d = clean.definitions['reference:test'],
+      p = clean.pieces[0];
+    assert.equal(d.parameters.type, 'curve');
+    assert.equal(d.parameters.innerRadiusMm, 400);
+    assert.equal(d.status, 'nominal');
+    assert.equal(d.geometry.connectors.length, 2);
+    assert.equal(d.geometry.lanePaths.length, 2);
+    assert.equal('referenceImage' in d, false);
+    // The new piece's middle is where the picture's middle was, at the same angle.
+    const b = d.geometry.boundsMm,
+      mid = F.point([b[0] + b[2] / 2, b[1] + b[3] / 2], p),
+      was = F.point([150, 130], placed);
+    assert.ok(Math.hypot(mid[0] - was[0], mid[1] - was[1]) < 1e-6);
+    assert.equal(p.angle, 37);
+    // Saving and loading again keeps it as it is.
+    const again = F.validateLayout(JSON.parse(JSON.stringify({ ...layoutOf(d, p) })));
+    assert.deepEqual(again.pieces[0], p);
+  } finally {
+    F.useCatalogue(null);
+  }
+});
+test('Without a catalogue match, an old picture keeps its planning shape or becomes a trackside item', () => {
+  const placed = { id: 'p1', definitionId: 'reference:test', x: 0, y: 0, angle: 0, flip: false },
+    planned = F.validateLayout(
+      layoutOf(oldPicture({ type: 'straight', widthMm: 200, lengthMm: 345, artworkPaddingMm: 6 }), placed)
+    ).definitions['reference:test'],
+    plain = F.validateLayout(layoutOf(oldPicture(), placed)).definitions['reference:test'];
+  assert.equal(planned.parameters.type, 'straight');
+  assert.equal(planned.parameters.lengthMm, 345);
+  assert.equal(planned.geometry.lanePaths.length, 2);
+  assert.equal(plain.parameters.type, 'scenery');
+  assert.deepEqual(plain.geometry.boundsMm, [0, 0, 300, 260]);
+  assert.deepEqual(plain.geometry.connectors, []);
+});
+test('Trackside items have a footprint but no ends, and leave the lanes of a circuit alone', () => {
+  const raw = JSON.parse(
+      require('node:fs').readFileSync(
         require('node:path').join(__dirname, '../integration/slotforge-timing/v1-fixtures/01-two-lane.slotforge.json'),
         'utf8'
       )
-    );
-  const before = I.prepare(raw),
-    d = ref();
+    ),
+    before = I.prepare(raw),
+    d = F.validateDefinition({
+      id: 'ninco:barrier-red',
+      name: 'Double-rail barrier · red',
+      parameters: { type: 'scenery', lengthMm: 220, widthMm: 12, detail: 'rail', tint: '#d52b32' },
+    }),
+    p = F.pose(d, 100, 100);
+  assert.deepEqual(F.ports(p, { [d.id]: d }), []);
+  assert.deepEqual(d.geometry.boundsMm, [0, 0, 220, 12]);
+  assert.match(F.drawBody(d), /#d52b32/);
   raw.definitions.push(d);
-  raw.pieces.push(F.pose(d));
+  raw.pieces.push(p);
   const after = I.prepare(raw);
   assert.deepEqual(after.track.lanes, before.track.lanes);
   assert.equal(after.preparedGeometry.closed, true);
-  raw.pieces = raw.pieces.filter((p: SF.PlacedPiece) => p.id !== before.pieces[0].id);
-  assert.equal(I.prepare(raw).preparedGeometry.closed, false);
-});
-test('Reference imports reject remote or executable artwork and preserve conflicting images independently', () => {
-  const d = ref();
-  for (const referenceImage of [
-    'https://example.com/x.png',
-    'data:image/svg+xml;base64,PHN2Zz4=',
-    {},
-    'data:image/png;base64,iVBORw0KGgo" onload="alert(1)',
-  ])
-    assert.throws(() => F.validateDefinition({ ...d, referenceImage }));
+  assert.equal(after.integration.contractVersion, '1.0.0-draft.16');
+  assert.throws(() => F.validateDefinition({ ...d, parameters: { ...d.parameters, detail: '<script>' } }));
+  assert.throws(() => F.validateDefinition({ ...d, parameters: { ...d.parameters, label: 'x'.repeat(30) } }));
   assert.throws(() => F.validateDefinition({ ...d, parameters: { ...d.parameters, lengthMm: Infinity } }));
-  const other = F.validateDefinition({ ...d, referenceImage: undefined }),
-    merged = F.mergeDefinitions({ [d.id]: d }, [F.pose(d)], { [d.id]: other });
-  assert.notEqual(merged.pieces[0].definitionId, d.id);
   const legacy = I.prepare({
     format: 'slotforge.layout',
     version: 1,

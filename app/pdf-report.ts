@@ -153,17 +153,14 @@ function create(
   text(
     model.pieces.some(p => model.definitions[p.definitionId].parameters.type === 'freeform')
       ? 'FreeForm circuit / tabletop routing'
-      : s.planning
-        ? s.roads +
+      : s.roads +
           s.planning +
-          ' road pieces (' +
-          s.planning +
-          ' approximate)  /  ' +
+          ' road pieces' +
+          (s.planning ? ' (' + s.planning + ' planning only)' : '') +
+          '  /  ' +
           s.borders +
-          ' borders  /  ' +
-          (s.references - s.planning) +
-          ' other references'
-        : s.roads + ' road pieces  /  ' + s.borders + ' borders  /  ' + s.references + ' references',
+          ' borders' +
+          (s.scenery ? '  /  ' + s.scenery + ' trackside items' : ''),
     margin,
     y,
     8,
@@ -437,13 +434,9 @@ function create(
   const rowHeight = (lines: string[][]) => Math.max(...lines.map(l => l.length)) * 4.2 + 5;
   ensure(24 + rowHeight(rows[0]));
   tableHeading();
-  const notice =
-    (model.routed.sections
-      ? 'Routed quantities count editable design sections, not physical boards. Other quantities count placed pieces, not retail multipacks.'
-      : 'Quantities count placed pieces, not retail multipacks.') +
-    (s.references
-      ? ' Reference pictures have approximate display sizes and unknown lengths; an image may show an assembly.'
-      : '');
+  const notice = model.routed.sections
+    ? 'Routed quantities count editable design sections, not physical boards. Other quantities count placed pieces, not retail multipacks.'
+    : 'Quantities count placed pieces, not retail multipacks.';
   for (const [index, cells] of rows.entries()) {
     const h = rowHeight(cells),
       tail = index === rows.length - 1 ? 6 + wrapped(notice, 8, width).length * 8 * 0.352778 * 1.45 + 3 : 0;

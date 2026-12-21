@@ -5,12 +5,19 @@ const shade = (palette: string[], i: number) =>
   `hsl(${Math.round((i * 137.508 + (palette === curves ? 20 : 195)) % 360)} 38% ${45 + (Math.floor(i / 12) % 3) * 8}%)`;
 /** Whether a piece gets a size colour: a plain plastic straight or curve. */
 function eligible(
-  d: { geometry?: unknown; parameters?: { type?: string; routed?: unknown; laneChange?: unknown } } | null | undefined
+  d:
+    | {
+        geometry?: unknown;
+        parameters?: { type?: string; routed?: unknown; laneChange?: unknown; laneRoutes?: unknown };
+      }
+    | null
+    | undefined
 ): boolean {
   return (
     !!d?.geometry && // a piece with geometry has parameters
     !d.parameters!.routed &&
     !d.parameters!.laneChange &&
+    !d.parameters!.laneRoutes &&
     ['straight', 'curve'].includes(d.parameters!.type!)
   );
 }

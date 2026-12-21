@@ -53,7 +53,7 @@ declare namespace SF {
     type: string;
     /** Every piece has a width (core.ts validateDefinition() checks it). */
     widthMm: number;
-    /** Straights, straight borders and reference pieces. */
+    /** Straights, straight borders and trackside items. */
     lengthMm?: number;
     /** Curves and curve borders. */
     innerRadiusMm?: number;
@@ -61,8 +61,27 @@ declare namespace SF {
     /** Lanes as saved: a count and spacing, or explicit offsets (geometry.ts resolve() turns the first into the second). */
     laneCount?: number;
     laneSpacingMm?: number;
-    /** Every piece with slots once resolved; borders and reference pieces have none. */
+    /** Every piece with slots once resolved; borders and trackside items have none. */
     laneOffsetsMm?: number[];
+    /** Slots that move along a straight or curve (a crossover, a squeeze): per lane, [fraction, offset] knots. */
+    laneRoutes?: number[][][];
+    /** A road without slots (Carrera Hybrid): its one lane is the driving line down the middle. */
+    slotless?: true;
+    /** Adapters: the far end belongs to another track system, of this width. */
+    endFamily?: string;
+    endWidthMm?: number;
+    /** Track pieces of several parts or roads (track-packs/tools/shaped.ts): roads, pit branches, outline. */
+    roads?: import('../track-packs/tools/shaped.ts').ShapedRoadInput[];
+    spurs?: import('../track-packs/tools/shaped.ts').ShapedSpur[];
+    outline?: number[][];
+    /** Straight borders that run out at one end ('in' grows from the start, 'out' shrinks), to narrowMm. */
+    taper?: 'in' | 'out';
+    narrowMm?: number;
+    /** Markings and housings (track-packs/tools/details.ts): a marking, a housing [x, y, w, h], its label, a colour. */
+    detail?: string;
+    box?: number[];
+    label?: string;
+    tint?: string;
     /** Routed wood only: the routing profile. */
     routed?: RoutedProfile;
     /** Flowing routed curves only. */
@@ -75,8 +94,6 @@ declare namespace SF {
     laneChange?: 'left' | 'right' | 'both';
     switchStartMm?: number;
     switchEndMm?: number;
-    /** Reference pieces: the planning artwork they stand for. */
-    planning?: PlanningArtwork;
     /** Plastic track with moved slots (app/plastic-lanes.ts settings()). */
     laneAdjustment?: PlasticLaneAdjustment;
     /** FreeForm circuits: the whole drawn model (app/freeform.ts). */
@@ -98,7 +115,6 @@ declare namespace SF {
     status: string;
     mirror: boolean;
     catalogueFlip?: boolean;
-    referenceImage?: string;
   }
 
   /** How routed wood track is cut (app/routed.ts settings()); all sizes in millimetres. */
@@ -153,9 +169,10 @@ declare namespace SF {
     previewRouting?: string;
     /** Routed and FreeForm pieces: the outline as points, used instead of the template's shape. */
     sampledOutline?: number[][];
-    /** Planning (artwork) pieces: their connectors and outline on the artwork. */
-    planningConnectors?: Connector[];
-    planningOutline?: number[][];
+    /** Pieces with more than one road: which ends each road runs between (default [[0, 1]]). */
+    through?: number[][];
+    /** Pit lane branches: the path from a lane to the branch's own end. */
+    branches?: { id: string; d: string; lengthMm: number; laneIndex: number }[];
     // Many files read per-kind extra fields (FreeForm, routed, elevation); naming them all is a larger change.
     // any: geometry also arrives in saved files and the pack catalogue; the extra fields are not named yet
     [key: string]: any;
@@ -243,14 +260,20 @@ declare namespace SF {
 
   /** A piece end that joins another piece, in the piece's own coordinates. */
   interface Connector {
-    /** 'a' or 'b'; planning connectors have none. */
+    /** 'a', 'b', … */
     id?: string;
     position: Point;
     /** Degrees, pointing away from the piece. */
     outwardAngleDeg: number;
     lanes: ConnectorLane[];
-    /** Planning connectors: the road width at this end. */
+    /** The road width at this end, when it differs from the piece's. */
     widthMm?: number;
+    /** An adapter's far end: the track system it joins. */
+    family?: string;
+    /** How far along the piece the end is, 0 to 1, for its height (ends other than a and b). */
+    along?: number;
+    /** A pit lane branch's own end. */
+    branch?: boolean;
   }
 
   /** Plastic track whose slots spread or squeeze mid-piece (app/plastic-lanes.ts settings()). */
@@ -261,29 +284,6 @@ declare namespace SF {
     spacingMm: number;
     /** Straights always spread from the centre; corners may keep the inner slot. */
     anchor: 'centre' | 'inner';
-  }
-
-  /** The artwork of a planning piece (core.ts validatePlanning): a straight or a curve. */
-  type PlanningArtwork = PlanningStraight | PlanningCurve;
-
-  interface PlanningStraight {
-    type: 'straight';
-    widthMm: number;
-    lengthMm: number;
-    innerRadiusMm?: undefined;
-    angleDeg?: undefined;
-    reflectX: boolean;
-    artworkPaddingMm: number;
-  }
-
-  interface PlanningCurve {
-    type: 'curve';
-    widthMm: number;
-    lengthMm?: undefined;
-    innerRadiusMm: number;
-    angleDeg: number;
-    reflectX: boolean;
-    artworkPaddingMm: number;
   }
 
   /** The power check of a track (app/power.ts analyse()); which fields are set depends on state. */

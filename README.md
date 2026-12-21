@@ -83,24 +83,24 @@ Under **Selection → Group, lock, replace & ramp**, group pieces for editing to
 
 Circuit includes ten manufacturer packs, alongside its routed wood tools and custom pack editor:
 
-| Track system                      | Model scale | Coverage                                                           |
-| --------------------------------- | ----------- | ------------------------------------------------------------------ |
-| Carrera Evolution / Digital       | 1:32 / 1:24 | Core roads and borders, plus selected special pieces               |
-| Scalextric Sport / Digital        | 1:32        | Core roads and borders, plus selected special pieces               |
-| Policar                           | 1:32        | Core roads and borders, plus selected special pieces               |
-| ScaleAuto Pro Track               | 1:32        | Core roads and borders, plus selected special pieces               |
-| Ninco Classic / N-Digital         | 1:32        | Core roads and borders, plus selected special pieces               |
-| SCX Universal / Classic / Advance | 1:32        | Reference artwork and approximate visual planning                  |
-| AFX Racing / Tomy                 | HO / 1:64   | Flat straights and curves, with special-piece references           |
-| Carrera GO!!!                     | 1:43        | Flat straights and R1/R2 curves, with special-piece references     |
-| Carrera Hybrid                    | 1:50        | Approximate visual layouts with snapping, artwork and piece counts |
-| Fleischmann Auto-Rallye           | 1:32        | Historic flat straights and three nested curve families            |
+| Track system                      | Model scale | Coverage                                                       |
+| --------------------------------- | ----------- | -------------------------------------------------------------- |
+| Carrera Evolution / Digital       | 1:32 / 1:24 | Every piece: roads, borders, special track and trackside items |
+| Scalextric Sport / Digital        | 1:32        | Every piece: roads, borders, special track and pit kits        |
+| Policar                           | 1:32        | Every piece, including adapters to Ninco and Fleischmann       |
+| ScaleAuto Pro Track               | 1:32        | Every piece, including the adapter to Carrera                  |
+| Ninco Classic / N-Digital         | 1:32        | Every piece: roads, striped borders, special track, barriers   |
+| SCX Universal / Classic / Advance | 1:32        | Every piece, on an approximate 170 mm road grid                |
+| AFX Racing / Tomy                 | HO / 1:64   | Every piece, banked curves and special track included          |
+| Carrera GO!!!                     | 1:43        | Every piece, crossing and lane changer included                |
+| Carrera Hybrid                    | 1:50        | Every slotless piece; cars follow the middle of the road       |
+| Fleischmann Auto-Rallye           | 1:32        | Every piece, crossing and banked curves included               |
 
 The **Track Packs** page brings built-in catalogues and your own packs together. Search by name or scale, filter by **Built-in** or **My packs**, browse pieces, and choose **Use in builder** without replacing your current layout.
 
 To tidy your own packs, choose **Edit pack**. Use **Delete from pack** on a piece, or select several and choose **Delete selected**. Deletion is saved automatically after confirmation. Existing layouts and saved Track Library designs keep their copies; an empty pack stays available for new pieces.
 
-Coverage varies by piece. Where exact geometry is unavailable, reference artwork and adjustable approximate shapes still let you plan a layout and export its picture and parts list. Unknown slot lengths are not presented as measured values. Carrera Hybrid is slotless, so its visual plans do not provide slot lengths or slot-following animation. The AFX pack covers modern Tomy/AFX, not vintage Aurora A/FX.
+Every piece places, snaps and counts in lap lengths. Where the maker publishes no exact measurements (banked curves, lane changers, crossovers, pit lanes, power bases), the sizes come from the catalogue drawings and the pack's own grid: close enough to plan a layout. Crossovers swap the lanes, so each car drives both and the lap shown is the average. Pit lane entries and exits have an end of their own for the pit lane, which is left out of the lap. Barriers, gantries and other trackside items are drawn from above at their size. Carrera Hybrid is slotless: cars follow the middle of the road. The AFX pack covers modern Tomy/AFX, not vintage Aurora A/FX.
 
 Pack catalogues identify their dimension sources and assumptions. Calculated lengths are nominal planning values; check actual pieces and physical fit before building.
 
@@ -116,7 +116,7 @@ Save the set to the **Track Pack Library**, add more pieces later, or export it 
 
 Select a straight or circular corner, then open **Track tools → Selected piece → Squeeze / Spread lanes**. Set the spacing you want at the middle of the piece and check the live preview. Slots and rails change smoothly, returning to normal at both ends; the road outline, borders and connections stay fixed. Straights adjust around their centre. Corners can keep the innermost lane fixed or adjust around the centre.
 
-Apply the change to just that selected piece, and optionally **save the variant to a custom pack** for reuse. The custom piece editor has the same **Lane spacing** controls. **Reset spacing** restores uniform slots. The tool checks for rails leaving the road, folding or getting too close. It supports roads with two or more lanes, excluding lane changers, reference pictures and borders. Modified catalogue pieces become custom designs.
+Apply the change to just that selected piece, and optionally **save the variant to a custom pack** for reuse. The custom piece editor has the same **Lane spacing** controls. **Reset spacing** restores uniform slots. The tool checks for rails leaving the road, folding or getting too close. It supports roads with two or more lanes, excluding lane changers, crossovers and borders. Modified catalogue pieces become custom designs.
 
 ### Design routed wood tracks
 
@@ -175,7 +175,7 @@ For flat routed layouts, open **SVG / DXF** and choose a panel to export, or dow
 
 Use **Heights & bridges** on track pieces to set start and end surface heights, deck thickness and required headroom. FreeForm provides the same planning through its point controls. Joined ends need matching heights, and crossings need enough clearance for the lower passage.
 
-The editor remains a **2D planning tool**. Lengths and CAD geometry are plan-view values; Circuit does not engineer ramps, check structural supports or provide a 3D simulation. Reference-piece footprints are approximate.
+The editor remains a **2D planning tool**. Lengths and CAD geometry are plan-view values; Circuit does not engineer ramps, check structural supports or provide a 3D simulation. Special pieces without published measurements use approximate footprints.
 
 [Height controls and limitations](app/HEIGHTS-AND-BRIDGES.txt)
 
@@ -211,7 +211,7 @@ The **Import & Export** page separates **Tracks** from **Track Packs**, with a s
 
 **To share an editable track:** choose your current builder track or a saved Track Library entry, then click **Export track JSON**. The `.slotforge.json` file carries the layout and its piece definitions. On another computer, choose **Import track JSON**, open the file, then **Save to Library** to keep a named copy. Importing offers a chance to export the current track before replacing it.
 
-**To share reusable pieces:** choose **Track Packs**, select a pack and click **Export pack JSON**. **Import pack JSON** adds a pack to My packs without replacing the track being built. Built-in pack exports contain supported piece definitions; some reference-only catalogue artwork is excluded.
+**To share reusable pieces:** choose **Track Packs**, select a pack and click **Export pack JSON**. **Import pack JSON** adds a pack to My packs without replacing the track being built. Built-in pack exports contain every piece definition.
 
 | Format          | What you can do with it                                                                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

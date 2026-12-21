@@ -40,10 +40,8 @@ test('New pack catalogue bundles four distinct systems, scales, sources and load
     assert.equal(bundled.modelScale, p.modelScale);
     assert.equal(bundled.trackSystem, p.trackSystem);
     assert.equal(bundled.pieces.length, p.pieces.length);
-    if (p.trackSystem === 'slotless')
-      assert.ok(
-        bundled.pieces.every((d: SF.PieceDefinition & { referenceMirror?: boolean }) => d.referenceMirror === false)
-      );
+    // Hybrid curves are left- or right-handed pieces: never reflected into one another.
+    if (p.trackSystem === 'slotless') assert.ok(bundled.pieces.every((d: SF.PieceDefinition) => d.mirror === false));
     const ids = new Set(p.pieces.map(x => x.id));
     assert.equal(ids.size, p.pieces.length);
     for (const piece of p.pieces) {
@@ -137,17 +135,24 @@ test('Different scale and brand connectors never snap together even if poses coi
   assert.equal(F.compatible(F.ports(ap, defs)[1], F.ports(cp, defs)[0]), false);
   assert.equal(F.snap(cp, [ap], defs, 1000), null);
 });
-test('Hybrid preserves separate handed references and cannot create invented slot routes or lengths', () => {
+test('Hybrid roads are slotless pieces with one driving line, and keep their left and right hands', () => {
   const p = packs[2];
   assert.equal(p.modelScale, '1:50');
   assert.equal(p.defaults.laneSpacingMm, null);
   for (const piece of p.pieces) {
-    assert.equal(piece.geometry, null);
-    assert.equal(piece.capabilities.nominalSnap, false);
-    assert.equal(piece.capabilities.nominalLaneLength, false);
+    assert.equal(piece.geometry.status, 'approximate');
+    assert.equal(piece.capabilities.nominalSnap, true);
+    const d = F.validateDefinition({ id: piece.id, name: piece.name, parameters: piece.geometry.parameters });
+    assert.equal(d.geometry.lanePaths.length, 1, piece.name);
+    assert.equal(d.geometry.connectors.length, 2, piece.name);
     assert.equal(piece.mirror.mode, 'forbidden');
   }
   for (const code of ['C', 'D', 'G', 'H']) assert.ok(p.pieces.some(x => x.id.endsWith(':' + code)));
+  // A left curve turns left: its far end lies above the start (negative y).
+  const end = (code: string) =>
+    F.G.derive(p.pieces.find(x => x.id.endsWith(':' + code))!.geometry.parameters).connectors[1].position[1];
+  assert.ok(end('C') < 0);
+  assert.ok(end('D') > -250);
   const first = fs.readFileSync(path.join(__dirname, '../track-packs/carrera-hybrid/assets/B.svg'), 'utf8');
   assert.match(first, /#2477bb/);
   assert.match(first, /#da4149/);

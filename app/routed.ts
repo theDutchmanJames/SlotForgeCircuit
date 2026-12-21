@@ -142,7 +142,7 @@ function parameters(s: any, shape: any = { type: 'straight', lengthMm: 1000 }): 
 function validateParameters(p: SF.PieceParameters): SF.RoutedProfile {
   const s = settings(p.routed);
   if (p.squeeze !== undefined && p.type !== S.TYPE) throw Error('Squeeze requires a flowing routed section.');
-  if (!['straight', 'curve', S.TYPE].includes(p.type) || p.laneChange)
+  if (!['straight', 'curve', S.TYPE].includes(p.type) || p.laneChange || p.laneRoutes)
     throw Error('Routed sections support straight, circular and flowing through-slots.');
   const expected = parameters(
     s,

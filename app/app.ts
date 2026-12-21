@@ -21,7 +21,6 @@ import * as FreeFormEditor from './freeform-editor.ts';
 import * as FreeFormTools from './freeform-tools.ts';
 import LocalWorkspace from './local-workspace.ts';
 import * as PdfLibrary from './pdf-library.ts';
-import * as PieceGuess from './piece-guess.ts';
 import * as Keymap from './keymap.ts';
 import * as TrackTabs from './track-tabs.ts';
 import * as KeymapUI from './keymap-ui.ts';
@@ -31,7 +30,6 @@ import * as SelectionBar from './selection-bar.ts';
 import * as PieceColours from './piece-colours.ts';
 import * as PlasticLanesUI from './plastic-lanes-ui.ts';
 import * as PowerUI from './power-ui.ts';
-import * as ReferenceArtwork from './reference-artwork.ts';
 import * as RoutedChecks from './routed-checks.ts';
 import * as RoutedEditor from './routed-editor.ts';
 import * as SlotForgeIntegration from './integration.ts';
@@ -48,21 +46,8 @@ import type { FreeformModel } from './freeform.ts';
 type SpaceGuide = NonNullable<ReturnType<typeof Forge.validateSpaceGuide>>;
 /** The saved design the open track came from: its id and revision (design-library.ts source). */
 type LibrarySource = NonNullable<ReturnType<typeof DesignLibrary.source>>;
-/** A reference picture's source: a pack entry or a definition, with its picture and plan (catalogue data). */
-type ReferenceSource = CataloguePiece & { referenceMirror?: boolean; notes?: string[] };
-/** The measured sizes a reference item may carry in the catalogue (each may be missing). */
-type ReferenceDimensions = {
-  widthMm?: number;
-  roadWidthMm?: number;
-  lengthMm?: number;
-  roadLengthMm?: number;
-  innerRadiusMm?: number;
-  angleDeg?: number;
-};
-/** A piece in a pack: a definition, or reference artwork only (no geometry) with its picture and plan. */
+/** A piece in a pack: its definition, and the picture the piece list shows. */
 interface CataloguePiece extends SF.PieceDefinition {
-  referencePlan?: SF.PlanningArtwork | null;
-  referenceDimensions?: ReferenceDimensions | null;
   asset?: string;
 }
 /** A validated curve's parameters (custom-packs.ts curveParameters()): its dimensions are all set. */
@@ -181,7 +166,6 @@ interface SelectDrag {
     CF = CatalogueFolders,
     DL = DesignLibrary,
     XM = TrackExports,
-    RA = ReferenceArtwork,
     G = F.G,
     $ = (id => document.getElementById(id) as HTMLElement) as <K extends string>(id: K) => SF.ById<K>,
     // The element under an event, or its nearest ancestor, matching a selector (the page's own elements).
@@ -203,6 +187,11 @@ interface SelectDrag {
     packs: PackInfo[] = window.TRACK_PACKS;
   for (const pack of packs)
     for (const d of pack.pieces) if (d.parameters) defs[d.id] = { ...d, geometry: G.derive(d.parameters) };
+  // Tracks saved by older versions may hold pictures of pieces; loading them places the real piece.
+  F.useCatalogue(d => {
+    const all = packs.flatMap(p => p.pieces).filter(x => x.family === d.family);
+    return all.find(x => x.sku === d.sku && x.name === d.name) || all.find(x => x.name === d.name) || null;
+  });
   // Track sheet and piece-list tabs (declared early: the first catalogue() runs during start-up).
   const LANE_COLOURS = ['#e5484d', '#3b82f6', '#f5a524', '#30a46c', '#8e4ec6', '#12a594', '#e93d82', '#8d8d8d'],
     TAB_NAMES: Record<string, string> = { 'Digital pieces': 'Digital' };
@@ -254,11 +243,7 @@ interface SelectDrag {
     spaceGuide: SpaceGuide | null = null,
     librarySource: LibrarySource | null = null,
     deleteDesignRevision: string | null = null;
-  const referenceRequests = RA.requestGuard();
-  let referenceChoice: ReferenceSource | null = null,
-    referenceEditingId: string | null = null,
-    referenceQueue = Promise.resolve(),
-    libraryRender = 0,
+  let libraryRender = 0,
     designSaveGeneration = 0,
     designSaveBusy = false,
     deleteDesignId: string | null = null;
@@ -503,7 +488,6 @@ interface SelectDrag {
       color: d.color,
       status: d.status,
       mirror: d.mirror,
-      ...(d.referenceImage ? { referenceImage: d.referenceImage } : {}),
     };
   }
   // withRoutes: include the prepared geometry (the default), which pictures and PDFs need.
@@ -1229,11 +1213,10 @@ interface SelectDrag {
     const roads = items.filter(p => defOf(p).geometry.lanePaths.length && !defOf(p).parameters.foldOverride),
       length = roads.reduce((sum, p) => sum + defOf(p).geometry.centrelineLengthMm!, 0); // set for every piece with lanes
     return {
-      planning: items.filter(p => !!defOf(p).parameters.planning || defOf(p).parameters.foldOverride).length,
+      planning: items.filter(p => defOf(p).parameters.foldOverride).length,
       roads: roads.length,
       borders: items.filter(p => defOf(p).parameters.type.endsWith('border')).length,
-      references: items.filter(p => defOf(p).parameters.type === 'reference' || defOf(p).parameters.foldOverride)
-        .length,
+      scenery: items.filter(p => defOf(p).parameters.type === 'scenery').length,
       length,
       bounds: F.bounds(items, defs),
     };
@@ -1252,7 +1235,7 @@ interface SelectDrag {
         ? 'Road pieces · includes estimates'
         : 'Road pieces';
     $('border-total').textContent = String(s.borders);
-    $('reference-total').textContent = String(s.references - s.planning);
+    $('scenery-total').textContent = String(s.scenery);
     $('length-total').classList.toggle('unknown-length', !!s.planning);
     $('length-total').textContent = invalidFreeform
       ? 'Not calculated'
@@ -1270,15 +1253,15 @@ interface SelectDrag {
       for (const [r, i] of network.routes.map((r, i) => [r, i] as const)) {
         const row = document.createElement('div');
         row.className = 'lane-row';
-        row.innerHTML = `<span><i class="lane-dot"></i>${E(integrationState.routeLabels[r.id] || 'Lane ' + (i + 1))}</span><strong>${meters(r.lengthMm)}</strong>`;
+        row.innerHTML = `<span><i class="lane-dot"></i>${E(integrationState.routeLabels[r.id] || 'Lane ' + (i + 1))}</span><strong>${meters(r.lengthMm / (r.laps || 1))}</strong>`;
+        if (r.laps)
+          row.title = `The lanes cross over, so each car drives every lane: ${r.laps} laps make ${meters(r.lengthMm)}.`;
         $('lane-lengths').append(row);
       }
     else {
       const p = document.createElement('p');
       p.className = 'fine';
-      p.textContent = s.planning
-        ? 'Visual planning uses approximate connection points. Guide slots and lap lengths are not calculated for these pieces.'
-        : 'Per-lane circuit lengths appear when the track is connected into one loop.';
+      p.textContent = 'Per-lane circuit lengths appear when the track is connected into one loop.';
       $('lane-lengths').append(p);
     }
     // Pit Board facts: the track at a glance under its name, always in view. Hovering shows each lane.
@@ -1297,7 +1280,10 @@ interface SelectDrag {
         : 'No pieces yet';
       $('track-facts').title = network.closed
         ? network.routes
-            .map((r, i) => `${integrationState.routeLabels[r.id] || 'Lane ' + (i + 1)}: ${meters(r.lengthMm)}`)
+            .map(
+              (r, i) =>
+                `${integrationState.routeLabels[r.id] || 'Lane ' + (i + 1)}: ${meters(r.lengthMm / (r.laps || 1))}`
+            )
             .join('\n')
         : '';
     }
@@ -1320,7 +1306,7 @@ interface SelectDrag {
         if (document.activeElement !== $(id)) $(id).value = String(Number(p[k].toFixed(2)));
       const q = d.parameters;
       $('selection-details').textContent =
-        `${q.foldOverride ? 'Planning-only fold override' : q.planning ? 'Visual planning · approximate magnetic ends' : q.type === 'reference' ? 'Reference picture · approximate display size' : d.status === 'user-defined' ? 'User-defined' : 'Nominal'} · ${q.type === 'reference' ? q.lengthMm + ' × ' + q.widthMm + ' mm display box' : q.widthMm + ' mm wide'}${q.laneCount ? ' · ' + q.laneCount + ' lanes' : ''}${q.laneSpacingMm ? ' · ' + q.laneSpacingMm + ' mm slot spacing' : ''}${p.flip ? ' · reflected' : ''}${q.laneChange ? ' · lane changer · straight-through preview' : ''}`;
+        `${q.foldOverride ? 'Planning-only fold override' : d.status === 'user-defined' ? 'User-defined' : 'Nominal'} · ${q.type === 'scenery' ? q.lengthMm + ' × ' + q.widthMm + ' mm' : q.widthMm + ' mm wide'}${q.laneCount ? ' · ' + q.laneCount + ' lanes' : ''}${q.laneSpacingMm ? ' · ' + q.laneSpacingMm + ' mm slot spacing' : ''}${p.flip ? ' · reflected' : ''}${q.laneChange ? ' · lane changer · straight-through preview' : ''}`;
       $('mirror').disabled = group.some(p => !defOf(p).mirror);
       if (group.length > 1) {
         $('selection-name').textContent = group.length + ' pieces selected';
@@ -1331,8 +1317,7 @@ interface SelectDrag {
         ['straight', 'curve'].includes(defOf(p).parameters.type)
       );
       (document.querySelector('.position-grid') as HTMLElement).hidden = group.length > 1;
-      $('custom-from').hidden = group.length > 1;
-      $('reference-resize').hidden = group.length > 1 || d.parameters.type !== 'reference';
+      $('custom-from').hidden = group.length > 1 || !formEditable(d.parameters);
     }
     const locked = group.some(p => p.locked);
     $('selection-badge').textContent = group.length ? group.length + ' selected' + (locked ? ' · Locked' : '') : 'None';
@@ -1349,15 +1334,7 @@ interface SelectDrag {
       const name = document.createElement('span');
       name.textContent = d.name;
       const code = document.createElement('small');
-      code.textContent =
-        (d.sku || d.pack) +
-        (d.parameters.foldOverride
-          ? ' · Planning-only fold override'
-          : d.parameters.planning
-            ? ' · Visual estimate'
-            : d.parameters.type === 'reference'
-              ? ' · Reference'
-              : '');
+      code.textContent = (d.sku || d.pack) + (d.parameters.foldOverride ? ' · Planning-only fold override' : '');
       name.append(code);
       const n = document.createElement('b');
       n.textContent = count as unknown as string; // the DOM turns the number into text
@@ -1393,14 +1370,9 @@ interface SelectDrag {
             message: 'Power taps look at one loop at a time. Put each loop in a tab of its own to check them.',
           }
         : F.Power.analyse(network, items, defs, power);
-    const visual = items.some(p => defOf(p).parameters.planning || defOf(p).parameters.foldOverride),
+    const visual = items.some(p => defOf(p).parameters.foldOverride),
       known = items.some(p => defOf(p).geometry.lanePaths.length),
-      visualEnds = visual
-        ? F.connections(
-            items.filter(p => defOf(p).parameters.planning),
-            defs
-          ).open.length
-        : 0;
+      visualEnds = 0;
     $('connection-state').textContent = items.some(p => defOf(p).parameters.foldOverride)
       ? 'Planning-only fold override'
       : visual && !known
@@ -1455,10 +1427,14 @@ interface SelectDrag {
         box.append(p);
       };
       if (!network.closed || !network.routes.length) return note('Close the circuit to see lap times.');
-      const laps = network.routes.map((r, i) => ({
-        label: integrationState.routeLabels?.[r.id] || 'Lane ' + (i + 1),
-        lap: F.lapTime(I.travelPlan(r, profile, timingOffset(r.id), integrationState.direction), r.lengthMm),
-      }));
+      const laps = network.routes.map((r, i) => {
+        // Where the lanes cross over, a route is several laps long; show one lap's time.
+        const all = F.lapTime(I.travelPlan(r, profile, timingOffset(r.id), integrationState.direction), r.lengthMm);
+        return {
+          label: integrationState.routeLabels?.[r.id] || 'Lane ' + (i + 1),
+          lap: all && { ...all, seconds: all.seconds / (r.laps || 1) },
+        };
+      });
       if (laps.some(l => !l.lap)) return note('Lap times are not available for this layout.');
       // Every lap is set from here on (checked just above).
       const fastest = Math.min(...laps.map(l => l.lap!.seconds));
@@ -1499,7 +1475,8 @@ interface SelectDrag {
     note.textContent = '';
     note.className = 'ts-note';
     if (network.closed && network.routes.length) {
-      const lengths = network.routes.map(r => r.lengthMm),
+      const lap = (r: (typeof network.routes)[number]) => r.lengthMm / (r.laps || 1),
+        lengths = network.routes.map(lap),
         longest = Math.max(...lengths),
         shortest = Math.min(...lengths);
       network.routes.forEach((r, i) => {
@@ -1511,10 +1488,11 @@ interface SelectDrag {
         row.className = 'ts-lane';
         name.textContent = integrationState.routeLabels[r.id] || 'Lane ' + (i + 1);
         bar.className = 'ts-bar';
-        fill.style.width = ((r.lengthMm / longest) * 100).toFixed(1) + '%';
+        fill.style.width = ((lap(r) / longest) * 100).toFixed(1) + '%';
         fill.style.background = LANE_COLOURS[i % LANE_COLOURS.length];
         bar.append(fill);
-        value.textContent = meters(r.lengthMm);
+        value.textContent = meters(lap(r));
+        if (r.laps) row.title = `The lanes cross over: each car drives every lane, ${r.laps} laps in all.`;
         row.append(name, bar, value);
         lanes.append(row);
       });
@@ -1687,7 +1665,7 @@ interface SelectDrag {
     mark.id = 'pack-card-mark';
     $('pack-card-mark').replaceWith(mark);
     $('pack-card-name').textContent = p.name;
-    const n = p.pieces.filter(d => d.geometry || d.referencePlan).length;
+    const n = p.pieces.length;
     $('pack-card-facts').textContent = [
       p.id === F.Routed.ID
         ? 'Routed wood'
@@ -1729,13 +1707,7 @@ interface SelectDrag {
     }
   }
   function updateFilterBadge() {
-    const n = [
-        $('buildable').checked,
-        $('search-all').checked,
-        $('mirror-new').checked,
-        colourByPiece,
-        catalogueAll,
-      ].filter(Boolean).length,
+    const n = [$('search-all').checked, $('mirror-new').checked, colourByPiece, catalogueAll].filter(Boolean).length,
       badge = $('catalogue-filter-count');
     badge.textContent = String(n);
     badge.hidden = !n;
@@ -1878,10 +1850,10 @@ interface SelectDrag {
     const text = [
       p.modelScale ? 'Model scale ' + p.modelScale : '',
       p.trackSystem === 'slotless'
-        ? 'Slotless · approximate visual planning'
+        ? 'Slotless · cars follow the middle of the road'
         : nominal
           ? 'Physical sizes in mm · nominal geometry'
-          : 'Reference artwork only',
+          : '',
       p.id === 'slotforge.fleischmann-auto-rallye'
         ? '90 mm slot spacing assumed'
         : p.id === 'slotforge.afx-racing'
@@ -1928,12 +1900,7 @@ interface SelectDrag {
         }
         add(routedCatalogueDefinition(d), CP.preferredFlip(d, mirrorNew));
       } else add(d);
-    } else if (d.referencePlan) {
-      const intendedDesign = integrationState.designId;
-      referenceQueue = referenceQueue.then(() =>
-        integrationState.designId === intendedDesign ? placeReference(d, { automatic: true }) : undefined
-      );
-    } else openReference(d);
+    }
     rememberPiece(pack.id, d.id);
     if (!$('search').value.trim()) catalogue();
   }
@@ -1960,10 +1927,8 @@ interface SelectDrag {
     renderPackCard();
     updateFilterBadge();
     const pack = allPacks().find(p => p.id === $('pack').value) || packs[0],
-      query = $('search').value.trim().toLowerCase(),
-      only = $('buildable').checked;
-    const matches = (d: CataloguePiece) =>
-      (!only || d.geometry || d.referencePlan) && (!query || (d.name + ' ' + d.sku).toLowerCase().includes(query));
+      query = $('search').value.trim().toLowerCase();
+    const matches = (d: CataloguePiece) => !query || (d.name + ' ' + d.sku).toLowerCase().includes(query);
     const list = pack.pieces.filter(matches);
     // All packs: the search looks through every pack (not the routed templates), one folder per pack.
     const everywhere = query && $('search-all').checked;
@@ -2016,19 +1981,13 @@ interface SelectDrag {
       if (!folder.pieces.length) {
         const empty = document.createElement('p');
         empty.className = 'fine';
-        empty.textContent = only
-          ? 'No buildable pieces here. Turn off Buildable only to see reference items.'
-          : 'No pieces in this folder.';
+        empty.textContent = 'No pieces in this folder.';
         contents.append(empty);
       }
       for (const d of folder.pieces) {
         const button = document.createElement('button');
         button.className = 'piece-card';
-        button.title = d.geometry
-          ? 'Add ' + d.name
-          : d.referencePlan
-            ? 'Add visual planning piece · approximate'
-            : 'Plan with reference artwork';
+        button.title = 'Add ' + d.name;
         button.append(pieceThumb(d));
         const words = document.createElement('span'),
           name = document.createElement('strong'),
@@ -2036,16 +1995,11 @@ interface SelectDrag {
         name.textContent = d.name;
         small.textContent =
           (d.sku ? d.sku + ' · ' : '') +
-          (d.geometry
-            ? d.parameters.foldOverride
-              ? 'Planning-only fold override'
-              : d.status === 'user-defined'
-                ? 'Your dimensions'
-                : 'Nominal'
-            : d.referencePlan
-              ? 'Visual planning · approximate'
-              : 'Reference · planning options');
-        if (!d.geometry) small.className = 'reference';
+          (d.parameters.foldOverride
+            ? 'Planning-only fold override'
+            : d.status === 'user-defined'
+              ? 'Your dimensions'
+              : 'Nominal');
         const left = document.createElement('span');
         left.className = 'piece-left';
         left.dataset.key = DesignTools.inventoryKey(d);
@@ -2079,9 +2033,7 @@ interface SelectDrag {
       n.className = 'no-results';
       n.textContent = customLibrary.packs.some(p => p.id === $('pack').value)
         ? 'This pack is empty. Choose ＋ beside the pack to add its first piece.'
-        : only
-          ? 'No buildable pieces match. Turn off “Buildable only” to see reference artwork.'
-          : 'No matching pieces.';
+        : 'No matching pieces.';
       $('catalogue').append(n);
     }
     updatePiecesLeft();
@@ -2137,181 +2089,6 @@ interface SelectDrag {
         text = QuickPieces.leftText(have, used[s.dataset.key!] || 0);
       s.textContent = text ? ' · ' + text : '';
       s.classList.toggle('short', !!have && (used[s.dataset.key!] || 0) > have);
-    }
-  }
-  function openReference(source: ReferenceSource, piece: SF.PlacedPiece | null = null) {
-    referenceRequests.cancel();
-    const preset = source.parameters
-      ? packs
-          .flatMap(p => p.pieces)
-          .find(d => d.family === source.family && d.sku === source.sku && d.name === source.name)
-      : null;
-    if (!source.referencePlan && preset?.referencePlan) source = { ...source, referencePlan: preset.referencePlan };
-    referenceChoice = source;
-    referenceEditingId = piece?.id || null;
-    const q = source.parameters?.planning || source.referencePlan,
-      display = source.parameters || {},
-      measure = source.referenceDimensions || {};
-    $('reference-name').textContent = source.name;
-    const preview = $('reference-image'),
-      imageSource = source.referenceImage || source.asset;
-    preview.onload = null;
-    preview.hidden = !imageSource;
-    if (imageSource) preview.src = imageSource;
-    else preview.removeAttribute('src');
-    $('reference-notes').textContent = (source.notes || []).join(' ');
-    $('reference-error').textContent = '';
-    $('reference-place').disabled = false;
-    $('reference-place').textContent = piece ? 'Apply planning settings' : 'Place in layout';
-    // The inputs below are given numbers; the DOM turns them into text.
-    $('reference-width').value = (display.lengthMm || 350) as unknown as string;
-    $('reference-height').value = (display.widthMm || 200) as unknown as string;
-    $('reference-snap').checked =
-      !!q ||
-      (!source.parameters &&
-        /straight|curve|chicane|crossover|narrow/i.test(source.name) &&
-        !/support|guardrail|pillar|controller/i.test(source.name));
-    $('reference-shape').value = q?.type || (/curve|bend|hairpin/i.test(source.name) ? 'curve' : 'straight');
-    $('reference-road-width').value = (q?.widthMm ||
-      measure.widthMm ||
-      measure.roadWidthMm ||
-      200) as unknown as string;
-    $('reference-length').value = (q?.lengthMm ||
-      measure.lengthMm ||
-      measure.roadLengthMm ||
-      display.lengthMm ||
-      350) as unknown as string;
-    $('reference-radius').value = (q?.innerRadiusMm || measure.innerRadiusMm || 300) as unknown as string;
-    $('reference-angle').value = (q?.angleDeg || measure.angleDeg || 45) as unknown as string;
-    $('reference-image').onload = () => {
-      const image = $('reference-image');
-      if (!display.lengthMm && image.naturalWidth && image.naturalHeight)
-        $('reference-height').value = String(+((350 * image.naturalHeight) / image.naturalWidth).toFixed(1));
-    };
-    updateReferenceForm();
-    $('reference-dialog').showModal();
-  }
-  function updateReferenceForm() {
-    const active = $('reference-snap').checked,
-      curve = $('reference-shape').value === 'curve';
-    $('reference-display-fields').hidden = active;
-    $('reference-planning-fields').hidden = !active;
-    $('reference-length-field').hidden = curve;
-    $('reference-radius-field').hidden = !curve;
-    $('reference-angle-field').hidden = !curve;
-  }
-  function referenceFormPlan(source: ReferenceSource) {
-    if (!$('reference-snap').checked) return null;
-    const previous = source.parameters?.planning || source.referencePlan;
-    return F.validatePlanning({
-      type: $('reference-shape').value,
-      widthMm: Number($('reference-road-width').value),
-      lengthMm: Number($('reference-length').value),
-      innerRadiusMm: Number($('reference-radius').value),
-      angleDeg: Number($('reference-angle').value),
-      reflectX: previous?.reflectX || false,
-      artworkPaddingMm: previous?.artworkPaddingMm || 0,
-    });
-  }
-  function referenceCanvas(image: HTMLImageElement) {
-    const canvas = document.createElement('canvas'),
-      ratio = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
-    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height); // a new canvas always has one
-    return canvas;
-  }
-  const referenceImageAdapter = {
-    load: async (source: string) => {
-      const image = new Image();
-      image.src = source;
-      await image.decode();
-      return image;
-    },
-    capture: (image: HTMLImageElement) => referenceCanvas(image).toDataURL('image/png'),
-    pixels: (image: HTMLImageElement) => {
-      const canvas = referenceCanvas(image);
-      return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
-    },
-    encode: (image: { width: number; height: number; data: ArrayLike<number> }) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const ctx = canvas.getContext('2d')!,
-        pixels = ctx.createImageData(image.width, image.height);
-      pixels.data.set(image.data);
-      ctx.putImageData(pixels, 0, 0);
-      return canvas.toDataURL('image/png');
-    },
-  };
-  async function placeReference(source: ReferenceSource | null = referenceChoice, { automatic = false } = {}) {
-    if (!source) return;
-    const editingId = automatic ? null : referenceEditingId,
-      designId = integrationState.designId,
-      button = $('reference-place'),
-      token = automatic ? null : referenceRequests.begin();
-    const active = () =>
-      integrationState.designId === designId &&
-      (automatic || (referenceRequests.current(token) && $('reference-dialog').open));
-    if (!automatic) button.disabled = true;
-    try {
-      const planning = automatic ? F.validatePlanning(source.referencePlan) : referenceFormPlan(source),
-        size = planning
-          ? F.planningSize(planning)
-          : { lengthMm: Number($('reference-width').value), widthMm: Number($('reference-height').value) },
-        mirror = source.parameters ? source.mirror : source.referenceMirror;
-      let d = F.validateDefinition({
-        id: 'reference:' + F.uid(),
-        name: source.name,
-        sku: source.sku,
-        pack: source.pack,
-        family: source.family,
-        color: source.color,
-        parameters: { type: 'reference', ...size, ...(planning ? { planning } : {}) },
-        mirror: mirror !== false,
-      });
-      const referenceImage = await RA.prepare(source, planning, referenceImageAdapter, active);
-      if (!active()) return;
-      d = F.validateDefinition({ ...d, ...(referenceImage ? { referenceImage } : {}) });
-      d =
-        Object.values(defs).find(
-          existing =>
-            existing.parameters.type === 'reference' &&
-            existing.name === d.name &&
-            existing.sku === d.sku &&
-            existing.family === d.family &&
-            existing.pack === d.pack &&
-            existing.mirror === d.mirror &&
-            I.canonical(existing.parameters) === I.canonical(d.parameters) &&
-            existing.referenceImage === d.referenceImage
-        ) || d;
-      if (editingId) {
-        const placed = items.find(p => p.id === editingId);
-        if (!placed) throw Error('This piece was removed.');
-        if (placed.locked) throw Error('Unlock this piece before editing it.');
-        checkpoint();
-        defs[d.id] = d;
-        placed.definitionId = d.id;
-        stop();
-        refresh();
-      } else {
-        defs[d.id] = d;
-        add(d);
-      }
-      if (!automatic) $('reference-dialog').close();
-      say(
-        planning
-          ? 'Visual planning piece ' +
-              (editingId ? 'updated.' : 'added.') +
-              ' Approximate ends snap; PDF includes its quantity. Slot lengths are not calculated.'
-          : 'Reference picture placed. Edit its planning settings to enable approximate snapping.'
-      );
-    } catch (e) {
-      if (!active()) return;
-      if (!automatic) $('reference-error').textContent = (e as Error).message;
-      say('Could not place reference: ' + (e as Error).message, true);
-    } finally {
-      if (!automatic && referenceRequests.current(token) && $('reference-dialog').open) button.disabled = false;
     }
   }
   function selectionLocked() {
@@ -2593,7 +2370,7 @@ interface SelectDrag {
       if (!list.length) {
         const p = document.createElement('p');
         p.className = 'fine';
-        p.textContent = `${pack.name} has reference artwork only, so it has no ready-made layouts. Choose another pack.`;
+        p.textContent = `${pack.name} has no ready-made layouts yet. Choose another pack.`;
         grid.append(p);
       }
       for (const template of list) {
@@ -2980,25 +2757,16 @@ interface SelectDrag {
       $('create-piece').disabled = true;
     }
   }
-  /** The catalogue entry a piece came from (a placed picture keeps its name, code and connectors), with its pack. */
-  function catalogueSource(d: SF.PieceDefinition): { source: CataloguePiece; pack: PackInfo | undefined } {
-    for (const p of allPacks()) {
-      const x = p.pieces.find(
-        x => x.id === d.id || (!!d.sku && x.sku === d.sku && x.family === d.family && x.name === d.name)
-      );
-      if (x) return { source: x, pack: p };
-    }
-    return { source: d as CataloguePiece, pack: undefined };
+  /** Whether the piece form can describe a piece: plain straights, curves, lane changers and borders. */
+  function formEditable(p: SF.PieceParameters | undefined): boolean {
+    return (
+      !!p &&
+      ['straight', 'curve', 'straight-border', 'curve-border'].includes(p.type) &&
+      !['laneRoutes', 'taper', 'endFamily', 'slotless', 'box'].some(k => p[k] !== undefined)
+    );
   }
   function openCustom(from?: SF.PieceDefinition, edit = false) {
     customEditId = edit && from ? from.id : null;
-    // A piece with only a picture starts from a guess; the user measures theirs and adjusts it.
-    const guessed = !!from && (!from.parameters || from.parameters.type === 'reference');
-    if (from && guessed) {
-      const { source, pack } = catalogueSource(from);
-      from = { ...from, parameters: PieceGuess.startingShape(source, pack?.pieces || []).parameters };
-    }
-    $('custom-guess').hidden = !guessed;
     customSku = from?.sku;
     customSlotOffsets = from?.parameters.laneOffsetsMm ? [...from.parameters.laneOffsetsMm] : null;
     customToBuilder = document.body.dataset.section === 'builder';
@@ -3284,7 +3052,7 @@ interface SelectDrag {
       count +
       ' ' +
       (count === 1 ? 'piece definition will be exported.' : 'piece definitions will be exported together.') +
-      (excluded ? ' ' + excluded + ' reference-only items have no parametric geometry and are excluded.' : '');
+      (excluded ? ' ' + excluded + ' items without dimensions are left out.' : '');
     $(button).disabled = !count;
   }
   function downloadPack(id: string) {
@@ -3957,8 +3725,6 @@ interface SelectDrag {
   };
   $('mirror-new').onchange = () => rememberMirror($('mirror-new').checked);
   $('pack').onchange = () => {
-    const chosen = allPacks().find(p => p.id === $('pack').value);
-    if (chosen && !chosen.pieces.some(d => d.geometry || d.referencePlan)) $('buildable').checked = false;
     if (customLibrary.packs.some(p => p.id === $('pack').value)) {
       customLibrary.activePackId = $('pack').value;
       persistCustom();
@@ -3966,7 +3732,6 @@ interface SelectDrag {
     catalogue();
   };
   $('search').oninput = catalogue;
-  $('buildable').onchange = catalogue;
   $('catalogue-all').checked = catalogueAll;
   $('catalogue-all').onchange = () => {
     catalogueAll = $('catalogue-all').checked;
@@ -4505,7 +4270,6 @@ interface SelectDrag {
   function useInBuilder(p: PackInfo) {
     $('pack').value = p.id;
     $('search').value = '';
-    if (!p.pieces.some(d => d.geometry || d.referencePlan)) $('buildable').checked = false;
     catalogue();
     location.hash = 'builder';
     routeSection();
@@ -4516,7 +4280,8 @@ interface SelectDrag {
     if (d.parameters?.foldOverride) return 'Planning fold';
     if (d.parameters?.laneChange) return 'Lane changer';
     if (t.endsWith('border')) return 'Border';
-    if (t === 'reference' || !d.geometry) return 'Reference';
+    if (t === 'scenery') return 'Trackside';
+    if (t === 'track') return 'Special track';
     if (t === 'routed-spline' || d.parameters?.routed) return 'Routed section';
     return t ? t[0].toUpperCase() + t.slice(1) : 'Piece';
   }
@@ -4547,15 +4312,7 @@ interface SelectDrag {
     return facts;
   }
   function wbDrawing(d: CataloguePiece) {
-    if (!d.geometry) {
-      if (d.asset || d.referenceImage) {
-        const img = wbEl('img', 'wb-reference');
-        img.src = d.asset || d.referenceImage!; // one of them is set (checked above)
-        img.alt = d.name;
-        return img;
-      }
-      return wbEl('p', 'wb-message', 'This reference item has no drawing.');
-    }
+    if (!d.geometry) return wbEl('p', 'wb-message', 'This piece has no drawing.');
     const b = paletteBounds(d),
       pad = Math.max(b[2], b[3]) * 0.16 + 20,
       text = Math.max(b[2], b[3]) * 0.045 + 6,
@@ -4657,7 +4414,7 @@ interface SelectDrag {
       actions.append(button('Open the gallery', () => window.open(p.gallery, '_blank'), 'btn quiet'));
     const exportButton = button('Export pack', () => downloadPack(p.id));
     exportButton.disabled = !shareable;
-    if (!shareable) exportButton.title = 'This pack has reference artwork only, so there is nothing to share.';
+    if (!shareable) exportButton.title = 'This pack has no pieces to share yet.';
     actions.append(exportButton);
     const use = button($('pack').value === p.id ? 'In the builder' : 'Build with this pack', () => useInBuilder(p));
     use.disabled = !p.pieces.length;
@@ -4734,13 +4491,7 @@ interface SelectDrag {
     head.append(
       wbEl('span', 'wb-tag', wbKind(d) + (d.sku ? ' · ' + d.sku : '')),
       wbEl('h2', '', d.name),
-      wbEl(
-        'p',
-        'wb-ins-sub',
-        p.name +
-          ' · ' +
-          (d.status === 'user-defined' ? 'your measurements' : d.geometry ? 'nominal' : 'reference, approximate')
-      )
+      wbEl('p', 'wb-ins-sub', p.name + ' · ' + (d.status === 'user-defined' ? 'your measurements' : 'nominal'))
     );
     const facts = wbEl('div', 'wb-facts');
     facts.dataset.units = 'raw';
@@ -4771,9 +4522,7 @@ interface SelectDrag {
       'wb-note',
       own
         ? 'Your piece. Edit measurements changes it, and pieces on the current track follow. Copy & adjust makes a new version.'
-        : !d.parameters || d.parameters.type === 'reference'
-          ? 'Only a picture of this piece is known. Copy it into your pack to give it your own measurements.'
-          : 'Built-in pieces keep their measurements. To change one, copy it into one of your packs.'
+        : 'Built-in pieces keep their measurements. To change one, copy it into one of your packs.'
     );
     const button = (label: string, cls: string, run: () => unknown) => {
       const b = wbEl('button', cls, label);
@@ -4800,7 +4549,8 @@ interface SelectDrag {
           openCustom(d, true);
         })
       );
-    tools.append(copy);
+    // Special track and trackside items have shapes the piece form cannot describe.
+    if (d.parameters?.routed || formEditable(d.parameters)) tools.append(copy);
     if (own) {
       const remove = button('Delete from pack', 'btn quiet danger', () => {
         customLibrary.activePackId = p.id;
@@ -5961,7 +5711,7 @@ interface SelectDrag {
     $('shop-meta').textContent =
       pieces.length +
       (pieces.length === 1 ? ' piece' : ' pieces') +
-      (excluded ? ' · ' + excluded + ' reference-only items are left out' : '');
+      (excluded ? ' · ' + excluded + ' items without dimensions are left out' : '');
     return pieces.length ? box : shopMessage('This pack has no pieces to share yet.');
   }
   async function shopBackupPreview(stage: HTMLElement) {
@@ -6511,17 +6261,6 @@ interface SelectDrag {
       location.hash = a.dataset.section || 'builder';
     };
   });
-  $('reference-dialog').addEventListener('cancel', () => referenceRequests.cancel());
-  $('reference-dialog').addEventListener('close', () => {
-    if (!$('reference-dialog').open) referenceRequests.cancel();
-  });
-  $('reference-place').onclick = () => placeReference();
-  $('reference-snap').onchange = updateReferenceForm;
-  $('reference-shape').onchange = updateReferenceForm;
-  $('reference-resize').onclick = () => {
-    const p = current();
-    if (p && defOf(p).parameters.type === 'reference') openReference(defOf(p), p);
-  };
   // Track Packs workbench: pick a pack, pick a piece; ＋ New piece edits in place.
   $('wb-packs').onclick = e => {
     const b = nearest(e, '[data-pack]');

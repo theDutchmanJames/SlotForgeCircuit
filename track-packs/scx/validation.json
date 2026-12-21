@@ -6,7 +6,7 @@
       "result": "passed"
     },
     {
-      "name": "Unverified drawings cannot enter snapping, border-fit or lane-length calculations",
+      "name": "Every piece has approximate dimensions on the drawing grid, never claiming an exact fit",
       "result": "passed"
     },
     {
@@ -26,7 +26,7 @@
       "result": "passed"
     },
     {
-      "name": "Provisional R4 artwork and elevation views cannot masquerade as measured footprints",
+      "name": "Provisional R4 appearance stays noted, and trackside devices are drawn from above",
       "result": "passed"
     },
     {

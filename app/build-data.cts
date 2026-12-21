@@ -36,11 +36,8 @@ const packs = catalogue.packs.map((ref: { name: string; path: string; gallery: s
       pack: ref.name,
       color,
       status: 'nominal',
-      referenceMirror: ['reorient-same-piece', 'reorient-accessory'].includes(d.mirror?.mode),
-      mirror: !!d.geometry && ['reorient-same-piece', 'reorient-accessory'].includes(d.mirror?.mode),
+      mirror: ['reorient-same-piece', 'reorient-accessory'].includes(d.mirror?.mode),
       notes: d.notes || [],
-      referencePlan: d.referencePlan || null,
-      referenceDimensions: d.publishedDimensions || null,
       sources: p.sources,
     })),
   };

@@ -1,0 +1,717 @@
+// Dimensions for the pieces whose exact measurements were never published: special track, borders,
+// power bases and trackside items. Each is an approximation from the catalogue drawing, the published
+// lengths and the pack's own grid, so these pieces place, snap and measure like every other piece.
+// design-gallery.cts applies them to the packs when they are built.
+
+import * as G from './geometry.ts';
+import type { Artwork, PackPiece } from './pack-types.d.ts';
+type P = SF.PieceParameters;
+/** A two-lane road's slot offsets from its left edge. */
+const offsets = (w: number, sp: number) => [(w - sp) / 2, (w + sp) / 2];
+const lanes = (w: number, sp: number) => ({ laneCount: 2, laneSpacingMm: sp, widthMm: w });
+const straight = (L: number, w: number, sp: number, extra: Partial<P> = {}): P => ({
+  type: 'straight',
+  lengthMm: L,
+  ...lanes(w, sp),
+  ...extra,
+});
+const curve = (r: number, a: number, w: number, sp: number, extra: Partial<P> = {}): P => ({
+  type: 'curve',
+  innerRadiusMm: r,
+  angleDeg: a,
+  ...lanes(w, sp),
+  ...extra,
+});
+/** Slots that swap sides along the piece. */
+const crossover = (L: number, w: number, sp: number, extra: Partial<P> = {}): P => {
+  const [a, b] = offsets(w, sp);
+  return straight(L, w, sp, {
+    laneRoutes: [
+      [
+        [0, a],
+        [1, b],
+      ],
+      [
+        [0, b],
+        [1, a],
+      ],
+    ],
+    ...extra,
+  });
+};
+/** Slots drawn together in the middle of the piece and apart again (a squeeze or chicane). */
+const pinch = (base: P, narrow: number): P => {
+  const w = base.widthMm,
+    [a, b] = offsets(w, base.laneSpacingMm!),
+    c = w / 2;
+  return {
+    ...base,
+    laneRoutes: [
+      [
+        [0, a],
+        [0.3, c - narrow / 2],
+        [0.7, c - narrow / 2],
+        [1, a],
+      ],
+      [
+        [0, b],
+        [0.3, c + narrow / 2],
+        [0.7, c + narrow / 2],
+        [1, b],
+      ],
+    ],
+  };
+};
+/** Slots that run from the usual spacing at the start to `narrow` at the end (or the other way). */
+const narrowing = (L: number, w: number, sp: number, narrow: number, out = false, extra: Partial<P> = {}): P => {
+  const [a, b] = offsets(w, sp),
+    c = w / 2,
+    n = [c - narrow / 2, c + narrow / 2];
+  return straight(L, w, out ? narrow : sp, {
+    laneRoutes: [
+      [
+        [0, out ? n[0] : a],
+        [1, out ? a : n[0]],
+      ],
+      [
+        [0, out ? n[1] : b],
+        [1, out ? b : n[1]],
+      ],
+    ],
+    ...extra,
+  });
+};
+const changer = (L: number, w: number, sp: number, mode: 'left' | 'right' | 'both', extra: Partial<P> = {}): P =>
+  straight(L, w, sp, {
+    laneChange: mode,
+    switchStartMm: Math.round(L * 0.12),
+    switchEndMm: Math.round(L * 0.88),
+    detail: 'sensors',
+    ...extra,
+  });
+/** A road that swings out sideways by `shift` and back over its length (an S-bend chicane). */
+function sBend(L: number, shift: number, w: number, sp: number, extra: Partial<P> = {}): P {
+  const a = 2 * Math.atan(shift / (L / 2)),
+    r = L / (4 * Math.sin(a)),
+    deg = Number(((a * 180) / Math.PI).toFixed(4)),
+    rr = Number(r.toFixed(3));
+  return {
+    type: 'track',
+    roads: [
+      {
+        x: 0,
+        y: w / 2,
+        angleDeg: 0,
+        widthMm: w,
+        laneCount: 2,
+        laneSpacingMm: sp,
+        parts: [
+          [rr, deg],
+          [rr, -deg],
+          [rr, -deg],
+          [rr, deg],
+        ],
+      },
+    ],
+    widthMm: w,
+    ...extra,
+  };
+}
+/** A road made of parts, starting at the origin heading right ([length] or [centre radius, angle]). */
+const road = (parts: number[][], w: number, lane: Partial<P>, extra: Partial<P> = {}): P => ({
+  type: 'track',
+  roads: [{ x: 0, y: w / 2, angleDeg: 0, widthMm: w, parts, ...lane }],
+  widthMm: w,
+  ...extra,
+});
+/** A pit lane entry (or exit): the main road with a single lane branching off to its own end beside it. */
+function pit(L: number, w: number, sp: number, laneW: number, exit = false, side: 1 | -1 = 1): P {
+  const y = side > 0 ? w + laneW / 2 : -laneW / 2,
+    far = side > 0 ? w + laneW : -laneW,
+    // The branch side widens from the main road out to the branch's own end.
+    outline =
+      side > 0
+        ? exit
+          ? [
+              [0, 0],
+              [L, 0],
+              [L, w],
+              [L * 0.85, w],
+              [L * 0.45, far],
+              [0, far],
+            ]
+          : [
+              [0, 0],
+              [L, 0],
+              [L, far],
+              [L * 0.55, far],
+              [L * 0.15, w],
+              [0, w],
+            ]
+        : exit
+          ? [
+              [0, far],
+              [L * 0.45, far],
+              [L * 0.85, 0],
+              [L, 0],
+              [L, w],
+              [0, w],
+            ]
+          : [
+              [0, 0],
+              [L * 0.15, 0],
+              [L * 0.55, far],
+              [L, far],
+              [L, w],
+              [0, w],
+            ];
+  return {
+    type: 'track',
+    roads: [{ x: 0, y: w / 2, angleDeg: 0, widthMm: w, laneCount: 2, laneSpacingMm: sp, parts: [[L]] }],
+    spurs: [
+      { road: 0, lane: side > 0 ? 1 : 0, at: exit ? 0.78 : 0.22, end: exit ? [0, y, 180] : [L, y, 0], widthMm: laneW },
+    ],
+    outline,
+    widthMm: w,
+    detail: 'pit',
+  };
+}
+/** A pit lane kit as one piece: the main road with a single-lane pit lane beside it, out and back. */
+function pitKit(L: number, w: number, sp: number, laneW: number, side: 1 | -1 = 1): P {
+  const y = side > 0 ? w + laneW / 2 : -laneW / 2,
+    far = side > 0 ? w + laneW : -laneW,
+    edge = side > 0 ? w : 0,
+    a = L * 0.3,
+    b = L * 0.7,
+    pitSide = [
+      [L * 0.85, edge],
+      [b, far],
+      [a, far],
+      [L * 0.15, edge],
+    ];
+  return {
+    type: 'track',
+    roads: [
+      { x: 0, y: w / 2, angleDeg: 0, widthMm: w, laneCount: 2, laneSpacingMm: sp, parts: [[L]] },
+      { x: a, y, angleDeg: 0, widthMm: laneW, laneCount: 1, parts: [[b - a]] },
+    ],
+    spurs: [
+      { road: 0, lane: side > 0 ? 1 : 0, at: 0.1, end: [a, y, 0], widthMm: laneW },
+      { road: 0, lane: side > 0 ? 1 : 0, at: 0.9, end: [b, y, 180], widthMm: laneW },
+    ],
+    outline:
+      side > 0 ? [[0, 0], [L, 0], [L, w], ...pitSide, [0, w]] : [[0, 0], ...pitSide.reverse(), [L, 0], [L, w], [0, w]],
+    widthMm: w,
+    detail: 'pit',
+  };
+}
+/** Two roads crossing at right angles, each `L` long. */
+function crossing(L: number, w: number, sp: number, extra: Partial<P> = {}): P {
+  const m = L / 2,
+    h = w / 2;
+  return {
+    type: 'track',
+    roads: [
+      { x: 0, y: m, angleDeg: 0, widthMm: w, laneCount: 2, laneSpacingMm: sp, parts: [[L]] },
+      { x: m, y: 0, angleDeg: 90, widthMm: w, laneCount: 2, laneSpacingMm: sp, parts: [[L]] },
+    ],
+    outline: [
+      [m - h, 0],
+      [m + h, 0],
+      [m + h, m - h],
+      [L, m - h],
+      [L, m + h],
+      [m + h, m + h],
+      [m + h, L],
+      [m - h, L],
+      [m - h, m + h],
+      [0, m + h],
+      [0, m - h],
+      [m - h, m - h],
+    ],
+    widthMm: w,
+    detail: 'hazard',
+    ...extra,
+  };
+}
+/** Two two-lane roads side by side (four lanes), with a housing below when `box` is given. */
+function pair(L: number, w: number, sp: number, extra: Partial<P> = {}): P {
+  return {
+    type: 'track',
+    roads: [0, 1].map(i => ({
+      x: 0,
+      y: w / 2 + i * w,
+      angleDeg: 0,
+      widthMm: w,
+      laneCount: 2,
+      laneSpacingMm: sp,
+      parts: [[L]],
+    })),
+    outline: [
+      [0, 0],
+      [L, 0],
+      [L, 2 * w],
+      [0, 2 * w],
+    ],
+    widthMm: w,
+    ...extra,
+  };
+}
+const border = (L: number, w: number, extra: Partial<P> = {}): P => ({
+  type: 'straight-border',
+  lengthMm: L,
+  widthMm: w,
+  side: 'outer',
+  ...extra,
+});
+const curveBorder = (r: number, a: number, w: number, side: 'inner' | 'outer', extra: Partial<P> = {}): P => ({
+  type: 'curve-border',
+  innerRadiusMm: r,
+  angleDeg: a,
+  widthMm: w,
+  side,
+  ...extra,
+});
+const item = (L: number, w: number, detail: string, extra: Partial<P> = {}): P => ({
+  type: 'scenery',
+  lengthMm: L,
+  widthMm: w,
+  detail,
+  ...extra,
+});
+const RED = '#d52b32',
+  WHITE = '#eeeae4',
+  GREY = '#8d949b';
+/** A housing beside the road, below it: [x, y, width, height] and its label. */
+const box = (x: number, y: number, w: number, h: number, label = '') => ({ box: [x, y, w, h], label });
+
+// Carrera Evolution / Digital: 200 mm road, 100 mm slot spacing, 100 mm borders.
+const CW = 200,
+  CS = 100;
+const carrera: Record<string, P> = {
+  '20574': curve(200, 30, CW, CS, { detail: 'banked' }),
+  '20575': curve(400, 30, CW, CS, { detail: 'banked' }),
+  '20576': curve(600, 30, CW, CS, { detail: 'banked' }),
+  '20579': curve(800, 15, CW, CS, { detail: 'banked' }),
+  '20569': curveBorder(150, 30, 50, 'inner'),
+  '20564': curveBorder(400, 30, 100, 'outer'),
+  '20594': curveBorder(350, 30, 50, 'inner'),
+  '20565': curveBorder(600, 30, 100, 'outer'),
+  '20595': curveBorder(550, 30, 50, 'inner'),
+  '20566': curveBorder(800, 30, 100, 'outer'),
+  '20596': curveBorder(750, 15, 50, 'inner'),
+  '20580': curveBorder(1000, 15, 100, 'outer'),
+  '20598-left': border(200, 100, { taper: 'out' }),
+  '20598-right': border(200, 100, { taper: 'in' }),
+  '20599-left': border(200, 50, { taper: 'out' }),
+  '20599-right': border(200, 50, { taper: 'in' }),
+  '20600-left': border(200, 100, { taper: 'out', narrowMm: 50 }),
+  '20600-right': border(200, 100, { taper: 'in', narrowMm: 50 }),
+  '20587-concave': straight(345, CW, CS, { detail: 'rise' }),
+  '20587-convex': straight(345, CW, CS, { detail: 'crest' }),
+  '20597-concave': border(345, 100),
+  '20597-convex': border(345, 100),
+  '20517': crossover(345, CW, CS),
+  '30343': changer(690, CW, CS, 'left'),
+  '30345': changer(690, CW, CS, 'right'),
+  '30347': changer(690, CW, CS, 'both'),
+  // Curve switches: a straight approach and an R1 60° bend (centre radius 300 mm).
+  '30362': road(
+    [[345], [300, -60]],
+    CW,
+    { laneCount: 2, laneSpacingMm: CS, changes: [[0, 1, 0.08, 0.48]] },
+    { detail: 'sensors' }
+  ),
+  '30363': road(
+    [[345], [300, -60]],
+    CW,
+    { laneCount: 2, laneSpacingMm: CS, changes: [[1, 0, 0.08, 0.48]] },
+    { detail: 'sensors' }
+  ),
+  '30364': road(
+    [[345], [300, 60]],
+    CW,
+    { laneCount: 2, laneSpacingMm: CS, changes: [[1, 0, 0.08, 0.48]] },
+    { detail: 'sensors' }
+  ),
+  '30365': road(
+    [[345], [300, 60]],
+    CW,
+    { laneCount: 2, laneSpacingMm: CS, changes: [[0, 1, 0.08, 0.48]] },
+    { detail: 'sensors' }
+  ),
+  '20516': pinch(straight(690, CW, CS), 40),
+  '30350': pinch(straight(690, CW, CS, { detail: 'sensors' }), 30),
+  '30351': pinch(straight(690, CW, CS, { detail: 'sensors' }), 30),
+  '30373': sBend(1035, 100, CW, CS, { detail: 'kerbs' }),
+  '30356-entry': pit(345, CW, CS, 100),
+  '30356-exit': pit(345, CW, CS, 100, true),
+  '30352': straight(345, CW, CS, { detail: 'finish', ...box(40, 206, 120, 72, 'CONTROL UNIT') }),
+  '30360': straight(345, CW, CS, box(110, 204, 125, 26, 'ADAPTER')),
+  '30370': straight(345, CW, CS, { detail: 'finish' }),
+  '30371': straight(345, CW, CS, { detail: 'sensors' }),
+  '20518': straight(345, CW, CS, { detail: 'finish', ...box(40, 206, 120, 72, 'POWER') }),
+  '20515': straight(345, CW, CS, { detail: 'finish', ...box(40, 206, 120, 72, 'EVOLUTION') }),
+  '30344': straight(345, CW, CS, { detail: 'finish', ...box(40, 206, 120, 72, 'BLACK BOX') }),
+  '30358': border(172.5, 100),
+  '30359': border(172.5, 100),
+  '20602-entry': border(345, 100, { taper: 'in', narrowMm: 30 }),
+  '20602-middle': border(345, 100),
+  '20602-exit': border(345, 100, { taper: 'out', narrowMm: 30 }),
+  '20603-entry': border(345, 100, { taper: 'in', narrowMm: 30 }),
+  '20603-exit': border(345, 100, { taper: 'out', narrowMm: 30 }),
+  '20604-entry': border(345, 100, { taper: 'in', narrowMm: 30 }),
+  '20604-middle': border(345, 100),
+  '20604-exit': border(345, 100, { taper: 'out', narrowMm: 30 }),
+  '30356': pitKit(1380, CW, CS, 100),
+  // Hairpin kit: in, a tight turn with the slots drawn together, and out again.
+  '20613': road(
+    [[258.75], [200, 180], [258.75]],
+    CW,
+    {
+      laneCount: 2,
+      laneSpacingMm: CS,
+      laneRoutes: [
+        [
+          [0, 50],
+          [0.3, 70],
+          [0.7, 70],
+          [1, 50],
+        ],
+        [
+          [0, 150],
+          [0.3, 130],
+          [0.7, 130],
+          [1, 150],
+        ],
+      ],
+    },
+    { detail: 'kerbs' }
+  ),
+  '30353': item(180, 110, 'display', { label: 'DRIVER' }),
+  '30354': item(300, 60, 'lights'),
+  '30355': item(180, 110, 'display', { label: '8.380' }),
+  '30357': item(120, 120, 'tower', { label: 'P1' }),
+};
+// AFX / Tomy: 76.2 mm road, 34.925 mm slot spacing.
+const AW = 76.2,
+  AS = 34.925;
+const afx: Record<string, P> = {
+  '70612': crossover(228.6, AW, AS),
+  '70604': pinch(straight(228.6, AW, AS), 16),
+  '70636': straight(381, AW, AS, box(90, 79, 200, 30, 'TERMINAL')),
+  '70622': curve(152.4, 45, AW, AS, { detail: 'banked' }),
+  '70625': curve(228.6, 45, AW, AS, { detail: 'banked' }),
+  '70614': curve(12, 180, AW, AS),
+  '70617': pinch(straight(228.6, AW, AS, { detail: 'kerbs' }), 16),
+};
+// Carrera GO!!!: 114 mm road, 60 mm slot spacing.
+const GW = 114,
+  GS = 60;
+const go: Record<string, P> = {
+  '61609': crossover(228, GW, GS),
+  '61610': pinch(straight(228, GW, GS), 24),
+  '61616': crossing(342, GW, GS),
+  '61618': changer(342, GW, GS, 'both', { detail: undefined }),
+  '61530': straight(342, GW, GS, { detail: 'finish', ...box(40, 117, 110, 30, 'POWER') }),
+  '61647': pinch(straight(228, GW, GS, { detail: 'kerbs' }), 24),
+  '61645': curve(342, 45, GW, GS),
+  '61612': curve(114, 45, GW, GS, { detail: 'banked' }),
+  '61646': curve(228, 45, GW, GS, { detail: 'banked' }),
+  '61651': item(240, 12, 'rail', { tint: WHITE }),
+  '61604': item(220, 50, 'support', { tint: '#c4cdd6' }),
+  '61613': item(180, 150, 'loop', { tint: '#c4cdd6' }),
+};
+// Carrera Hybrid: 250 mm slotless road; cars follow a driving line down the middle.
+const HW = 250,
+  slotless = { laneOffsetsMm: [125], slotless: true as const };
+const hybridLeft = (r: number, a: number): P => road([[r + HW / 2, -a]], HW, slotless);
+const hybrid: Record<string, P> = {
+  A: { type: 'straight', lengthMm: 433, widthMm: HW, ...slotless, detail: 'finish' },
+  B: { type: 'straight', lengthMm: 433, widthMm: HW, ...slotless },
+  C: hybridLeft(250, 60),
+  D: { type: 'curve', innerRadiusMm: 250, angleDeg: 60, widthMm: HW, ...slotless },
+  G: hybridLeft(1000, 30),
+  H: { type: 'curve', innerRadiusMm: 1000, angleDeg: 30, widthMm: HW, ...slotless },
+  'R1-30-L': hybridLeft(250, 30),
+  'R1-30-R': { type: 'curve', innerRadiusMm: 250, angleDeg: 30, widthMm: HW, ...slotless },
+  E: hybridLeft(100, 180),
+  F: { type: 'curve', innerRadiusMm: 100, angleDeg: 180, widthMm: HW, ...slotless },
+  I: { type: 'straight', lengthMm: 433, widthMm: HW, ...slotless, detail: 'chevrons' },
+};
+// Fleischmann Auto-Rallye: 180 mm road, 90 mm slot spacing.
+const FW = 180,
+  FS = 90;
+const fleischmann: Record<string, P> = {
+  '3115': straight(370, FW, FS, box(120, 183, 130, 28, 'POWER')),
+  '3121': pinch(straight(185, FW, FS, { detail: 'kerbs' }), 40),
+  '3122': straight(185, FW, FS, { detail: 'gap' }),
+  '3120': crossing(180, FW, FS),
+  '3151': curve(180, 30, FW, FS, { detail: 'banked' }),
+  '3152': curve(360, 30, FW, FS, { detail: 'banked' }),
+  '3400': item(240, 12, 'rail', { tint: WHITE }),
+  '3401': item(220, 40, 'support', { tint: GREY }),
+  '3150': item(80, 40, 'support', { tint: GREY }),
+};
+// Ninco: 180 mm road, 90 mm slot spacing, 50 mm striped borders.
+const NW = 180,
+  NS = 90,
+  stripes = { detail: 'stripes' };
+const ninco: Record<string, P> = {
+  '10203': border(200, 50, stripes),
+  '10204': border(100, 50, stripes),
+  '10205': curveBorder(11.37, 45, 50, 'inner', stripes),
+  '10206': curveBorder(241.37, 45, 50, 'outer', stripes),
+  '10207': curveBorder(191.37, 45, 50, 'inner', stripes),
+  '10208': curveBorder(421.37, 22.5, 50, 'outer', stripes),
+  '10209': curveBorder(371.37, 22.5, 50, 'inner', stripes),
+  '10210': curveBorder(601.37, 22.5, 50, 'outer', stripes),
+  '10211': curveBorder(551.37, 22.5, 50, 'inner', stripes),
+  '10212': curveBorder(781.37, 11.25, 50, 'outer', stripes),
+  '10223': curveBorder(961.37, 11.25, 50, 'outer', stripes),
+  '10216-in': border(100, 50, { taper: 'in', ...stripes }),
+  '10216-out': border(100, 50, { taper: 'out', ...stripes }),
+  '10110': pinch(straight(200, NW, NS, { detail: 'chevrons' }), 40),
+  '10111': crossover(400, NW, NS, { detail: 'chevrons' }),
+  '10118': straight(200, NW, NS, box(60, 183, 80, 30, 'POWER')),
+  '10416': straight(200, NW, NS, box(60, 183, 80, 30, 'POWER')),
+  '10413': straight(200, NW, NS, box(60, 183, 80, 30, 'WI-CO')),
+  '40210': straight(200, NW, NS, box(60, 183, 80, 30, 'WI-CO')),
+  '40207': changer(400, NW, NS, 'both'),
+  // Curved lane changer on an R2 45° bend (centre radius 331.37 mm).
+  '40208': road(
+    [[331.37, 45]],
+    NW,
+    {
+      laneCount: 2,
+      laneSpacingMm: NS,
+      changes: [
+        [0, 1, 0.15, 0.75],
+        [1, 0, 0.15, 0.75],
+      ],
+    },
+    { detail: 'sensors' }
+  ),
+  '40204': pair(400, NW, NS, { detail: 'sensors' }),
+  '40203': pit(400, NW, NS, 90),
+  '40206': straight(200, NW, NS, { detail: 'sensors' }),
+  '40205': straight(400, NW, NS, box(150, 183, 100, 40, 'TOWER')),
+  'barrier-red': item(220, 12, 'rail', { tint: RED }),
+  'barrier-white': item(220, 12, 'rail', { tint: WHITE }),
+  'barrier-grey': item(220, 12, 'rail', { tint: GREY }),
+  '10220': item(252, 10, 'mesh'),
+  '10252': item(250, 16, 'stone'),
+  '10213': item(45, 42, 'clip'),
+  '10217': item(76, 40, 'support', { tint: RED }),
+  '10221': item(280, 40, 'support', { tint: GREY }),
+  '10222': item(235, 40, 'support', { tint: RED }),
+  '10409': item(290, 40, 'gantry', { tint: '#2a2e33' }),
+};
+// Policar: 179 mm road, 90 mm slot spacing, 60 mm borders.
+const PW = 179,
+  PS = 90;
+const policar: Record<string, P> = {
+  P058: curveBorder(805.5, 11.25, 60, 'outer'),
+  P059: border(90, 60, { taper: 'out' }),
+  P060: border(90, 60, { taper: 'in' }),
+  // Adapters: the far end is the other brand's road, so it joins that brand's pieces.
+  // Both brands space their slots 45 mm either side of the middle, so only the end changes.
+  P006: { ...straight(179, PW, PS), endFamily: 'slotforge.ninco', endWidthMm: 180 },
+  P046: { ...straight(61.4, PW, PS), endFamily: 'slotforge.fleischmann-auto-rallye', endWidthMm: 180 },
+  P027: crossover(358, PW, PS),
+  P090: changer(716, PW, PS, 'both'),
+  P098: straight(179, PW, PS, { detail: 'gap', ...box(60, 182, 60, 24, '') }),
+  P015: straight(179, PW, PS, box(20, 183, 139, 120, 'POWER')),
+  P016: pair(179, PW, PS, box(20, 362, 139, 120, 'POWER')),
+  P096: straight(179, PW, PS, { detail: 'finish', ...box(20, 183, 139, 120, 'LAPS') }),
+  P097: pair(179, PW, PS, { detail: 'finish', ...box(20, 362, 139, 120, 'LAPS') }),
+  P020: item(250, 14, 'rail', { tint: WHITE }),
+  P020g: item(250, 14, 'rail', { tint: GREY }),
+  P073: item(1000, 10, 'wall', { tint: WHITE }),
+  P010: item(280, 40, 'support', { tint: '#2f6fb3' }),
+  P007: item(30, 20, 'clip'),
+  P074: item(30, 20, 'clip'),
+  P075: item(30, 20, 'clip'),
+  P076: item(30, 20, 'clip'),
+};
+// ScaleAuto: 200 mm road, 100 mm slot spacing, 48 mm borders.
+const SW = 200,
+  SS = 100;
+const scaleauto: Record<string, P> = {
+  'SC-10117-left': border(100, 48, { taper: 'out' }),
+  'SC-10117-right': border(100, 48, { taper: 'in' }),
+  'SC-10002': straight(400, SW, SS, box(140, 203, 120, 28, 'POWER')),
+  // German-system adapter: the far end joins Carrera track (also 200 mm wide, 100 mm spacing).
+  'SC-10011': { ...straight(200, SW, SS), endFamily: 'slotforge.carrera-evolution-digital', endWidthMm: 200 },
+  'SC-10017': changer(800, SW, SS, 'both'),
+  'SC-10018': crossover(800, SW, SS),
+  'SC-10019': pitKit(1600, SW, SS, 100),
+  'SC-10120-white': item(200, 8, 'rail', { tint: WHITE }),
+  'SC-10120-red': item(200, 8, 'rail', { tint: RED }),
+  'SC-10121-white': item(200, 10, 'rail', { tint: WHITE }),
+  'SC-10121-red': item(200, 10, 'rail', { tint: RED }),
+  'SC-10122-white': item(200, 12, 'rail', { tint: WHITE }),
+  'SC-10122-red': item(200, 12, 'rail', { tint: RED }),
+  'SC-10118-orange': item(94, 20, 'clip', { tint: '#e38324' }),
+  'SC-10118-white': item(94, 20, 'clip', { tint: WHITE }),
+  'SC-10119': item(30, 30, 'clip'),
+  'SC-10130': item(30, 30, 'clip'),
+  'SC-10131': item(30, 30, 'clip'),
+  'SC-10119C': item(350, 8, 'wall', { tint: WHITE }),
+};
+// Scalextric Sport: 156 mm road, 78 mm slot spacing, 60 mm borders with barriers.
+const XW = 156,
+  XS = 78,
+  barrier = { detail: 'barrier' };
+const scalextric: Record<string, P> = {
+  C8223: border(175, 60, barrier),
+  'C8233-lead-in': border(350, 63, { taper: 'in' }),
+  'C8233-lead-out': border(350, 63, { taper: 'out' }),
+  C8240: curveBorder(214, 45, 60, 'outer', barrier),
+  C8225: curveBorder(154, 45, 60, 'inner', barrier),
+  C8228: curveBorder(370, 45, 60, 'outer', barrier),
+  C8280: curveBorder(154, 22.5, 60, 'inner', barrier),
+  C8239: curveBorder(370, 22.5, 60, 'outer', barrier),
+  C8281: curveBorder(310, 22.5, 60, 'inner', barrier),
+  C8224: curveBorder(526, 22.5, 60, 'outer', barrier),
+  C8282: curveBorder(466, 22.5, 60, 'inner', barrier),
+  C8238: curveBorder(682, 22.5, 60, 'outer', barrier),
+  C8279: curveBorder(1, 180, 57, 'inner'),
+  C7017: { type: 'curve', innerRadiusMm: 370, angleDeg: 22.5, widthMm: 78, laneCount: 1 },
+  // The side-swipe system: transitions narrow the slots to 40 mm; its hairpin keeps them there.
+  C8201: { type: 'curve', innerRadiusMm: 58, angleDeg: 90, widthMm: XW, laneOffsetsMm: [58, 98], detail: 'kerbs' },
+  'C8246-in': narrowing(350, XW, XS, 40),
+  'C8246-out': narrowing(350, XW, XS, 40, true),
+  C8203: curve(214, 90, XW, XS, {
+    laneRoutes: [
+      [
+        [0, 39],
+        [1, 117],
+      ],
+      [
+        [0, 117],
+        [1, 39],
+      ],
+    ],
+  }),
+  C8222: straight(175, XW, XS),
+  C7036: changer(525, XW, XS, 'both'),
+  C7014: pitKit(730, XW, XS, 78, -1),
+  C7015: pitKit(730, XW, XS, 78),
+  C8296: curve(214, 45, XW, XS, { detail: 'banked' }),
+  C8297: curve(370, 45, XW, XS, { detail: 'banked' }),
+  C8295: straight(233, XW, XS, { detail: 'rise' }),
+  C8210: crossing(408, XW, XS),
+  C8211: straight(175, XW, XS, { detail: 'jump' }),
+};
+// SCX: 170 mm road, 85 mm slot spacing, curves in 170 mm steps from a 55 mm inner radius.
+const KW = 170,
+  KS = 85;
+const scx: Record<string, P> = {
+  U10297X200: straight(360, KW, KS),
+  U10298X200: straight(180, KW, KS),
+  U10323X200: straight(80, KW, KS),
+  U10399X200: { type: 'straight', lengthMm: 360, widthMm: 85, laneCount: 1 },
+  U10301X200: curve(55, 45, KW, KS),
+  U10296X200: curve(225, 45, KW, KS),
+  U10322X200: curve(395, 22.5, KW, KS),
+  U10401X100: curve(565, 22.5, KW, KS),
+  U10400X200: { type: 'curve', innerRadiusMm: 140, angleDeg: 45, widthMm: 85, laneCount: 1 },
+  U10475X200: crossover(360, KW, KS),
+  U10364X200: straight(180, KW, KS),
+  U10360X400: straight(360, KW, KS, { detail: 'finish', ...box(140, 173, 80, 38, 'POWER') }),
+  U10327X200: curveBorder(225, 45, 48, 'outer', barrier),
+  U10326X200: curveBorder(395, 45, 48, 'outer', barrier),
+  U10473X200: curveBorder(565, 22.5, 48, 'outer', barrier),
+  U10474X200: curveBorder(735, 22.5, 48, 'outer', barrier),
+  U10488X200: border(180, 48, barrier),
+  'U10325X200-in': border(180, 51, { taper: 'in' }),
+  'U10325X200-out': border(180, 51, { taper: 'out' }),
+  U10324X200: item(180, 12, 'rail', { tint: RED }),
+  U10299X200: curveBorder(390, 45, 10, 'outer', { detail: 'wall', tint: RED }),
+  U10591X100: item(3000, 10, 'wall', { tint: RED }),
+  U10295X200: item(192, 30, 'support', { tint: RED }),
+  'U10434X200-in': narrowing(360, KW, KS, 40, false, { detail: 'kerbs' }),
+  'U10434X200-out': narrowing(360, KW, KS, 40, true, { detail: 'kerbs' }),
+  U10398X100: pinch(curve(55, 180, KW, KS, { detail: 'kerbs' }), 40),
+  U10537X100: curve(225, 180, KW, KS, { detail: 'banked' }),
+  U10538X100: straight(600, KW, KS, { detail: 'rise' }),
+  E10288X200: changer(360, KW, KS, 'both'),
+  'E10403X200-left': pit(360, KW, KS, 85, false, -1),
+  'E10403X200-right': pit(360, KW, KS, 85),
+  E10291X200: straight(360, KW, KS, { detail: 'pit' }),
+  E10292X200: straight(360, KW, KS, { detail: 'finish', ...box(140, 173, 80, 50, 'ADVANCE') }),
+  E10478X100: pinch(straight(360, KW, KS, { detail: 'kerbs' }), 40),
+  U10590X100: item(340, 40, 'lights', { tint: GREY }),
+  A10593X100: item(180, 60, 'display', { label: '000' }),
+};
+const TABLE: Record<string, Record<string, P>> = {
+  carrera,
+  'afx-racing': afx,
+  'carrera-go': go,
+  'carrera-hybrid': hybrid,
+  'fleischmann-auto-rallye': fleischmann,
+  ninco,
+  policar,
+  scaleauto,
+  scalextric,
+  scx,
+};
+/** The approximate dimensions of a pack piece (by its id, e.g. 'carrera:20517'), or null. */
+function approximate(id: string): P | null {
+  const at = id.indexOf(':'),
+    p = TABLE[id.slice(0, at)]?.[id.slice(at + 1)];
+  return p ? structuredClone(p) : null;
+}
+const NOTE = 'Dimensions approximated from the catalogue drawing, published lengths and the pack grid.';
+/**
+ * Gives a built pack's pieces without geometry their approximate dimensions: their geometry, their
+ * picture (written to the asset file), and the gallery artwork (art, keyed by key(piece id)).
+ */
+/** Each pack's look: its road texture and border colour, and whether it has kerbs and centre dashes. */
+const STYLES: Record<string, G.RenderStyle> = {
+  'slotforge.policar': { road: 'url(#pc-grain)', border: 'url(#pc-grain)', kerb: false, dashes: false },
+  'slotforge.ninco': { road: 'url(#ninco-grain)', border: 'url(#ninco-grain)', kerb: false, dashes: false },
+  'slotforge.scaleauto-pro-track': { road: 'url(#sa-grain)', border: 'url(#sa-grain)', kerb: false, dashes: false },
+  'slotforge.scalextric-sport-digital': { road: 'url(#sc-grain)', border: '#b69d70', dashes: false },
+  'slotforge.scx': { road: 'url(#scx-grain)', border: '#b8323a', dashes: false },
+  'slotforge.afx-racing': { road: '#1c1e20', dashes: false },
+  'slotforge.carrera-go': { road: '#303236' },
+  'slotforge.carrera-hybrid': { road: '#272b2e', dashes: false },
+  'slotforge.fleischmann-auto-rallye': { road: '#262829', dashes: false },
+};
+function apply(
+  pack: { id: string; pieces: PackPiece<unknown>[] },
+  art: Map<string, Artwork | { body: string; boundsMm: number[] }>,
+  root: string,
+  key = (id: string) => id,
+  /** The pack's own SVG patterns (its road textures), for the piece pictures. */
+  defs = ''
+): void {
+  const fs = process.getBuiltinModule('node:fs'),
+    path = process.getBuiltinModule('node:path');
+  for (const piece of pack.pieces) {
+    const q = piece.geometry ? null : approximate(piece.id);
+    if (!q) continue;
+    const { body, ...derived } = G.render(q, STYLES[pack.id]);
+    piece.geometry = {
+      template: q.type,
+      parameters: q,
+      derived,
+      status: 'approximate',
+      parameterEvidence: NOTE,
+    };
+    piece.preview = { ...piece.preview, status: 'approximate-model', bounds: derived.boundsMm };
+    piece.capabilities = {
+      ...piece.capabilities,
+      preview: true,
+      nominalSnap: derived.connectors.length > 0,
+      nominalLaneLength: derived.lanePaths.length > 0,
+    };
+    piece.evidence = { ...piece.evidence, geometry: 'approximate' } as PackPiece<unknown>['evidence'];
+    piece.notes = [NOTE];
+    art.set(key(piece.id), { body, bounds: derived.boundsMm, boundsMm: derived.boundsMm });
+    fs.writeFileSync(path.join(root, piece.asset), G.svg(body, derived.boundsMm, piece.name, NOTE, defs));
+  }
+}
+export { approximate, apply, TABLE };

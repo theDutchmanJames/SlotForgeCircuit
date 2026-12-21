@@ -2,7 +2,7 @@
   "status": "passed",
   "drawingCount": 11,
   "nominalRoadModels": 0,
-  "referenceDrawings": 11,
+  "referenceDrawings": 0,
   "checks": [
     "Unique piece IDs and existing SVG assets",
     "Evidence references resolve",
@@ -10,7 +10,7 @@
     "Retail contents refer to existing pieces with positive whole quantities",
     "Slotless references supply no slot model or reflection"
   ],
-  "regressionCommand": "node --test app/additional-packs.test.cjs",
+  "regressionCommand": "node --test app/additional-packs.test.cts",
   "limitations": [
     "Hybrid supports approximate visual planning with magnetic road ends. Slot routes, calculated lap lengths and slot-car preview are not supplied.",
     "Left and right are separate physical parts with directional red/blue edge markings. They are listed separately; reflecting artwork does not make the opposite physical part.",

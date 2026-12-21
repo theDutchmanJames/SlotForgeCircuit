@@ -70,9 +70,9 @@ test('Height settings reject malformed, out-of-range and future metadata without
   assert.equal(F.validateLayout(raw({ [d.id]: d }, [p])).pieces[0].elevation, undefined);
 });
 test('All track families retain height metadata across layout, integration and library saves', () => {
-  for (const type of ['straight', 'curve', 'straight-border', 'curve-border', 'reference']) {
+  for (const type of ['straight', 'curve', 'straight-border', 'curve-border', 'scenery']) {
     const parameters =
-        type === 'reference'
+        type === 'scenery'
           ? { type, lengthMm: 400, widthMm: 200 }
           : type.startsWith('straight')
             ? { type, lengthMm: 400, widthMm: 200, laneCount: 2, laneSpacingMm: 100, side: 'outer' }
@@ -80,7 +80,8 @@ test('All track families retain height metadata across layout, integration and l
       d = F.validateDefinition({ id: 'custom:' + type, name: type, parameters }),
       p = { ...F.pose(d), elevation: level(20, 80) },
       out = I.prepare(raw({ [d.id]: d }, [p]));
-    assert.equal(out.integration.contractVersion, I.ELEVATION_CONTRACT);
+    // Trackside items are new in draft.16, which also carries heights.
+    assert.equal(out.integration.contractVersion, type === 'scenery' ? I.PIECES_CONTRACT : I.ELEVATION_CONTRACT);
     assert.deepEqual(I.importLayout(out).pieces[0].elevation, p.elevation);
     assert.doesNotThrow(() => DL.prepare(out, 'Saved heights'));
   }

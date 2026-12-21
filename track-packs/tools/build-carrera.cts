@@ -913,11 +913,13 @@ const pack = {
   },
   outstanding: [
     'Manufacturer engineering dimensions were not located; nominal drawing grid is not certified physical geometry.',
-    'Special-piece SVGs are recognisable illustrations, not measured footprints or routing curves.',
+    'Special pieces use approximate dimensions from the catalogue drawings and the nominal grid, not measured footprints.',
     'Banked and elevated sections lack documented height and banking profiles.',
     'Product package contents with ambiguous wording are explicitly flagged.',
   ],
 };
+const Approx: typeof import('./approximate.ts') = require('./approximate.ts');
+Approx.apply(pack, art, root);
 fs.writeFileSync(path.join(root, 'pack.json'), JSON.stringify(pack, null, 2));
 fs.writeFileSync(
   path.join(root, 'coverage.json'),
@@ -1005,7 +1007,9 @@ for (let i = 0; i < featured.length; i++) {
       '200' +
         id.split('-')[0] +
         '  ·  ' +
-        (pieces.find(p => p.id === 'carrera:' + id)!.geometry ? 'Nominal model' : 'Illustration only'),
+        (pieces.find(p => p.id === 'carrera:' + id)!.geometry?.status === 'approximate'
+          ? 'Approximate model'
+          : 'Nominal model'),
       12,
       '#e5c66f'
     );

@@ -355,12 +355,12 @@ const afx = make({
     {
       field: 'Special pieces',
       detail:
-        'Banked turns, hairpin, crossovers, chicane and terminal housing remain reference-only because their full routes or occupied outlines are not established.',
+        'Banked turns, hairpin, crossovers, chicane and terminal housing use approximate dimensions from the catalogue drawings, so they place, snap and measure like the other pieces.',
     },
   ],
   intro: [
     'Black plain road with narrow paired rails, small mounting holes and no Carrera centre dashes. Inch dimensions are converted using exactly 25.4 mm per inch.',
-    'Modern AFX / Tomy only. Vintage Aurora A/FX is not connector-compatible. Core flat roads support snapping and calculated nominal lengths. Special shapes remain reference-only.',
+    'Modern AFX / Tomy only. Vintage Aurora A/FX is not connector-compatible. Core flat roads use nominal lengths; special shapes use approximate dimensions from the catalogue drawings.',
   ],
   excluded: ['Vintage Aurora A/FX and Aurora Model Motoring', 'Car/chassis spares', 'Unmeasured aftermarket borders'],
 });
@@ -502,7 +502,7 @@ const go = make({
     {
       field: 'Special and elevated pieces',
       detail:
-        'Crossovers, narrow sections, banking, loops, junctions and digital switches are reference-only; their actual paths and elevation are not replaced by straight/flat geometry.',
+        'Crossovers, narrow sections, banking, junctions and switches use approximate dimensions from the catalogue drawings. Heights of banking and loops are not modelled.',
     },
     {
       field: 'R3',
@@ -657,7 +657,7 @@ const fl = make({
     {
       field: 'Special pieces',
       detail:
-        'Electrical connection housings, junction, chicane, banking and accessories remain reference-only; complete route and attachment geometry is unresolved.',
+        'Electrical connection housings, junction, chicane, banking and accessories use approximate dimensions from the catalogue drawings.',
     },
   ],
   intro: [
@@ -943,6 +943,5 @@ for (const [dir, name] of [
   else index.packs[existing] = ref;
 }
 index.date = '2026-10-30';
-index.note =
-  'Built-in planning catalogues. Geometry, nominal assumptions and reference-only items are documented per piece.';
+index.note = 'Built-in planning catalogues. Geometry, nominal assumptions and approximations are documented per piece.';
 fs.writeFileSync(file, JSON.stringify(index, null, 2) + '\n');

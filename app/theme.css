@@ -115,7 +115,7 @@ html[data-theme] #curve-family-table .active {
   background: var(--ui-selected);
   font-weight: 600;
 }
-html[data-theme] :is(.badge, .meta, .piece-card .reference, #borders-missing, #storage-error) {
+html[data-theme] :is(.badge, .meta, #borders-missing, #storage-error) {
   color: var(--ui-warning);
 }
 html[data-theme] :is(.custom-preview p.error, .export-source-card .error, #design-save-error, .error) {

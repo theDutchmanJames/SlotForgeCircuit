@@ -1,5 +1,7 @@
 // Geometry authoring utilities, not an application/editor.
 // Coordinates are mm; +x right, +y down. Curves turn clockwise for positive angles.
+import * as S from './shaped.ts';
+import * as D from './details.ts';
 // validate() checks the dimensions each template uses (lengthMm on straights, innerRadiusMm and angleDeg on
 // curves, laneOffsetsMm once resolved, the switch on lane changers), so they are asserted (!) where read.
 const n = (v: number) => Number(v.toFixed(6));
@@ -11,8 +13,15 @@ function positive(v: number | undefined, name: string) {
 /** The parameters with explicit lane offsets (from laneCount and laneSpacingMm). */
 function resolve(input: SF.PieceParameters): SF.PieceParameters {
   const p = structuredClone(input);
-  if (p.type === 'reference') return p;
   if (typeof p.type !== 'string') throw Error('A dimension template type is required');
+  if (p.type === 'scenery') return p;
+  if (p.type === 'track') {
+    p.roads = p.roads!.map(road => {
+      const { type: _t, lengthMm: _l, ...resolved } = resolve({ ...road, type: 'straight', lengthMm: 1 });
+      return resolved as unknown as S.ShapedRoadInput;
+    });
+    return p;
+  }
   if (p.laneOffsetsMm !== undefined) {
     if (p.laneCount !== undefined && p.laneCount !== p.laneOffsetsMm.length)
       throw Error('laneCount disagrees with explicit offsets');
@@ -30,9 +39,61 @@ function resolve(input: SF.PieceParameters): SF.PieceParameters {
   return p;
 }
 function validate(p: SF.PieceParameters): SF.PieceParameters {
-  if (p.type === 'reference') {
+  if (p.type === 'scenery') {
     positive(p.widthMm, 'widthMm');
     positive(p.lengthMm, 'lengthMm');
+    return p;
+  }
+  if (p.type === 'track') {
+    // Roads arrive resolved (resolve()): every one has its slot offsets.
+    const roads = p.roads as unknown as (S.ShapedRoad & Record<string, unknown>)[];
+    if (!Array.isArray(roads) || !roads.length || roads.length > 4) throw Error('A track piece needs 1 to 4 roads');
+    for (const road of roads) {
+      for (const k of ['x', 'y', 'angleDeg'])
+        if (!Number.isFinite(road[k] as number)) throw Error('Invalid road start');
+      positive(road.widthMm, 'road width');
+      if (!Array.isArray(road.parts) || !road.parts.length || road.parts.length > 12)
+        throw Error('A road needs 1 to 12 parts');
+      for (const q of road.parts) {
+        if (!Array.isArray(q) || ![1, 2].includes(q.length)) throw Error('Invalid road part');
+        positive(q[0], 'part length or radius');
+        if (q.length === 2 && (!Number.isFinite(q[1]) || !q[1] || Math.abs(q[1]) > 360))
+          throw Error('Bend angles must be between -360 and 360 degrees');
+        if (q.length === 2 && q[0] <= road.widthMm / 2) throw Error('A bend must be wider than half its road');
+      }
+      lanes(road.laneOffsetsMm, road.widthMm, road.laneRoutes, road.slotless === true);
+      for (const c of road.changes || [])
+        if (
+          !Array.isArray(c) ||
+          c.length !== 4 ||
+          ![c[0], c[1]].every(i => Number.isInteger(i) && i >= 0 && i < road.laneOffsetsMm.length) ||
+          c[0] === c[1] ||
+          !(c[2] >= 0 && c[3] <= 1 && c[3] - c[2] > 0.01)
+        )
+          throw Error('Invalid lane change on a road');
+    }
+    for (const spur of p.spurs || [])
+      if (
+        !Number.isInteger(spur.road) ||
+        !roads[spur.road] ||
+        !Number.isInteger(spur.lane) ||
+        !(spur.lane >= 0 && spur.lane < roads[spur.road].laneOffsetsMm.length) ||
+        !(spur.at >= 0 && spur.at <= 1) ||
+        !Array.isArray(spur.end) ||
+        spur.end.length !== 3 ||
+        !spur.end.every(Number.isFinite) ||
+        !(spur.widthMm > 0)
+      )
+        throw Error('Invalid branch');
+    if ((roads.length > 1 || p.spurs?.length) && !p.outline) throw Error('Give the outline of a piece with branches');
+    if (
+      p.outline !== undefined &&
+      (!Array.isArray(p.outline) ||
+        p.outline.length < 3 ||
+        p.outline.length > 128 ||
+        !p.outline.every((q: number[]) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))
+    )
+      throw Error('Invalid outline');
     return p;
   }
   if (!['straight', 'curve', 'straight-border', 'curve-border'].includes(p.type))
@@ -44,16 +105,13 @@ function validate(p: SF.PieceParameters): SF.PieceParameters {
     positive(p.angleDeg, 'angleDeg');
     if (p.angleDeg! > 180) throw Error('Use multiple segments for angles above 180 degrees');
   }
-  if (!p.type.endsWith('border')) {
-    if (!Array.isArray(p.laneOffsetsMm) || !p.laneOffsetsMm.length)
-      throw Error('Provide explicit lane offsets from the inner/top edge');
-    let prev = 0;
-    for (const y of p.laneOffsetsMm) {
-      positive(y, 'lane offset');
-      if (y <= prev || y >= p.widthMm) throw Error('Lane offsets must be ordered, distinct and inside the surface');
-      prev = y;
-    }
-  }
+  if (!p.type.endsWith('border')) lanes(p.laneOffsetsMm, p.widthMm, p.laneRoutes, p.slotless);
+  else if (p.taper !== undefined && (p.type !== 'straight-border' || !['in', 'out'].includes(p.taper)))
+    throw Error('Only straight borders taper, in or out');
+  if (p.narrowMm !== undefined && (!p.taper || !(p.narrowMm >= 0 && p.narrowMm < p.widthMm)))
+    throw Error('A tapered border narrows to less than its width');
+  if ((p.endFamily !== undefined || p.endWidthMm !== undefined) && (p.type !== 'straight' || !(p.endWidthMm! > 0)))
+    throw Error('Only straights change track system at their far end');
   if (p.type.endsWith('border') && !(['inner', 'outer'] as (string | undefined)[]).includes(p.side))
     throw Error('Border side must be inner or outer');
   if (p.laneChange !== undefined) {
@@ -69,6 +127,29 @@ function validate(p: SF.PieceParameters): SF.PieceParameters {
       throw Error('Switch start must be before switch end, both within the piece length');
   }
   return p;
+}
+/** Checks slot offsets, and slots that move along the piece (laneRoutes: per lane, [fraction, offset] knots). */
+function lanes(offsets: number[] | undefined, width: number, routes?: number[][][], slotless = false) {
+  if (!Array.isArray(offsets) || !offsets.length) throw Error('Provide explicit lane offsets from the inner/top edge');
+  let prev = 0;
+  for (const y of offsets) {
+    positive(y, 'lane offset');
+    if (y <= prev || y >= width) throw Error('Lane offsets must be ordered, distinct and inside the surface');
+    prev = y;
+  }
+  if (slotless && offsets.length !== 1) throw Error('A slotless road has one driving line');
+  if (routes === undefined) return;
+  if (!Array.isArray(routes) || routes.length !== offsets.length) throw Error('Give a route for every lane');
+  routes.forEach((knots, i) => {
+    if (!Array.isArray(knots) || knots.length < 2 || knots.length > 16) throw Error('A lane route needs 2 to 16 knots');
+    knots.forEach((k, j) => {
+      if (!Array.isArray(k) || k.length !== 2 || !k.every(Number.isFinite) || k[1] <= 0 || k[1] >= width)
+        throw Error('Lane route knots must lie on the road');
+      if (j ? k[0] <= knots[j - 1][0] : k[0] !== 0) throw Error('Lane route knots run from 0 to 1 in order');
+    });
+    if (knots.at(-1)![0] !== 1) throw Error('Lane route knots run from 0 to 1 in order');
+    if (Math.abs(knots[0][1] - offsets[i]) > 1e-6) throw Error('A lane route starts at its lane offset');
+  });
 }
 function switchingPaths(p: SF.PieceParameters): SF.AlternateLanePath[] {
   if (!p.laneChange) return [];
@@ -141,15 +222,41 @@ function switchingPaths(p: SF.PieceParameters): SF.AlternateLanePath[] {
   });
 }
 function derive(input: SF.PieceParameters): SF.PieceGeometry {
+  const g = shape(input);
+  // A housing beside the road (a power base, a Control Unit) widens the drawing, not the road.
+  if (input.box) {
+    const [x, y, w, h] = input.box,
+      [bx, by, bw, bh] = g.boundsMm,
+      x0 = Math.min(bx, x),
+      y0 = Math.min(by, y);
+    g.boundsMm = [x0, y0, Math.max(bx + bw, x + w) - x0, Math.max(by + bh, y + h) - y0];
+  }
+  return g;
+}
+function shape(input: SF.PieceParameters): SF.PieceGeometry {
   const p = validate(resolve(input));
-  if (p.type === 'reference')
+  if (p.type === 'scenery') return S.scenery(p);
+  if (p.type === 'track') return S.track(p);
+  if (p.laneRoutes) return S.movingLanes(p, derive({ ...p, laneRoutes: undefined }));
+  if (p.endFamily !== undefined || p.endWidthMm !== undefined) {
+    // An adapter: its far end belongs to another track system, of its own width.
+    const g = derive({ ...p, endFamily: undefined, endWidthMm: undefined });
+    const b = g.connectors[1];
+    b.widthMm = p.endWidthMm;
+    if (p.endFamily) b.family = p.endFamily;
+    return g;
+  }
+  if (p.taper) {
+    const outline = S.taperOutline(p);
     return {
-      outlineSvgPath: `M 0 0 H ${p.lengthMm!} V ${p.widthMm} H 0 Z`,
+      outlineSvgPath: 'M ' + outline.map(q => q.join(' ')).join(' L ') + ' Z',
       boundsMm: [0, 0, p.lengthMm!, p.widthMm],
+      sampledOutline: outline,
       lanePaths: [],
       connectors: [],
       centrelineLengthMm: 0,
     };
+  }
   const isCurve = p.type.startsWith('curve'),
     isBorder = p.type.endsWith('border');
   let outline: string,
@@ -224,14 +331,27 @@ const path = (d: string, fill = 'none', stroke = 'none', width = 1, extra = '') 
 const rail = (d: string) =>
   path(d, 'none', '#858b90', 10) + path(d, 'none', '#d9dbdc', 7) + path(d, 'none', '#0b0c0e', 2.8);
 /** The piece's geometry and its SVG drawing (body). */
-function render(input: SF.PieceParameters): SF.PieceGeometry & { body: string } {
+/** How a pack draws its pieces: road and border fill, red and white kerbs on borders, dashes between slots. */
+export interface RenderStyle {
+  road?: string;
+  border?: string;
+  kerb?: boolean;
+  dashes?: boolean;
+}
+function render(input: SF.PieceParameters, style: RenderStyle = {}): SF.PieceGeometry & { body: string } {
   const p = resolve(input),
     g = derive(p),
-    border = p.type.endsWith('border');
-  let body = path(g.outlineSvgPath, 'url(#grain)', '#676a6e');
+    border = p.type.endsWith('border'),
+    slotless = p.slotless || p.roads?.some(r => r.slotless);
+  if (p.type === 'scenery') return { ...g, body: D.details(p, false, g) };
+  let body = path(g.outlineSvgPath, (border ? style.border : style.road) || 'url(#grain)', '#676a6e');
   if (!border) {
-    for (const lane of g.lanePaths) body += rail(lane.d);
-    for (let i = 0; i < p.laneOffsetsMm!.length - 1; i++) {
+    for (const lane of g.lanePaths)
+      body += slotless ? path(lane.d, 'none', '#e8e6e1', 3, 'stroke-dasharray="30 22"') : rail(lane.d);
+    for (const b of g.branches || []) body += rail(b.d);
+    // Dashed lines between slots, on plain straights and curves.
+    const plain = ['straight', 'curve'].includes(p.type) && !p.laneRoutes && !slotless && style.dashes !== false;
+    for (let i = 0; plain && i < p.laneOffsetsMm!.length - 1; i++) {
       const y = (p.laneOffsetsMm![i] + p.laneOffsetsMm![i + 1]) / 2;
       const d =
         p.type === 'straight'
@@ -239,7 +359,7 @@ function render(input: SF.PieceParameters): SF.PieceGeometry & { body: string } 
           : `M 0 ${-(p.innerRadiusMm! + y)} A ${p.innerRadiusMm! + y} ${p.innerRadiusMm! + y} 0 0 1 ${pt(p.innerRadiusMm! + y, (p.angleDeg! * Math.PI) / 180)}`;
       body += path(d, 'none', '#e8e6e1', 2.5, 'stroke-dasharray="26 20"');
     }
-  } else {
+  } else if (style.kerb !== false) {
     const k = Math.min(23, p.widthMm);
     if (p.type === 'straight-border') {
       const y = p.side === 'outer' ? 0 : p.widthMm - k;
@@ -260,11 +380,11 @@ function render(input: SF.PieceParameters): SF.PieceGeometry & { body: string } 
     }
   }
   for (const route of g.alternateLanePaths || []) body += rail(route.switchSvgPath);
-  return { ...g, body };
+  return { ...g, body: body + D.details(p, false, g) };
 }
-function svg(body: string, bounds: number[], title: string, description = ''): string {
+function svg(body: string, bounds: number[], title: string, description = '', extraDefs = ''): string {
   const [x, y, w, h] = bounds;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x - 6} ${y - 6} ${w + 12} ${h + 12}" role="img"><title>${attrs(title)}</title><desc>${attrs(description)}</desc>${defs}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x - 6} ${y - 6} ${w + 12} ${h + 12}" role="img"><title>${attrs(title)}</title><desc>${attrs(description)}</desc>${defs}${extraDefs}${body}</svg>`;
 }
 export { validate, resolve, derive, render, svg, path, rail, pt, defs, attrs };
 // Run as a command (node geometry.ts definition.json output-directory); never in the page, where the

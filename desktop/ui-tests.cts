@@ -1161,7 +1161,7 @@ test('builder sidebars: pack card, piece options, folder tabs and the track shee
   await h.js(`document.querySelector('#catalogue-tabs [data-folder="Corners"]').click();`);
   assert(
     await h.js(
-      `return document.querySelectorAll('#catalogue .catalogue-folder').length === 1 && [...document.querySelectorAll('#catalogue .piece-card strong')].every(n => /curve|corner|hairpin|R\d/i.test(n.textContent));`
+      `return document.querySelectorAll('#catalogue .catalogue-folder').length === 1 && [...document.querySelectorAll('#catalogue .piece-card strong')].every(n => /curve|corner|hairpin|\\bR\\d/i.test(n.textContent));`
     ),
     'Corners did not show only corners'
   );

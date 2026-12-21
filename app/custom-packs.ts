@@ -41,7 +41,6 @@ function definition(d: SF.PieceDefinition): Omit<SF.PieceDefinition, 'geometry'>
     color: d.color,
     status: d.status,
     mirror: d.mirror,
-    ...(d.referenceImage ? { referenceImage: d.referenceImage } : {}),
     ...(d.catalogueFlip ? { catalogueFlip: true } : {}),
   };
 }

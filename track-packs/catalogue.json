@@ -1,7 +1,7 @@
 {
   "format": "slotforge.design-pack-index",
   "date": "2026-10-30",
-  "note": "Built-in planning catalogues. Geometry, nominal assumptions and reference-only items are documented per piece.",
+  "note": "Built-in planning catalogues. Geometry, nominal assumptions and approximations are documented per piece.",
   "packs": [
     {
       "id": "slotforge.carrera-evolution-digital",

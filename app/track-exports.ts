@@ -10,23 +10,19 @@ function build(raw: unknown) {
     inventory = new Map<string, { d: SF.PieceDefinition; count: number }>();
   let roads = 0,
     borders = 0,
-    references = 0,
+    scenery = 0,
     planning = 0,
     length = 0;
   for (const p of pieces) {
     const d = definitions[p.definitionId];
     if (!inventory.has(d.id)) inventory.set(d.id, { d, count: 0 });
     inventory.get(d.id)!.count++;
-    if (d.parameters.foldOverride) {
-      references++;
-      planning++;
-    } else if (d.geometry.lanePaths.length) {
+    if (d.parameters.foldOverride) planning++;
+    else if (d.geometry.lanePaths.length) {
       roads++;
       length += d.geometry.centrelineLengthMm;
-    } else if (d.parameters.type === 'reference') {
-      references++;
-      if (d.parameters.planning) planning++;
     } else if (d.parameters.type.endsWith('border')) borders++;
+    else if (d.parameters.type === 'scenery') scenery++;
   }
   return {
     routed: F.Routed.materials(pieces, definitions),
@@ -39,7 +35,7 @@ function build(raw: unknown) {
     summary: {
       roads,
       borders,
-      references,
+      scenery,
       planning,
       length,
       ...(pieces.some(p => definitions[p.definitionId].parameters.type === 'freeform') ? { freeform: true } : {}),
@@ -104,7 +100,7 @@ function portableJSON(
 /** Centreline length of one piece, or null where it has no measured slot length. */
 function pieceLength(d: SF.PieceDefinition): number | null {
   return d.parameters.foldOverride ||
-    d.parameters.type === 'reference' ||
+    d.parameters.type === 'scenery' ||
     (d.parameters.type === 'freeform' && !d.geometry.valid)
     ? null
     : d.geometry.centrelineLengthMm;

@@ -2,8 +2,7 @@ const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
   C: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
   F: typeof import('./core.ts') = require('./core.ts'),
-  T: typeof import('./design-tools.ts') = require('./design-tools.ts'),
-  G: typeof import('./piece-guess.ts') = require('./piece-guess.ts');
+  T: typeof import('./design-tools.ts') = require('./design-tools.ts');
 
 // The built-in packs, as the app loads them.
 const w = globalThis as unknown as { window: { TRACK_PACKS?: { id: string; pieces: SF.PieceDefinition[] }[] } };
@@ -45,54 +44,4 @@ test('the parts list counts stock against what the track needs, by product code'
   // A copy keeps the product code and connectors, so it shares the original's stock.
   const copy = F.validateDefinition({ ...straight, id: 'custom:copy', status: 'user-defined' });
   assert.equal(T.inventoryKey(copy), T.inventoryKey(straight));
-});
-test('every picture-only catalogue piece can be copied from a starting guess the piece form can build', () => {
-  let pictures = 0;
-  for (const pack of packs)
-    for (const d of pack.pieces) {
-      if (d.parameters) continue;
-      pictures++;
-      const guess = G.startingShape(d, pack.pieces),
-        built = F.validateDefinition({
-          id: 'custom:guess',
-          name: d.name,
-          family: d.family,
-          parameters: guess.parameters,
-        });
-      assert.ok(built.geometry.boundsMm[2] > 0, d.name);
-      assert.ok(
-        ['straight', 'curve', 'lane-left', 'lane-right', 'lane-both', 'straight-border', 'curve-border'].includes(
-          guess.shape
-        ),
-        d.name + ': ' + guess.shape
-      );
-    }
-  assert.ok(pictures > 100);
-});
-test('starting guesses use the pack road, the radius in the name and published lengths', () => {
-  const guess = (sku: string, name?: string) =>
-    G.startingShape(name ? scalextric.pieces.find(d => d.name === name)! : bySku(sku), scalextric.pieces);
-  const pit = guess('C7014');
-  assert.equal(pit.shape, 'lane-left');
-  assert.equal(pit.parameters.widthMm, 156);
-  assert.equal(pit.parameters.laneSpacingMm, 78);
-  assert.equal(guess('C7015').shape, 'lane-right');
-  const changer = guess('C7036');
-  assert.equal(changer.shape, 'lane-both');
-  assert.equal(changer.parameters.lengthMm, 525);
-  const outer = guess('C8228');
-  assert.equal(outer.shape, 'curve-border');
-  assert.equal(outer.parameters.side, 'outer');
-  assert.equal(outer.parameters.innerRadiusMm, 214 + 156, 'outside the R2 road');
-  const inner = guess('C8225');
-  assert.equal(inner.parameters.side, 'inner');
-  assert.equal(inner.parameters.innerRadiusMm! + inner.parameters.widthMm, 214, 'inside the R2 road');
-  const banked = guess('C8297');
-  assert.equal(banked.shape, 'curve');
-  assert.equal(banked.parameters.innerRadiusMm, 370);
-  assert.equal(banked.parameters.angleDeg, 45);
-  assert.equal(guess('', 'Side-swipe transition · in').parameters.lengthMm, 350);
-  assert.equal(guess('C8222').parameters.lengthMm, 175);
-  // A measured piece starts from its own measurements.
-  assert.deepEqual(guess('C8206').parameters, bySku('C8206').parameters);
 });

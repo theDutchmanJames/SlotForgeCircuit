@@ -507,6 +507,8 @@ const pack = {
     'Add P070 after obtaining a clear assembly reference',
   ],
 };
+const Approx: typeof import('./approximate.ts') = require('./approximate.ts');
+Approx.apply(pack, art, root, id => id.slice(8), grain);
 fs.writeFileSync(path.join(root, 'pack.json'), JSON.stringify(pack, null, 2));
 fs.writeFileSync(
   path.join(root, 'coverage.json'),

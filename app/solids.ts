@@ -246,6 +246,22 @@ function along(p: SF.PlacedPiece, d: SF.PieceDefinition, t: number) {
     const next = middle(i + 1);
     turn = F.deg(Math.atan2(next[1] - local[1], next[0] - local[0]));
     length = d.geometry.centrelineLengthMm;
+  } else if (q.type === 'track' && q.roads!.length === 1 && !q.outline) {
+    // One shaped road: its outline is the left edge, then the right edge back.
+    const outline = d.geometry.sampledOutline!,
+      n = outline.length / 2,
+      i = Math.max(0, Math.min(n - 2, Math.floor(t * (n - 1)))),
+      middle = (k: number) => [0, 1].map(a => (outline[k][a] + outline[outline.length - 1 - k][a]) / 2);
+    local = middle(i);
+    const next = middle(i + 1);
+    turn = F.deg(Math.atan2(next[1] - local[1], next[0] - local[0]));
+    length = d.geometry.centrelineLengthMm;
+  } else if (q.type === 'track') {
+    // Branches and crossings: along the middle of their footprint.
+    const [bx, by, bw, bh] = d.geometry.boundsMm;
+    local = [bx + bw * t, by + bh / 2];
+    turn = 0;
+    length = bw;
   } else {
     local = [q.lengthMm! * t, w];
     turn = 0;

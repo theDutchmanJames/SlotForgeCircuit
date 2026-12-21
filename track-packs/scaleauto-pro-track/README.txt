@@ -1,7 +1,7 @@
 ScaleAuto Pro Track — design draft 0.1.0
 
 Open index.html. 49 SVG drawings, 48 product definitions,
-15 road models and 15 border models.
+20 road models and 15 border models.
 
 Published road: 200 mm wide, 100 mm slot spacing, six nested radii.
 Centred slot offsets are derived. Straight borders: 48 mm wide; applying this

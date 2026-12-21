@@ -182,7 +182,6 @@
             </button>
             <div id="catalogue-filter-menu" class="lb-menu" role="group" aria-label="Piece list options" hidden>
               <p class="menu-label">Show</p>
-              <label class="lb-check"><input id="buildable" type="checkbox" checked /> Ready to place only</label>
               <label class="lb-check search-all"><input id="search-all" type="checkbox" /> Search every pack</label>
               <label class="lb-check"><input id="catalogue-all" type="checkbox" /> All folders in one list</label>
               <p class="menu-label">When placing</p>
@@ -412,8 +411,7 @@
                     <button class="btn small" id="edit-routed-section" hidden>Edit routed section…</button
                     ><button class="btn small ghost" id="squeeze-routed-section" hidden>Lane spacing…</button
                     ><button class="btn small ghost" id="adjust-plastic-lanes" hidden>Squeeze / Spread lanes…</button
-                    ><button id="add-borders" class="btn small">Add borders…</button
-                    ><button id="reference-resize" class="btn small" hidden>Edit reference planning…</button>
+                    ><button id="add-borders" class="btn small">Add borders…</button>
                   </div>
                   <details class="inspector-subfolder" id="position-folder">
                     <summary>Position &amp; rotation</summary>
@@ -485,8 +483,8 @@
                   <dd id="free-area" hidden></dd>
                   <dt>Border pieces</dt>
                   <dd id="border-total">0</dd>
-                  <dt>Reference pictures</dt>
-                  <dd id="reference-total">0</dd>
+                  <dt>Trackside items</dt>
+                  <dd id="scenery-total">0</dd>
                 </dl>
                 <details class="inspector-subfolder">
                   <summary>Measurement notes</summary>
@@ -1332,10 +1330,6 @@
             <span class="eyebrow">CUSTOM TRACK PACK</span>
             <h2>Create a track piece</h2>
             <p id="piece-pack-name" class="fine"></p>
-            <p id="custom-guess" class="fine" hidden>
-              Only a picture of this piece is known, so these measurements are a starting guess. Measure yours and
-              adjust them.
-            </p>
           </div>
           <button type="button" class="btn square" data-close="piece-dialog" aria-label="Close">×</button>
         </div>
@@ -1488,78 +1482,6 @@
           ><button type="submit" class="btn primary" id="create-piece">Create & add to track</button>
         </div>
       </form>
-    </dialog>
-    <dialog id="reference-dialog">
-      <div class="dialog-heading">
-        <h2 id="reference-name"></h2>
-        <button class="btn square" data-close="reference-dialog" aria-label="Close">×</button>
-      </div>
-      <img id="reference-image" alt="Track piece reference" />
-      <p id="reference-notes"></p>
-      <p class="fine">
-        Use this artwork to plan a layout even when measurements are incomplete. Planning magnets align approximate road
-        ends; they do not create guide slots or validate physical fit. PDFs include the picture and quantities.
-      </p>
-      <label class="check"><input id="reference-snap" type="checkbox" /> Enable approximate snapping</label>
-      <div id="reference-display-fields" class="form-grid">
-        <label
-          >Display width · mm<input
-            id="reference-width"
-            type="number"
-            min="1"
-            max="10000"
-            step="any"
-            value="350" /></label
-        ><label
-          >Display height · mm<input id="reference-height" type="number" min="1" max="10000" step="any" value="200"
-        /></label>
-      </div>
-      <div id="reference-planning-fields">
-        <label class="field"
-          >Planning shape<select id="reference-shape">
-            <option value="straight">Straight</option>
-            <option value="curve">Curve</option>
-          </select></label
-        >
-        <div class="form-grid">
-          <label
-            >Road width · mm<input
-              id="reference-road-width"
-              type="number"
-              min="1"
-              max="10000"
-              step="any"
-              value="200" /></label
-          ><label id="reference-length-field"
-            >Straight length · mm<input
-              id="reference-length"
-              type="number"
-              min="1"
-              max="10000"
-              step="any"
-              value="350" /></label
-          ><label id="reference-radius-field"
-            >Inner radius · mm<input
-              id="reference-radius"
-              type="number"
-              min="1"
-              max="10000"
-              step="any"
-              value="300" /></label
-          ><label id="reference-angle-field"
-            >Curve angle · °<input id="reference-angle" type="number" min="1" max="359" step="any" value="45"
-          /></label>
-        </div>
-        <p class="fine">
-          These dimensions guide the drawing and magnets. Use matching road widths within the same track pack.
-          Left/right Hybrid pieces keep their own artwork and handedness.
-        </p>
-      </div>
-      <p id="reference-error" class="error" role="status"></p>
-      <div class="dialog-actions">
-        <button class="btn" data-close="reference-dialog">Cancel</button
-        ><button id="reference-place" class="btn primary">Place in layout</button>
-      </div>
     </dialog>
     <dialog id="borders-dialog">
       <div class="dialog-heading">

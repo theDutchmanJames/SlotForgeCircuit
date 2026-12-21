@@ -52,15 +52,15 @@ export function section(polygons: number[][][], fill: 'NonZero' | 'EvenOdd' = 'N
   return new wasm!.CrossSection(oriented, fill);
 }
 
-/** Every piece with a footprint of its own: all but FreeForm drawings and picture-only pieces. */
+/** Every piece with a footprint of its own: all but FreeForm drawings and trackside items. */
 export function solid(d: SF.PieceDefinition): boolean {
   const q = d.parameters;
-  return !!q && !q.planning && q.type !== 'freeform' && q.type !== 'reference';
+  return !!q && q.type !== 'freeform' && q.type !== 'scenery';
 }
-/** Plastic road and border pieces: routed, FreeForm and picture-only pieces have checks of their own. */
+/** Plastic road and border pieces: routed and FreeForm pieces have checks of their own. */
 export function eligible(d: SF.PieceDefinition): boolean {
   const q = d.parameters;
-  return !!q && !q.routed && !q.planning && (q.type.startsWith('straight') || q.type.startsWith('curve'));
+  return !!q && !q.routed && (q.type.startsWith('straight') || q.type.startsWith('curve') || q.type === 'track');
 }
 
 function shape(p: SF.PlacedPiece, d: SF.PieceDefinition, F: typeof Forge) {

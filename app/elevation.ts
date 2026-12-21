@@ -117,9 +117,16 @@ function strips(p: SF.PlacedPiece, d: SF.PieceDefinition, F: typeof Forge): Stri
       const a = F.rad((q.angleDeg! * i) / n);
       put(F.G.pt(q.innerRadiusMm!, a), F.G.pt(q.innerRadiusMm! + q.widthMm, a), i / n);
     }
-  } else if (q.type === 'reference' && q.planning) {
+  } else if (q.type === 'scenery') return [];
+  else if (q.type === 'track' && q.roads!.length === 1 && !q.outline) {
+    // One shaped road: its outline is the left edge, then the right edge back.
+    const outline = d.geometry.sampledOutline!,
+      n = outline.length / 2;
+    for (let i = 0; i < n; i++) put(outline[i], outline[outline.length - 1 - i], i / (n - 1));
+  } else if (q.type === 'track' || q.taper) {
+    // Branches and crossings: their footprint, rising from one end to the other.
     const b = d.geometry.boundsMm;
-    /* Reference artwork is only a conservative display footprint. */ put([b[0], b[1]], [b[0], b[1] + b[3]], 0);
+    put([b[0], b[1]], [b[0], b[1] + b[3]], 0);
     put([b[0] + b[2], b[1]], [b[0] + b[2], b[1] + b[3]], 1);
   } else {
     put([0, 0], [0, q.widthMm], 0);
@@ -251,11 +258,6 @@ function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge)
     issues.push({
       code: 'height-budget',
       message: 'Elevation checks are incomplete: this layout exceeds the overlap-check budget.',
-    });
-  if (pieces.some(p => defs[p.definitionId].parameters.type === 'reference'))
-    issues.push({
-      code: 'height-reference',
-      message: 'Reference-piece clearance uses approximate display footprints; verify against the actual pieces.',
     });
   if (cache.size >= 8) cache.delete(cache.keys().next().value!);
   cache.set(key, issues);

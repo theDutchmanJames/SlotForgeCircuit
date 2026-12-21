@@ -145,7 +145,6 @@ test('Print drawing uses regenerated geometry and ignores the editor-only space 
   assert.ok(Math.max(a.width, a.height) <= 2401);
   assert.match(a.svg, /#f0f0ed/);
   assert.match(a.svg, /scale\(1/);
-  assert.match(a.svg, /REFERENCE/);
   assert.doesNotMatch(a.svg, /onload=/);
   assert.deepEqual(I.prepare(raw).track.lanes, I.prepare(fixture()).track.lanes);
 });

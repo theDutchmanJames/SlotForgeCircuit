@@ -552,6 +552,8 @@ const pack = {
     'Expand current powerbase and set-only catalogue',
   ],
 };
+const Approx: typeof import('./approximate.ts') = require('./approximate.ts');
+Approx.apply(pack, art, root, id => id.slice(id.indexOf(':') + 1), grain);
 fs.writeFileSync(path.join(root, 'pack.json'), JSON.stringify(pack, null, 2));
 fs.writeFileSync(
   path.join(root, 'coverage.json'),

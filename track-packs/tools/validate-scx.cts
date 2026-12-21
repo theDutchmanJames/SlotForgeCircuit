@@ -1,7 +1,8 @@
 import type { CheckResult, TrackPack } from './pack-types.d.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
-  assert = require('node:assert/strict');
+  assert = require('node:assert/strict'),
+  G: typeof import('./geometry.ts') = require('./geometry.ts');
 const root = path.resolve(__dirname, '../scx'),
   pack: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
   checks: CheckResult[] = [];
@@ -30,14 +31,13 @@ check('Piece, asset, source and retail references resolve without duplicate iden
     });
   }
 });
-check('Unverified drawings cannot enter snapping, border-fit or lane-length calculations', () => {
+check('Every piece has approximate dimensions on the drawing grid, never claiming an exact fit', () => {
   assert.equal(pack.defaults.trackWidthMm, null);
   assert.equal(pack.defaults.laneSpacingMm, null);
   for (const p of pack.pieces) {
-    assert.equal(p.geometry, null);
-    assert.equal(p.preview.units, 'illustrative-coordinate-units');
-    for (const name of ['nominalSnap', 'nominalBorderFit', 'nominalLaneLength', 'exactFit'])
-      assert.equal(p.capabilities[name], false);
+    assert.equal(p.geometry!.status, 'approximate');
+    assert.deepEqual(JSON.parse(JSON.stringify(G.derive(p.geometry!.parameters))), p.geometry!.derived);
+    assert.equal(p.capabilities.exactFit, false);
     assert.ok(p.preview.bounds.every(Number.isFinite));
     assert.ok(p.preview.bounds[2] > 0 && p.preview.bounds[3] > 0);
   }
@@ -89,11 +89,9 @@ check('Retail quantities are separate from cartons and unresolved assembly inven
   assert.equal(find('U10295X200').physicalTrackPieces, 0);
   assert.equal(find('U10591X100').physicalTrackPieces, 0);
 });
-check('Provisional R4 artwork and elevation views cannot masquerade as measured footprints', () => {
-  assert.equal(find('U10474X200').preview.status, 'provisional-family-illustration');
+check('Provisional R4 appearance stays noted, and trackside devices are drawn from above', () => {
   assert.equal(find('U10474X200').evidence.appearance, 'family-based-provisional');
-  for (const id of ['U10590X100', 'A10593X100', 'U10295X200'])
-    assert.equal(find(id).preview.representation, 'front-elevation-identification');
+  for (const id of ['U10590X100', 'A10593X100', 'U10295X200']) assert.equal(find(id).geometry!.template, 'scenery');
 });
 check('SCX surface differs from other brands and plain roads carry no centreline markings', () => {
   for (const id of [
@@ -111,9 +109,9 @@ check('SCX surface differs from other brands and plain roads carry no centreline
     assert.ok(!svg.includes('stroke-dasharray'));
     assert.ok(!svg.includes('ninco-grain'));
   }
-  const passive = fs.readFileSync(path.join(root, find('U10475X200').asset), 'utf8'),
-    digital = fs.readFileSync(path.join(root, find('E10288X200').asset), 'utf8');
-  assert.ok(digital.length > passive.length);
+  // The passive crossover swaps its slots; the Advance changer keeps them and adds switching routes.
+  assert.ok(find('U10475X200').geometry!.parameters.laneRoutes);
+  assert.equal(find('E10288X200').geometry!.parameters.laneChange, 'both');
 });
 fs.writeFileSync(
   path.join(root, 'validation.json'),

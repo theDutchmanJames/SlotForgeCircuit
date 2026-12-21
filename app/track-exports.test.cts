@@ -36,9 +36,10 @@ test('Saved exports use their own geometry, inventory, profile and timing withou
     result.inventory.reduce((n, r) => n + r.count, 0),
     saved.pieces.length
   );
-  assert.equal(result.summary.references, 1);
+  // The older layout's picture piece has no dimensions to go on, so it loads as a trackside item.
+  assert.equal(result.summary.scenery, 1);
   assert.ok(result.summary.length > 0);
-  assert.match(X.csv(result), /Reference/i);
+  assert.match(X.csv(result), /Reference picture placeholder/);
   result.pieces[0].x += 100;
   assert.deepEqual(saved, before);
 });
@@ -95,17 +96,17 @@ test('Unavailable, invalid or incompatible saved sources never fall back to the 
   for (const change of [{ units: 'inches' }, { integration: { contractVersion: '99.0.0' } }])
     await assert.rejects(X.resolveSource('saved:bad', current, async () => ({ layout: { ...fixture(), ...change } })));
 });
-test('Empty tracks have no fabricated lengths or inventory and reference rows have unknown lengths', () => {
+test('Empty tracks have no fabricated lengths or inventory, and trackside items count without a length', () => {
   const raw = fixture();
   raw.pieces = raw.pieces.filter(
     (p: SF.PlacedPiece) =>
       raw.definitions.find((d: SF.PieceDefinition) => d.id === p.definitionId).parameters.type === 'reference'
   );
-  const reference = X.build(raw);
-  assert.equal(reference.summary.length, 0);
-  assert.equal(reference.summary.roads, 0);
-  assert.equal(reference.summary.references, 1);
-  assert.match(X.csv(reference), /"reference","",/);
+  const scenery = X.build(raw);
+  assert.equal(scenery.summary.length, 0);
+  assert.equal(scenery.summary.roads, 0);
+  assert.equal(scenery.summary.scenery, 1);
+  assert.match(X.csv(scenery), /"scenery","",/);
   raw.pieces = [];
   const empty = X.build(raw);
   assert.equal(empty.inventory.length, 0);

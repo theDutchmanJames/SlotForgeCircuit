@@ -88,7 +88,7 @@ check('Border attachment faces meet the published road edges and add 60 mm', () 
   assert.equal(pack.pieces.filter(p => p.capabilities.nominalBorderFit).length, 11);
 });
 check('All stored models agree with derived endpoints and connector lane ordering', () => {
-  for (const p of pack.pieces.filter(p => p.geometry)) {
+  for (const p of pack.pieces.filter(p => p.geometry && p.geometry.status !== 'approximate')) {
     assert.deepEqual(p.geometry!.derived, G.derive(p.geometry!.parameters));
     const g = p.geometry!.derived;
     g.lanePaths.forEach((l, i) => {
@@ -98,7 +98,7 @@ check('All stored models agree with derived endpoints and connector lane orderin
   }
 });
 check('Conflicted border, special pieces and hardware cannot claim measured fit or route length', () => {
-  assert.equal(find('P058').geometry, null);
+  assert.equal(find('P058').geometry!.status, 'approximate');
   assert.deepEqual(
     find('P058').conflicts![0].values.map(v => v.value),
     [11.25, 22.5]
@@ -112,7 +112,7 @@ check('Conflicted border, special pieces and hardware cannot claim measured fit 
     }
   }
   for (const id of ['P006', 'P046', 'P027', 'P090', 'P015', 'P016', 'P096', 'P097', 'P098'])
-    assert.equal(find(id).geometry, null);
+    assert.equal(find(id).geometry!.status, 'approximate');
 });
 check('Retail units, road sections and unverified assembly contents stay separate', () => {
   assert.equal(find('P010').physicalTrackPieces, 0);
@@ -123,7 +123,7 @@ check('Retail units, road sections and unverified assembly contents stay separat
   assert.equal(find('P090').mirror.mode, 'forbidden');
 });
 check('Policar artwork keeps black borders and plain roads without Carrera kerbs or centre dashes', () => {
-  for (const p of pack.pieces.filter(p => p.geometry)) {
+  for (const p of pack.pieces.filter(p => p.geometry && p.geometry.status !== 'approximate')) {
     const s = fs.readFileSync(path.join(root, p.asset), 'utf8');
     assert.ok(s.includes('pc-grain'));
     assert.ok(!s.includes('stroke-dasharray'));

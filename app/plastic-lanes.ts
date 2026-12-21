@@ -8,6 +8,9 @@ function supported(p: SF.PieceParameters | null | undefined): boolean {
     ['straight', 'curve'].includes(p.type) &&
     !p.routed &&
     !p.laneChange &&
+    !p.laneRoutes &&
+    !p.slotless &&
+    !p.endFamily &&
     // No lane count at all compares false.
     (p.laneOffsetsMm?.length ?? p.laneCount)! >= 2
   );

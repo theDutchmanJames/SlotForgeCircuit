@@ -759,7 +759,7 @@ publish({
   defs,
   introduction: [
     'Modern SCX has blue-grey road, silver rails and open-loop connectors. This pack includes the shared Universal pieces, analogue power track, Advance devices, borders and elevation hardware.',
-    'All drawings are illustrative. Published straight lengths and supported curve angles are recorded, but modern width, lane spacing and radii remain unverified. No piece is enabled for snapping, physical-fit checks or lane-length calculation.',
+    'Published straight lengths and supported curve angles are recorded. Width, lane spacing and radii follow an approximate 170 mm grid taken from the drawings, so every piece places, snaps and measures; they are not verified measurements.',
     'The community measurements you supplied are preserved separately. They distinguish 80 mm closing and 90 mm quarter straights, but the conflicting current SKU labels remain unresolved. R4 border appearance is provisional.',
   ],
   featured: [

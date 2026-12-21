@@ -457,6 +457,82 @@ test('overlapping pieces: the geometry library loads, the Track sheet reports th
   await h.waitFor(`return !(${said});`, 'the overlap to go after Undo');
 });
 
+// Opens a tool from the Tools menu by the start of its name, and presses buttons in its window.
+const openTool = (h: Parameters<Parameters<typeof test>[1]>[0], name: string) =>
+  h.js(
+    `[...document.querySelectorAll('.menu-popover [role=menuitem]')].find(b => b.textContent.startsWith('${name}')).click();`
+  );
+const inTool = (name: string) =>
+  `[...document.querySelectorAll('#design-tool-dialog button')].find(b => b.textContent.startsWith('${name}'))`;
+const toolText = `document.getElementById('design-tool-dialog').textContent`;
+
+test('Car clearance envelope: one area per lane, conflicts in red with their size', async h => {
+  await h.section('builder');
+  await openTool(h, 'Car clearance');
+  await h.js(`${inTool('Show')}.click(); ${inTool('Check')}.click();`);
+  await h.waitFor(`return ${toolText}.includes('No conflicts found');`, 'a clear result for the example');
+  assert(
+    (await h.js(`return document.querySelectorAll('#design-overlay path[fill="#bd81ed"]').length;`)) === 2,
+    'expected one area per lane'
+  );
+  await h.js(
+    `document.querySelector('#design-tool-dialog input').value = '25'; ${inTool('Show')}.click(); ${inTool('Check')}.click();`
+  );
+  await h.waitFor(`return /overlap by about \\d+ mm/.test(${toolText});`, 'the overlap with extra drift');
+  assert(await h.js(`return !!document.querySelector('#design-overlay .car-clash');`), 'no conflict is drawn in red');
+  await h.js(`document.querySelector('#design-tool-dialog input').value = '0'; ${inTool('Show')}.click(); ${inTool('Hide')}.click();
+    document.getElementById('design-tool-dialog').close();`);
+});
+
+test('Gap assistant: fills a gap in the example and closes the loop again', async h => {
+  await h.section('builder');
+  const closed = `document.querySelector('.canvas-top').textContent.includes('Closed circuit')`;
+  assert(await h.js(`return ${closed};`), 'the example is not closed to start with');
+  // Leave out the first piece: click it, then Delete.
+  await h.js(`const p = document.querySelector('#canvas [data-id]'), at = { bubbles: true, button: 0, pointerId: 1, clientX: 0, clientY: 0 };
+    p.dispatchEvent(new PointerEvent('pointerdown', at)); p.dispatchEvent(new PointerEvent('pointerup', at));
+    document.getElementById('delete').click();`);
+  await h.waitFor(`return !(${closed});`, 'the gap');
+  await openTool(h, 'Gap assistant');
+  await h.js(`${inTool('Search up to 8')}.click();`);
+  await h.waitFor(`return /ways? to fill the gap/.test(${toolText});`, 'suggestions');
+  // The suggestions have a box of their own under the search.
+  await h.js(`document.querySelector('#design-tool-dialog .design-tool-body > div button').click();`);
+  await h.js(`document.querySelector('[data-gap-apply]').click();`);
+  await h.waitFor(`return ${closed};`, 'the loop to close again');
+  await h.click('#undo');
+  await h.click('#undo');
+  await h.waitFor(`return ${closed};`, 'the example back');
+});
+
+test('SVG / DXF: a merged outline and cut lines for the cutters you enter', async h => {
+  await h.section('routed');
+  await h.click('#routed-example');
+  await h.waitFor(`return document.getElementById('confirm-dialog').open;`, 'replace confirmation');
+  await h.click('#confirm-go');
+  await h.section('builder');
+  await h.waitFor(`return !document.getElementById('builder-cad').hidden;`, 'the CAD export');
+  await h.js(`document.getElementById('builder-cad').click();`);
+  await h.waitFor(`return document.getElementById('cad-dialog').open;`, 'the export window');
+  const layers = () => h.js(`return document.getElementById('cad-layers-summary').textContent;`);
+  assert(!/Cut line|Merged/.test(await layers()), 'cut lines are on without being asked for');
+  assert(await h.js(`return document.getElementById('cad-cutters').hidden;`), 'the cutter sizes show too early');
+  await h.click('#cad-options [name="outline"]');
+  await h.click('#cad-options [name="cuts"]');
+  const now = await layers();
+  for (const name of ['Merged track outline', 'Cut line: outside edge', 'Cut line: slots', 'Cut line: braid recess'])
+    assert(now.includes(name), `no "${name}" in: ${now}`);
+  await h.js(`const i = document.querySelector('#cad-options [name="slotCutterMm"]');
+    i.value = '9'; i.dispatchEvent(new Event('change', { bubbles: true }));`);
+  assert(!(await layers()).includes('Cut line: slots'), 'a 9 mm cutter still cuts the slot');
+  assert(
+    await h.js(`return document.getElementById('cad-messages').textContent.includes('too wide');`),
+    'the notes do not say the cutter is too wide'
+  );
+  await h.js(`document.getElementById('cad-dialog').close();`);
+  await h.click('#undo');
+});
+
 test('Help & Guides: F1 opens the guide for the page, it follows you, and the window searches', async h => {
   const title = () => h.js(`return document.querySelector('#guides-drawer .hg-dbody h3')?.textContent;`);
   await h.resize(1440, 900);

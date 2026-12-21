@@ -37,7 +37,7 @@ export default [
     id: 'cad',
     title: 'Drawings for CAD and cutting',
     note: 'Full-size SVG or DXF of your routed track, with the slots, braid lines and table on their own layers.',
-    words: 'cnc laser router template panels',
+    words: 'cnc laser router template panels cutter kerf offset toolpath compensation outline merge',
     related: ['routed-wood', 'table', 'export'],
     tool: 'export',
     body: `<ol class="hg-howto">
@@ -46,7 +46,12 @@ export default [
       <li>Save it as SVG or DXF.</li>
       <li>In your CAD program, measure the <b>100 mm scale line</b> to make sure nothing was resized.</li>
     </ol>
-    <p>The drawing holds only routed sections, not plastic pieces. The lines are the real edges: allow for the width of your cutter in your own program.</p>`,
+    <h4>Ready for a router</h4>
+    <ul class="hg-list">
+      <li><b>One merged outline</b> draws a single line round all the pieces that touch, instead of one per piece.</li>
+      <li><b>Cut lines for my cutters</b> asks for the width of your cutters and draws where their centre runs: round the outside, through the slots and through the braid recesses. Each has its own layer.</li>
+    </ul>
+    <p>With cut lines, turn off the cutter compensation in your CAM program, or it is counted twice. The other layers are the real edges, without compensation. The drawing holds only routed sections, not plastic pieces.</p>`,
   },
   {
     id: 'backup',

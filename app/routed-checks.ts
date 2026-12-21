@@ -355,6 +355,7 @@ function checks(items: SF.PlacedPiece[], defs: SF.Definitions, table?: SpaceGuid
       tabletop.map(p => p.id)
     );
   let pairs = 0;
+  const overlapping = new Set<string>();
   for (let i = 0; i < outlines.length; i++)
     for (let j = i + 1; j < outlines.length; j++) {
       const a = outlines[i],
@@ -364,14 +365,18 @@ function checks(items: SF.PlacedPiece[], defs: SF.Definitions, table?: SpaceGuid
         Math.min(a.b[1] + a.b[3], b.b[1] + b.b[3]) - Math.max(a.b[1], b.b[1]) < 0.05
       )
         continue;
-      if (overlap(a.poly, b.poly, a.b, b.b)) pairs++;
+      if (overlap(a.poly, b.poly, a.b, b.b)) {
+        pairs++;
+        overlapping.add(a.p.id).add(b.p.id);
+      }
     }
   if (pairs)
     warn(
       'overlap',
       pairs +
         (tabletop.length ? ' piece/routing footprint overlap(s)' : ' routed surface overlap(s)') +
-        ' found in the top view. Overpasses need separate height checks.'
+        ' found in the top view. Overpasses need separate height checks.',
+      [...overlapping]
     );
   const net = F.connections(roads, defs);
   if (roads.length && net.open.length)

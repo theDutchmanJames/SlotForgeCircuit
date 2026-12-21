@@ -1,6 +1,6 @@
 import * as DesignTools from './design-tools.ts';
 import * as Forge from './core.ts';
-import type { DesignIssue } from './design-tools.ts';
+import type { DesignIssue, GapSuggestion } from './design-tools.ts';
 import type { PlanningData } from './planning-data.ts';
 import type { SpaceGuide } from './core.ts';
 
@@ -65,14 +65,14 @@ function init(h: DesignToolsHost) {
   folder.append(content);
   section.append(folder);
   $('inspector-selection').after(section);
-  const action = (name: string, fn: () => void, host: Element = content) => {
+  const action = (name: string, fn: () => unknown, host: Element = content) => {
     const b = node('button', name, 'btn small');
     // The confirming action of a planning window is its main button; the tool list itself has none.
     if (host !== content && /^(Apply|Save|Add this|Download)/.test(name)) b.classList.add('primary');
     b.type = 'button';
-    b.onclick = () => {
+    b.onclick = async () => {
       try {
-        fn();
+        await fn();
       } catch (e) {
         if (dialog?.open) {
           let note = dialog.querySelector('[role=alert]');
@@ -555,6 +555,16 @@ function init(h: DesignToolsHost) {
       body
     );
   }
+  /** The pieces of a suggestion in order, the same ones together: "2 × Standard straight + R1 / 30° curve". */
+  function pieceList(found: GapSuggestion) {
+    const runs: { name: string; n: number }[] = [];
+    for (const p of found.items) {
+      const name = found.definitions[p.definitionId].name;
+      if (runs.at(-1)?.name === name) runs.at(-1)!.n++;
+      else runs.push({ name, n: 1 });
+    }
+    return runs.map(r => (r.n > 1 ? r.n + ' × ' : '') + r.name).join(' + ');
+  }
   function gap() {
     const s = h.get(),
       body = open('Gap assistant'),
@@ -592,9 +602,12 @@ function init(h: DesignToolsHost) {
     a.onchange = b.onchange = info;
     info();
     action(
-      'Search up to 4 catalogue pieces',
-      () => {
+      'Search up to 8 pieces',
+      async () => {
         results.replaceChildren();
+        summary.textContent = 'Searching…';
+        // Let the text show before the search starts.
+        await new Promise(done => setTimeout(done, 20));
         const out = T.gapSuggestions(
           s.items,
           s.defs,
@@ -603,14 +616,17 @@ function init(h: DesignToolsHost) {
           s.packs.flatMap(p => p.pieces)
         );
         summary.textContent =
-          out.found.length +
-          ' fit(s). ' +
+          (out.found.length
+            ? out.found.length + (out.found.length === 1 ? ' way' : ' ways') + ' to fill the gap, shortest first. '
+            : 'Nothing fits. ') +
           (out.limited
-            ? 'Bounded search; further combinations may exist.'
-            : 'Fixed dimensions; endpoint fit only. Review overlaps and physical clearance.');
+            ? 'There may be more.'
+            : out.found.length
+              ? 'Other orders of the same pieces are left out.'
+              : 'Every combination of up to 8 pieces was tried. Move or change a piece near the gap and search again.');
         for (const found of out.found)
           action(
-            found.items.map(p => found.definitions[p.definitionId].name).join(' + '),
+            pieceList(found) + (found.overlaps ? ' · overlaps the track' : ''),
             () => {
               if (s.items.length + found.items.length > F.MAX_PIECES)
                 throw Error(`This would take the track past ${F.MAX_PIECES} pieces.`);
@@ -699,7 +715,7 @@ function init(h: DesignToolsHost) {
     body.append(
       node(
         'p',
-        `Car: ${size.lengthMm} × ${size.widthMm} mm. Change actual dimensions in Tune profile. Rectangles are centred on the slot: a sampled planning aid, not a vehicle-dynamics or collision simulation.`,
+        `Car: ${size.lengthMm} × ${size.widthMm} mm. Change actual dimensions in Tune profile. The purple area is the room a car takes up, centred on the slot. Where cars on different lanes would touch it turns red. It is a planning aid: real cars also slide and swing.`,
         'fine'
       )
     );
@@ -733,7 +749,10 @@ function init(h: DesignToolsHost) {
         for (const issue of issues) action(issue.message, () => locate(issue), list);
         if (!issues.length)
           list.append(
-            node('p', 'No conflicts in the sampled checks. Check car overhang and real clearances before construction.')
+            node(
+              'p',
+              'No conflicts found: cars keep clear of each other and of the table edge. Try your own cars before you build.'
+            )
           );
       },
       body

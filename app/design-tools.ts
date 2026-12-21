@@ -1,4 +1,6 @@
+import * as Car from './car-envelope.ts';
 import * as F from './core.ts';
+import * as Gap from './gap-search.ts';
 import * as RC from './routed-checks.ts';
 // worldSegments() falls back to each lane's own length when a section has none.
 import type { Port, RouteSection } from './core.ts';
@@ -34,6 +36,8 @@ export interface GapSuggestion {
   gapMm: number;
   angleDeg: number;
   definitions: SF.Definitions;
+  /** The pieces would lie on top of the track that is there. */
+  overlaps: boolean;
 }
 /** A piece of a connected stretch in driving order, entered at connector `entry` (chain()). */
 export interface ChainEntry {
@@ -152,67 +156,91 @@ function replace(
   };
 }
 function gapSuggestions(
-  _items: SF.PlacedPiece[],
+  items: SF.PlacedPiece[],
   defs: SF.Definitions,
   start: Port,
   end: Port,
   candidates: SF.PieceDefinition[],
-  { depth = 4, budget = 4000 } = {}
+  { depth = 8, budget = 300000 } = {}
 ) {
   if (!start || !end || (start.pieceId === end.pieceId && start.index === end.index))
     throw Error('Choose two different open ends.');
   if (Math.abs(start.heightMm - end.heightMm) > 0.15)
     throw Error('Match the open-end heights before searching for a flat connection.');
   const nd = { ...defs },
-    pool = candidates
-      .filter(
-        d =>
-          ['straight', 'curve'].includes(d.parameters?.type) &&
-          !d.parameters.routed &&
-          !d.parameters.laneChange &&
-          d.geometry?.connectors.length === 2 &&
-          F.compatible(F.ports(F.pose(d), { [d.id]: d })[0], start)
-      )
-      .slice(0, 120)
-      .map(d => catalogueDefinition(d, nd)),
-    found: GapSuggestion[] = [],
-    queue: { placed: SF.PlacedPiece[]; port: Port }[] = [{ placed: [], port: start }];
-  let visited = 0;
-  while (queue.length && visited < budget) {
-    const current = queue.shift()!;
-    for (const d of pool)
-      for (const flip of d.mirror ? [false, true] : [false]) {
-        if (++visited > budget) break;
-        let p = F.pose(d);
-        if (start.heightMm)
-          p.elevation = { ...F.Elevation.settings(undefined), startMm: start.heightMm, endMm: start.heightMm };
-        p.flip = flip;
-        const incoming = F.ports(p, nd)[0];
-        if (!F.compatible(incoming, current.port)) continue;
-        p = F.join(p, d, 0, current.port);
-        const [a, b] = F.ports(p, nd);
-        if (!F.slotsMatch(a, current.port, 0.15)) continue;
-        const placed = [...current.placed, p],
-          gap = distance(b.position, end.position),
-          angle = Math.abs(Math.abs(F.wrap(b.angle - end.angle)) - 180);
-        if (
-          gap < 0.15 &&
-          angle < 0.1 &&
-          F.compatible(b, end) &&
-          F.slotsMatch(b, end, 0.15) &&
-          Math.abs(b.heightMm - end.heightMm) < 0.15
-        ) {
-          found.push({ items: placed, gapMm: gap, angleDeg: angle, definitions: nd });
-          if (found.length >= 8) return { found, visited, limited: true };
-        } else if (
-          placed.length < depth &&
-          queue.length < budget &&
-          gap < distance(start.position, end.position) + 3000
-        )
-          queue.push({ placed, port: b });
-      }
+    moves: (Gap.Move & { d: SF.PieceDefinition; flip: boolean })[] = [],
+    known = new Set<string>();
+  const place = (d: SF.PieceDefinition, flip: boolean, port: Port) => {
+    const p = F.pose(d);
+    if (start.heightMm)
+      p.elevation = { ...F.Elevation.settings(undefined), startMm: start.heightMm, endMm: start.heightMm };
+    p.flip = flip;
+    return F.join(p, d, 0, port);
+  };
+  // What each piece that fits the start does: how far it brings you and how much it turns.
+  for (const raw of candidates) {
+    if (
+      !['straight', 'curve'].includes(raw.parameters?.type) ||
+      raw.parameters.routed ||
+      raw.parameters.laneChange ||
+      raw.geometry?.connectors.length !== 2 ||
+      !F.compatible(F.ports(F.pose(raw), { [raw.id]: raw })[0], start)
+    )
+      continue;
+    const d = catalogueDefinition(raw, nd);
+    for (const flip of d.mirror ? [false, true] : [false]) {
+      const [a, b] = F.ports(place(d, flip, start), nd);
+      if (!F.compatible(a, start) || !F.slotsMatch(a, start, 0.15)) continue;
+      const x = b.position[0] - start.position[0],
+        y = b.position[1] - start.position[1],
+        c = Math.cos(F.rad(start.angle)),
+        n = Math.sin(F.rad(start.angle)),
+        move = { dx: x * c + y * n, dy: y * c - x * n, turn: F.wrap(b.angle - start.angle) },
+        // A copy of a piece in another pack brings nothing new.
+        key = [move.dx, move.dy, move.turn].map(v => Math.round(v * 1000) || 0).join(',');
+      if (known.has(key)) continue;
+      known.add(key);
+      moves.push({ ...move, d, flip });
+    }
   }
-  return { found, visited, limited: visited >= budget };
+  const { routes, visited, limited } = Gap.searchGap(
+      { x: start.position[0], y: start.position[1], heading: start.angle },
+      { x: end.position[0], y: end.position[1], heading: F.wrap(end.angle + 180) },
+      moves,
+      { depth, budget }
+    ),
+    found: GapSuggestion[] = [];
+  for (const route of routes) {
+    // Place the pieces for real: only what truly joins at both ends counts.
+    const placed: SF.PlacedPiece[] = [];
+    let port = start,
+      fits = true;
+    for (const i of route) {
+      const { d, flip } = moves[i],
+        p = place(d, flip, port),
+        [a, b] = F.ports(p, nd);
+      fits &&= F.compatible(a, port) && F.slotsMatch(a, port, 0.15);
+      placed.push(p);
+      port = b;
+    }
+    const gapMm = distance(port.position, end.position),
+      angleDeg = Math.abs(Math.abs(F.wrap(port.angle - end.angle)) - 180);
+    if (
+      !fits ||
+      gapMm >= 0.15 ||
+      angleDeg >= 0.1 ||
+      !F.compatible(port, end) ||
+      !F.slotsMatch(port, end, 0.15) ||
+      Math.abs(port.heightMm - end.heightMm) >= 0.15
+    )
+      continue;
+    const fresh = new Set(placed.map(p => p.id)),
+      overlaps = (F.Overlaps.find([...items, ...placed], nd, F) || []).some(o => o.pieceIds.some(id => fresh.has(id)));
+    found.push({ items: placed, gapMm, angleDeg, definitions: nd, overlaps });
+  }
+  // Ways that keep clear of the track first; the search itself gives the shortest first.
+  found.sort((a, b) => Number(a.overlaps) - Number(b.overlaps) || a.items.length - b.items.length);
+  return { found: found.slice(0, 8), visited, limited: limited || found.length > 8 };
 }
 function chain(items: SF.PlacedPiece[], defs: SF.Definitions, ids: string[]) {
   const subset = items.filter(p => ids.includes(p.id));
@@ -390,7 +418,12 @@ function overlay(
 ) {
   if (!curvature && !envelope) return '';
   let out = '';
-  for (const lane of sample(items, defs)) {
+  const exact = envelope ? Car.draw(items, defs, { widthMm, lengthMm, driftMm }, sample) : null;
+  if (exact !== null) {
+    out = exact;
+    envelope = false;
+  }
+  for (const lane of curvature || envelope ? sample(items, defs) : []) {
     for (let i = 1; i < lane.points.length; i++) {
       const a = lane.points[i - 1],
         b = lane.points[i],
@@ -430,6 +463,8 @@ function clearance(
     drift > 300
   )
     throw Error('Use valid car dimensions and a drift allowance from 0 to 300 mm.');
+  const exact = Car.issues(items, defs, table, { ...size, driftMm: drift }, sample);
+  if (exact) return exact;
   const lanes = sample(items, defs, Math.max(10, size.lengthMm / 6)),
     issues: DesignIssue[] = [],
     reported = new Set<string>(),

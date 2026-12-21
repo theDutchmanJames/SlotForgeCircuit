@@ -3916,6 +3916,17 @@ body[data-freeform='true'] .catalogue-panel .panel-heading #routed-controls {
   grid-template-columns: minmax(245px, 0.8fr) minmax(300px, 1.3fr);
   gap: 24px;
 }
+.cad-cutters {
+  width: 100%;
+  margin-top: 10px;
+}
+.cad-cutters[hidden] {
+  display: none;
+}
+.cad-cutters > .fine {
+  grid-column: 1 / -1;
+  margin: 0;
+}
 .cad-grid h3 {
   font-size: 14px;
   margin-top: 0;

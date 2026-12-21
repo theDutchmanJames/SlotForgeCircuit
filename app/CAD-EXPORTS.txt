@@ -40,6 +40,19 @@ radius. Turn compensation off in CAM when you use these layers. Depths, tabs,
 feeds and the order of cutting are not included.
 Both choices need the geometry library (Manifold) that loads with the app.
 
+3D FILES (STL)
+Import & Export, 3D files. Binary STL, millimetres, closed solids; z is up and
+the board lies on z = 0. Curves are within 0.03 mm of the drawing.
+Routed board: the merged board or the table, with slots and braid recesses at the
+depths of the profile; one file per panel for a table of boards. The track has
+to be flat. With different profiles the deepest and thickest values are used.
+Copper tape is not modelled.
+Bridge supports: portals with the road's width under every raised joint, and
+between joints that are further apart than you allow. The height is the surface
+height less the deck thickness; the top follows the slope. Supports avoid other
+track and borders below. Openings end at 45 degrees, to print without support
+material. Strength is not calculated.
+
 PLANNING-ONLY FOLD OVERRIDES
 In the routed section editor, choose Flowing curve / S-bend and enable
 Override folds - planning only to keep a visual piece with folded slots,

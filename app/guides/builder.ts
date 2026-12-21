@@ -43,7 +43,7 @@ export default [
     id: 'close-loop',
     title: 'Closing the loop',
     note: 'When every end is joined you get lap lengths and Live preview. Circuit can look for pieces that fill a gap.',
-    words: 'gap assistant circuit open ends join connect fit',
+    words: 'gap assistant circuit open ends join connect fit slack play tolerance imperfect joint nearly',
     related: ['find-problems', 'lengths', 'preview'],
     tool: 'builder',
     body: `<p>The label above the track tells you whether the circuit is closed.</p>
@@ -53,6 +53,8 @@ export default [
       <li>Click a result to see it, then <b>Add this connection</b>.</li>
     </ol>
     <p>The shortest ways come first. One that would lie on top of your track says <b>overlaps the track</b> and comes last.</p>
+    <h4>It fits on the table, but not on paper</h4>
+    <p>Real joints have some play, so a track can go together although the drawing leaves a gap. When two ends nearly meet (up to 60 mm and 12°), the <b>Track sheet</b> says how far apart they are. Choose <b>Treat as closed</b>, and you get lap lengths and Live preview. It also shows how much each joint in the loop has to give. <b>Open it again</b> undoes it.</p>
     <p>Circuit never stretches a plastic piece to make it fit. If nothing is found, change a straight or a curve near the gap and try again. Both ends must be at the same height.</p>
     <p class="hg-tip"><b>Tip:</b> on routed track, <b>Routed tools</b> in the piece list has <b>Fill closing gap…</b> and <b>Reshape to close…</b>, which bend a section to fit.</p>`,
   },
@@ -100,6 +102,22 @@ export default [
     <p class="hg-tip"><b>Good to know:</b> a measurement stays where you put it. It does not move along with the pieces.</p>`,
   },
   {
+    id: 'fit-space',
+    title: 'Fitting your room or table',
+    note: 'Set the space you have, and Circuit looks for the place and angle where the whole track fits.',
+    words: 'room table space guide fit place rotate turn position l-shape attic smallest size',
+    related: ['measure', 'table', 'lengths'],
+    tool: 'builder',
+    body: `<ol class="hg-howto">
+      <li>Choose <b>Space guide</b> above the track and enter your room or table: a rectangle, an L shape or several boards.</li>
+      <li>Choose <b>Tools › Fit track in my space…</b>.</li>
+      <li>You see the track in its new place and how much room is left all round. Choose <b>Apply: move the track</b>.</li>
+    </ol>
+    <p>Straight turns come first. Only when none of those fits does it try other angles, down to a quarter of a degree. In an L-shaped room the track can go round the missing corner.</p>
+    <p>If it does not fit, it says how far the track sticks out now. Take out a straight, or make the space larger.</p>
+    <p class="hg-tip"><b>Good to know:</b> your saved measurements move along with the track. A reference image stays where it is.</p>`,
+  },
+  {
     id: 'find-problems',
     title: 'Finding problems',
     note: 'Circuit lists what to look at. Click a line and it shows you the place on the track.',
@@ -112,6 +130,11 @@ export default [
       <li>Fix it, or press <kbd>Esc</kbd> to clear the ring.</li>
     </ol>
     <p>Pieces that lie on top of each other are listed too, with how much they overlap. Move one, or give the pieces heights to make a bridge.</p>
+    <ul class="hg-list">
+      <li><b>On top of each other:</b> the part two pieces share is red on the track, also while you drag.</li>
+      <li><b>Outside your space:</b> with a space guide or table, you see how far pieces stick out.</li>
+      <li><b>Cars that would touch:</b> uses the car size under Preview car. If it says the car is wider than the lanes, set the scale of your cars there.</li>
+    </ul>
     <p>Two more checks are in <b>Tools</b>:</p>
     <ul class="hg-list">
       <li><b>Car clearance envelope…</b> shows the room a car takes up on every lane. Where two cars would touch it turns red, and the list says by how much. It also says how far a car sticks out over your table.</li>
@@ -124,7 +147,7 @@ export default [
     title: 'Heights and bridges',
     note: 'Give a piece a start and an end height to make ramps and bridges, and see if cars fit underneath.',
     words: 'ramp elevation slope flyover crossing over under level',
-    related: ['find-problems', 'edit-pieces', 'ff-heights'],
+    related: ['find-problems', 'edit-pieces', 'solids', 'ff-heights'],
     tool: 'builder/heights',
     body: `<ol class="hg-howto">
       <li>Select a piece. Its two ends are marked A and B.</li>
@@ -172,13 +195,14 @@ export default [
     id: 'lengths',
     title: 'Lengths and lanes',
     note: 'The length of each lane and the space your track needs.',
-    words: 'lap footprint size metres feet inches total centreline difference',
+    words: 'lap footprint size metres feet inches total centreline difference surface area smallest room',
     related: ['close-loop', 'measure', 'settings'],
     tool: 'builder/lengths',
     body: `<ul class="hg-list">
       <li>The length per lane appears once the track is one closed loop.</li>
-      <li>The footprint is the rectangle the track fits in as it lies now.</li>
-      <li>Two separate loops in one tab give no lane lengths. Put each loop in a tab of its own.</li>
+      <li><b>Smallest room it fits in</b> is the smallest rectangle at any angle, and how far to turn the track for it.</li>
+      <li><b>Track surface</b> is what the track covers, and <b>Free space left</b> what remains of your space guide.</li>
+      <li>Loops side by side, such as four lanes made of two double tracks, each get their lane lengths. The longest loop comes first.</li>
     </ul>
     <p>When one lane is longer, the Track sheet says by how much. A crossover evens that out.</p>
     <p>Prefer feet and inches? Choose <b>Imperial</b> in Settings.</p>`,

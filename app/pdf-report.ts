@@ -1,8 +1,10 @@
 import { jsPDF as jsPDF, fonts as fonts } from './pdf-library.ts';
 import * as X from './track-exports.ts';
 import * as F from './core.ts';
+import * as Space from './space.ts';
 import * as Units from './units.ts';
 import type { FreeformNode } from './freeform.ts';
+import type { SpaceGuide } from './table-shape.ts';
 import type { Measurement } from './planning-data.ts';
 
 /** Text as jsPDF takes it: a string or lines. */
@@ -15,6 +17,34 @@ export interface ReportDiagram {
 }
 
 const metres = (n: number) => (n / 1000).toFixed(2) + ' m';
+/** What the exact checks say about the layout, as sentences; empty while the geometry library is not loaded. */
+function fitNote(model: {
+  pieces: SF.PlacedPiece[];
+  definitions: SF.Definitions;
+  layout: { workspace?: { spaceGuide?: SpaceGuide | null } };
+}): string {
+  if (!F.Overlaps.ready() || !model.pieces.length) return '';
+  const { pieces, definitions: defs } = model,
+    space = model.layout.workspace?.spaceGuide || null,
+    room = Space.smallestRoom(pieces, defs),
+    surface = Space.areas(pieces, defs, space),
+    clashes = F.Overlaps.trouble(pieces, defs, F).length,
+    over = space ? Space.sticksOut(pieces, defs, space) || [] : [],
+    parts = [
+      clashes
+        ? `${clashes} ${clashes === 1 ? 'pair of pieces overlaps' : 'pairs of pieces overlap'}: see Find problems in Circuit.`
+        : 'No pieces overlap.',
+      room
+        ? `Smallest room: ${Math.ceil(room.lengthMm - 0.01)} x ${Math.ceil(room.widthMm - 0.01)} mm` +
+          (Math.round(room.angle) ? `, turned ${Math.round(room.angle)} degrees.` : '.')
+        : '',
+      surface ? `Track surface: ${(surface.trackMm2 / 1e6).toFixed(2)} m2.` : '',
+      over.length
+        ? `${over.length} ${over.length === 1 ? 'piece sticks' : 'pieces stick'} out of the space, by up to ${Math.max(1, Math.round(over[0].overMm))} mm.`
+        : '',
+    ];
+  return ' ' + parts.filter(Boolean).join(' ');
+}
 function create(
   raw: unknown,
   diagram: ReportDiagram,
@@ -151,7 +181,7 @@ function create(
   text('Layout overview - fitted to page, not a 1:1 template.', margin, y, 7.5, false, muted);
   y += 8;
   if (network.closed) {
-    const lanes = model.layout.track.lanes;
+    const lanes = X.lapsOf(model.layout);
     paragraph(
       lanes.map((lane, i) => (lane.label || 'Lane ' + (i + 1)) + ': ' + metres(lane.lengthMm)).join('   |   '),
       9,
@@ -281,7 +311,8 @@ function create(
       : 'Calculated nominal or user-entered dimensions. ') +
       (model.routed.sections
         ? 'Footprint includes piece verges or tabletop slot/conductor geometry; 2D checks do not verify vehicle clearance or bridge heights.'
-        : 'Footprint includes placed borders; overlaps and vertical clearance are not checked.') +
+        : 'Footprint includes placed borders.') +
+      fitNote(model) +
       (hasFlowing ? ' Flowing curves use numerically sampled paths.' : '') +
       (hasSwitches ? ' Lane changers use straight-through routes for these totals.' : ''),
     8
@@ -311,7 +342,12 @@ function create(
     const P = F.Power,
       saved = model.layout.workspace?.power;
     if (!P || !saved || !P.used(P.settings(saved))) return;
-    const a = P.analyse(model.network, model.pieces, model.definitions, saved);
+    const a = P.analyse(
+      network.loops > 1 ? { ...network, closed: false } : network,
+      model.pieces,
+      model.definitions,
+      saved
+    );
     if (!a.stretches?.length) return;
     newPage();
     text('Power taps and test sheet', margin, y + 5, 13, true);

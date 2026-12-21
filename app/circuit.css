@@ -10110,3 +10110,77 @@ body.hg-drawer-open #builder-view .canvas-bottom > span {
     display: none;
   }
 }
+
+/* Pieces that lie on each other, on the canvas; and the space behind a preview. */
+#overlap-layer path {
+  fill: #e5484d;
+  fill-opacity: 0.45;
+  stroke: #e5484d;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.tool-preview-space {
+  fill: color-mix(in srgb, var(--ink) 6%, transparent);
+  stroke: var(--muted);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+/* 3D files in Import & Export. */
+.shop-stage[data-format='solid'] {
+  place-items: start stretch;
+}
+.shop-solids {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.shop-solids-wait {
+  padding: 60px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+.shop-solids-picture {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ui-inset);
+}
+.shop-solids-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.shop-solids-list .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.shop-solids-map {
+  padding: 10px;
+  border-radius: 10px;
+  background: #fff;
+}
+.shop-solids-map svg {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+}
+
+/* Joints that nearly meet, on the Track sheet and on the canvas. */
+.ts-joints {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin: 8px 0 4px;
+}
+.ts-joints[hidden] {
+  display: none;
+}
+.port.slack-joint {
+  fill: none;
+  stroke: #f0bd6b;
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+}

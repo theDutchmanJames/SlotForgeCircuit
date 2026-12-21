@@ -35,6 +35,14 @@ declare namespace SF {
     locked?: boolean;
     groupId?: string;
     elevation?: Elevation;
+    /** Joints you accepted although the ends do not quite meet; kept on one of the two pieces. */
+    joins?: SlackJoin[];
+  }
+  /** End `index` of this piece counts as joined to end `toIndex` of piece `to`. */
+  interface SlackJoin {
+    index: number;
+    to: string;
+    toIndex: number;
   }
 
   /**

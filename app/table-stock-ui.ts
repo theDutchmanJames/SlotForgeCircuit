@@ -146,7 +146,8 @@ function open(shape: BoardShape, commit: StockCommit, track = '') {
         (proposal ? proposal.boards.length : original.length) +
         ' panels · ' +
         plan.sheets.length +
-        ' stock sheets · ' +
+        (plan.sheets.length === 1 ? ' stock sheet' : ' stock sheets') +
+        (plan.fewest ? ', the fewest possible · ' : ' · ') +
         (plan.utilization * 100).toFixed(1) +
         '% sheet area used' +
         (proposal?.changed.length

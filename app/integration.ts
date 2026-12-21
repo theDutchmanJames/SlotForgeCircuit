@@ -247,6 +247,49 @@ function network(pieces: SF.PlacedPiece[], defs: SF.Definitions): MappedNetwork 
   net.mappingRevision = net.closed ? hash(canonical(routeIds)) : null;
   return net;
 }
+/** Every lap on the table: one loop, or several beside each other (four lanes made of two double tracks). */
+export interface LapNetwork extends MappedNetwork {
+  /** How many separate loops there are. */
+  loops: number;
+}
+function laps(pieces: SF.PlacedPiece[], defs: SF.Definitions): LapNetwork {
+  const whole = network(pieces, defs);
+  if (whole.closed || !pieces.length) return { ...whole, loops: whole.closed ? 1 : 0 };
+  const roads = pieces.filter(p => defs[p.definitionId].geometry.connectors.length === 2),
+    net = F.connections(roads, defs);
+  if (!roads.length || net.open.length || net.ambiguous.size) return { ...whole, loops: 0 };
+  // Follow the joints from piece to piece to tell the loops apart.
+  const byId = new Map(roads.map(p => [p.id, p])),
+    left = new Set(byId.keys()),
+    found: MappedNetwork[] = [];
+  for (const id of byId.keys()) {
+    if (!left.has(id)) continue;
+    const loop = [id];
+    left.delete(id);
+    for (let i = 0; i < loop.length; i++)
+      for (const end of [0, 1]) {
+        const next = net.links.get(loop[i] + ':' + end)?.pieceId;
+        if (next && left.delete(next)) loop.push(next);
+      }
+    const one = network(
+      loop.map(k => byId.get(k)!),
+      defs
+    );
+    if (!one.closed) return { ...whole, loops: 0, reason: one.reason };
+    found.push(one);
+  }
+  const size = (n: MappedNetwork) => n.routes.reduce((sum, r) => sum + r.lengthMm, 0) / n.routes.length;
+  found.sort((a, b) => size(b) - size(a));
+  return {
+    closed: true,
+    openEnds: 0,
+    routes: found.flatMap(n => n.routes),
+    reason: found.length + ' closed loops',
+    // SlotForge Timing maps one loop; there is nothing to map here.
+    mappingRevision: null,
+    loops: found.length,
+  } as LapNetwork;
+}
 function reconcile(state: TimingState, net: MappedNetwork): TimingState {
   const next = structuredClone(state);
   if (net.mappingRevision) {
@@ -461,9 +504,12 @@ function definition(d: SF.PieceDefinition): Omit<SF.PieceDefinition, 'geometry'>
 function prepare<G extends boolean = true>(raw: unknown, state?: TimingState, withGeometry: G = true as G) {
   const incoming = readState(raw),
     clean = F.validateLayout(raw),
-    pieces = clean.pieces,
+    // Other apps read the pieces and need every joint to meet; what was closed by hand goes along in the workspace.
+    pieces = F.withJoints(clean.pieces, []),
     defs = clean.definitions,
+    joints = F.slackJoints(clean.pieces, defs),
     net = network(pieces, defs),
+    lap = net.closed ? null : laps(clean.pieces, defs),
     s = reconcile(state || incoming, net);
   const timing = {
     version: 1,
@@ -522,7 +568,32 @@ function prepare<G extends boolean = true>(raw: unknown, state?: TimingState, wi
   const revision = hash(canonical({ designId: s.designId, ...model, ...(tabletop ? { table: physicalTable } : {}) }));
   const result = {
     ...model,
-    ...(clean.workspace ? { workspace: clean.workspace } : {}),
+    ...(clean.workspace || joints.length || lap?.closed
+      ? {
+          workspace: {
+            ...clean.workspace,
+            ...(joints.length
+              ? {
+                  joints: joints.map(j => ({
+                    from: j.a.pieceId,
+                    index: j.a.index,
+                    to: j.b.pieceId,
+                    toIndex: j.b.index,
+                  })),
+                }
+              : {}),
+            // For Circuit's own reports: track.lanes below stays empty unless one loop meets exactly.
+            ...(lap?.closed
+              ? {
+                  laps: lap.routes.map((r, i) => ({
+                    label: s.routeLabels[r.id] || 'Lane ' + (i + 1),
+                    lengthMm: r.lengthMm,
+                  })),
+                }
+              : {}),
+          },
+        }
+      : {}),
     design: { id: s.designId, revision },
     producer: { name: 'SlotForge Circuit', version: VERSION },
     integration: {
@@ -658,6 +729,7 @@ export {
   newState,
   readState,
   network,
+  laps,
   reconcile,
   offsets,
   atTravel,

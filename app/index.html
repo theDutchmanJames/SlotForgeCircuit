@@ -231,6 +231,7 @@
             <g id="power-layer" pointer-events="none"></g>
             <g id="ports"></g>
             <g id="snap-guide" pointer-events="none" aria-hidden="true"></g>
+            <g id="overlap-layer" pointer-events="none"></g>
             <g id="design-overlay" pointer-events="none"></g>
             <g id="cars"></g>
             <rect id="selection-box" style="display: none" />
@@ -363,6 +364,7 @@
               <h3 class="ts-label">Lap per lane</h3>
               <div id="ts-lanes" class="ts-lanes" data-units="raw"></div>
               <p id="ts-lane-note" class="ts-note"></p>
+              <div id="ts-joints" class="ts-joints" hidden></div>
               <div class="ts-label-row">
                 <h3 class="ts-label">Heights along the lap</h3>
                 <button type="button" class="ts-link" id="ts-edit-heights">Edit heights</button>
@@ -475,6 +477,12 @@
               <div class="inspector-folder-body">
                 <div id="lane-lengths"></div>
                 <dl class="measurements">
+                  <dt>Smallest room it fits in</dt>
+                  <dd id="smallest-room">—</dd>
+                  <dt>Track surface</dt>
+                  <dd id="track-area">—</dd>
+                  <dt id="free-area-label" hidden>Free space left</dt>
+                  <dd id="free-area" hidden></dd>
                   <dt>Border pieces</dt>
                   <dd id="border-total">0</dd>
                   <dt>Reference pictures</dt>
@@ -482,10 +490,7 @@
                 </dl>
                 <details class="inspector-subfolder">
                   <summary>Measurement notes</summary>
-                  <p class="fine" id="measurement-note">
-                    Lengths use nominal or user-entered geometry. Footprint is an approximate bounding box; overlap and
-                    clearance are not checked.
-                  </p>
+                  <p class="fine" id="measurement-note">Lengths use nominal or user-entered geometry.</p>
                 </details>
               </div>
             </details>

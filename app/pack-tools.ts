@@ -122,7 +122,8 @@ export function reflow(
   newDefs: SF.Definitions,
   changed: Set<string>
 ): { items: SF.PlacedPiece[]; moved: number; gaps: number[] } {
-  const links = F.connections(items, oldDefs).links,
+  // Joints closed by hand are left out: following one would pull the ends together and open the track elsewhere.
+  const links = F.connections(F.withJoints(items, []), oldDefs).links,
     byId = new Map(items.map(p => [p.id, p])),
     placed = new Map<string, SF.PlacedPiece>(),
     gaps: number[] = [];

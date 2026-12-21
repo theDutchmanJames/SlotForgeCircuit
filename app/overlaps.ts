@@ -18,11 +18,13 @@ export interface Overlap {
   pieceIds: [string, string];
   areaMm2: number;
   point: number[];
+  /** The area both pieces take up. */
+  polygons: number[][][];
 }
 
 let wasm: ManifoldToplevel | null = null;
 const shapes = new Map<string, { cs: CrossSection; box: number[] }>(),
-  pairs = new Map<string, { areaMm2: number; point: number[] } | null>();
+  pairs = new Map<string, Omit<Overlap, 'pieceIds'> | null>();
 const MAX_SHAPES = 6000,
   MAX_PAIRS = 40000;
 
@@ -96,13 +98,15 @@ export function find(
     .filter(p => include(defs[p.definitionId]))
     .map(p => ({ id: p.id, ...shape(p, defs[p.definitionId], F) }))
     .sort((a, b) => a.box[0] - b.box[0]);
-  const out: Overlap[] = [];
+  const out: Overlap[] = [],
+    // Pieces at a joint closed by hand may lie a little over each other.
+    joined = new Set(items.flatMap(p => (p.joins || []).flatMap(j => [p.id + ':' + j.to, j.to + ':' + p.id])));
   // Sweep along x: only pieces whose boxes meet are compared.
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
     for (let j = i + 1; j < list.length && list[j].box[0] <= a.box[2]; j++) {
       const b = list[j];
-      if (b.box[1] > a.box[3] || b.box[3] < a.box[1]) continue;
+      if (b.box[1] > a.box[3] || b.box[3] < a.box[1] || joined.has(a.id + ':' + b.id)) continue;
       const key = a.key < b.key ? a.key + '#' + b.key : b.key + '#' + a.key;
       let hit = pairs.get(key);
       if (hit === undefined) {
@@ -110,7 +114,11 @@ export function find(
           area = both.area();
         if (area >= MIN_AREA) {
           const r = both.bounds();
-          hit = { areaMm2: area, point: [(r.min[0] + r.max[0]) / 2, (r.min[1] + r.max[1]) / 2] };
+          hit = {
+            areaMm2: area,
+            point: [(r.min[0] + r.max[0]) / 2, (r.min[1] + r.max[1]) / 2],
+            polygons: both.toPolygons(),
+          };
         } else hit = null;
         both.delete();
         pairs.set(key, hit);
@@ -120,6 +128,34 @@ export function find(
     }
   }
   return out;
+}
+
+/**
+ * The overlaps that cannot be built: pieces at the same height, or a bridge without enough room under it.
+ * Slots routed into one tabletop share their board, so those are left to the routed checks.
+ */
+export function trouble(items: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge): Overlap[] {
+  const found = find(items, defs, F, d => solid(d) && d.parameters.routed?.constructionMode !== 'table') || [];
+  if (!found.length || !F.Elevation.active(items, defs)) return found;
+  const pair = (ids: string[]) => ids.slice().sort().join(':'),
+    low = new Set(
+      F.Elevation.checks(items, defs, F)
+        .filter(i => i.code === 'height-clearance')
+        .map(i => pair(i.pieceIds!))
+    );
+  return found.filter(o => low.has(pair(o.pieceIds)));
+}
+/** The added pieces that keep clear of the track and of each other, and how many do not. */
+export function clearOf(existing: SF.PlacedPiece[], added: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge) {
+  const order = new Map(added.map((p, i) => [p.id, i])),
+    no = new Set<string>();
+  for (const { pieceIds } of trouble([...existing, ...added], defs, F)) {
+    const fresh = pieceIds.filter(id => order.has(id));
+    if (!fresh.length || fresh.some(id => no.has(id))) continue;
+    // Of two new pieces the later one goes.
+    no.add(fresh.reduce((a, b) => (order.get(a)! > order.get(b)! ? a : b)));
+  }
+  return { clear: added.filter(p => !no.has(p.id)), blocked: no.size };
 }
 
 /** The overlaps of a flat track as problems to fix. A track with heights has them in its height checks. */

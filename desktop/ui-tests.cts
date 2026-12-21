@@ -446,6 +446,7 @@ test('overlapping pieces: the geometry library loads, the Track sheet reports th
   await h.key('a', ['control']);
   await h.click('#duplicate');
   await h.waitFor(`return ${said};`, 'the overlap on the Track sheet');
+  assert(await h.js(`return !!document.querySelector('#overlap-layer path');`), 'the overlap is not red on the canvas');
   await h.click('#ts-find-problems');
   await h.waitFor(`return !!document.querySelector('dialog[open]');`, 'Find problems');
   const found =
@@ -505,6 +506,69 @@ test('Gap assistant: fills a gap in the example and closes the loop again', asyn
   await h.waitFor(`return ${closed};`, 'the example back');
 });
 
+test('your space: pieces that stick out are named, and Fit track in my space moves the track in', async h => {
+  await h.section('builder');
+  await h.click('#space-guide-edit');
+  await h.js(
+    `document.getElementById('guide-length').value = '1300'; document.getElementById('guide-width').value = '2400';`
+  );
+  await h.js(`document.getElementById('space-guide-form').requestSubmit();`);
+  await h.waitFor(`return !document.getElementById('space-guide-dialog').open;`, 'the space guide');
+  await openTool(h, 'Find problems');
+  await h.waitFor(`return /pieces stick out of your space, by up to \\d+ mm/.test(${toolText});`, 'the pieces outside');
+  await h.js(`document.getElementById('design-tool-dialog').close();`);
+  await openTool(h, 'Fit track in my space');
+  // The example is 2,235 × 1,200 mm: in a narrow, tall space it only fits on its side.
+  await h.waitFor(`return /It fits, turned by (90|270)°/.test(${toolText});`, 'a place for the track');
+  await h.js(`${inTool('Apply')}.click();`);
+  await openTool(h, 'Find problems');
+  assert(!(await h.js(`return ${toolText}.includes('stick');`)), 'pieces still stick out after the move');
+  await h.js(`document.getElementById('design-tool-dialog').close();`);
+  await h.waitFor(
+    `return /2235 × 1200 mm/.test(document.getElementById('smallest-room').textContent);`,
+    'the smallest room'
+  );
+  assert(
+    await h.js(`return document.querySelector('.canvas-top').textContent.includes('Closed circuit');`),
+    'the loop opened while moving'
+  );
+  await h.click('#undo');
+  await h.click('#space-guide-edit');
+  await h.click('#guide-remove');
+});
+
+test('3D files: bridge supports for raised pieces and a routed board, with a picture', async h => {
+  await h.section('builder');
+  // Raise the whole example, so every joint needs a support.
+  await h.js(`document.getElementById('canvas').focus();`);
+  await h.key('a', ['control']);
+  await h.click('#insp-heights');
+  await h.js(`const set = (label, v) => { const i = [...document.querySelectorAll('#height-folder label')]
+      .find(l => l.textContent.startsWith(label)).querySelector('input'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
+    set('Start surface', '80'); set('End surface', '80'); document.getElementById('height-apply').click();`);
+  await h.section('export');
+  await h.click('#shop-formats [data-format="solid"]');
+  await h.waitFor(
+    `return document.getElementById('shop-stage').textContent.includes('Where each support goes');`,
+    'the supports'
+  );
+  assert(
+    await h.js(`return /70 mm high/.test(document.getElementById('shop-stage').textContent);`),
+    'a support is not the surface height less the deck'
+  );
+  const painted = `const c = document.querySelector('.shop-solids-picture'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n;`;
+  assert((await h.js(painted)) > 5000, 'the 3D picture is empty');
+  await h.section('builder');
+  await h.click('#undo');
+  await h.click('#insp-sheet');
+  // A flat plastic track has nothing to make: the page says why.
+  await h.section('export');
+  await h.click('#shop-formats [data-format="solid"]');
+  await h.waitFor(`return /routed section/.test(document.getElementById('shop-stage').textContent);`, 'the reason');
+  await h.click('#shop-formats [data-format="pdf"]');
+});
+
 test('SVG / DXF: a merged outline and cut lines for the cutters you enter', async h => {
   await h.section('routed');
   await h.click('#routed-example');
@@ -530,6 +594,14 @@ test('SVG / DXF: a merged outline and cut lines for the cutters you enter', asyn
     'the notes do not say the cutter is too wide'
   );
   await h.js(`document.getElementById('cad-dialog').close();`);
+  await h.section('export');
+  await h.click('#shop-formats [data-format="solid"]');
+  await h.waitFor(
+    `return /board · .* 12 mm thick/.test(document.getElementById('shop-stage').textContent);`,
+    'the 3D board'
+  );
+  await h.click('#shop-formats [data-format="pdf"]');
+  await h.section('builder');
   await h.click('#undo');
 });
 

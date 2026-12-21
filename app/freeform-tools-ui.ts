@@ -233,7 +233,7 @@ function init(h: FreeFormToolsHost) {
       drift = field(body, 'Lateral drift allowance · mm', 'number', driftMm);
     make(
       'p',
-      `Using ${size.lengthMm} × ${size.widthMm} mm from Tune profile. Sampled body rectangles show approximate overhang, not a vehicle simulation.`,
+      `Using ${size.lengthMm} × ${size.widthMm} mm from Tune profile. The purple area is the room a car takes up; where cars on different lanes would touch it turns red. A planning aid, not a vehicle simulation.`,
       body
     );
     const list = make('div', null, body);
@@ -252,7 +252,7 @@ function init(h: FreeFormToolsHost) {
           dialog.close();
           h.focus(issue);
         });
-      if (!issues.length) make('p', 'No conflicts in the sampled review.', list);
+      if (!issues.length) make('p', 'No conflicts found: cars keep clear of each other and of the table edge.', list);
     });
     act(body, 'Hide envelopes', () => {
       envelope = false;

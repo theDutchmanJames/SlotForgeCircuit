@@ -222,3 +222,20 @@ test('Stock export requires an explicit fitting plan; panels remain available wh
   assert.throws(() => P.stock(p), /do not fit/);
   assert.ok(P.panel(p, p.table.shape.boards[0].id).paths.length);
 });
+test('A plan that three orders cannot make still finds the fewest sheets, the same way every time', () => {
+  const sizes = [[1160, 680], [1250, 300], [570, 280], [800, 540], [920, 250], [860, 490]], // prettier-ignore
+    boards = sizes.map(([lengthMm, widthMm], i) => ({
+      id: 'b' + i,
+      name: 'b' + i,
+      x: 0,
+      y: 0,
+      lengthMm,
+      widthMm,
+      locked: false,
+    })),
+    plan = S.pack(boards, S.defaults);
+  assert.equal(plan.sheets.length, 1);
+  assert.equal(plan.fewest, true);
+  assert.equal(plan.sheets.flatMap(s => s.placements).length, boards.length);
+  assert.deepEqual(S.pack(boards, S.defaults), plan);
+});

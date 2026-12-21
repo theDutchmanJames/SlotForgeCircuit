@@ -15,6 +15,20 @@ Track Builder → right panel → Planning tools
   Plastic pieces that overlap are found exactly, with the overlap area; joined
   and side-by-side pieces don't count. Routed, FreeForm and picture-only pieces
   keep their own checks.
+- Space: with a space guide or table, Find problems lists pieces that reach past
+  its edge and by how much, for any kind of track. Fit track in my space looks
+  for a turn and a place where everything fits: turns of 90 degrees first, then
+  5, 1 and 0.25 degree steps. For an L or boards it rules out every position in
+  which a part of the track would lie outside, so what is left really fits. It
+  stops after about 4 seconds on very large layouts. Measurements move along; a
+  reference image does not.
+- Lengths & measurements shows the smallest rectangle at any angle, the surface
+  the track covers and the free space left.
+- Overlapping pieces are red on the canvas, also while dragging. Bridges with
+  enough clearance and slots in one tabletop are left alone. Add borders leaves
+  out borders that would lie on other track.
+- Find problems includes cars that would touch, with the Tune profile car. A car
+  wider than the lane spacing gives one note about its scale instead.
 - Owned pieces / shopping list: compare used, owned and missing quantities;
   download a missing-only CSV. Counts are your stock in Track Packs (You own),
   shared by every track.

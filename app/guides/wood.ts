@@ -45,7 +45,7 @@ export default [
     <ul class="hg-list">
       <li><b>Rectangle</b> or <b>L shape</b>: type the sizes.</li>
       <li><b>Table Designer</b>: place several boards. Their edges snap together.</li>
-      <li><b>Splits &amp; stock sheets</b>, in the Table Designer, divides the table into panels you can carry, and lays them out on the sheets you buy.</li>
+      <li><b>Splits &amp; stock sheets</b>, in the Table Designer, divides the table into panels you can carry, and lays them out on as few of the sheets you buy as it can find.</li>
     </ul>
     <p class="hg-tip"><b>Tip:</b> choose <b>Lock guide</b> when the table is right, so you cannot drag it by accident.</p>`,
   },

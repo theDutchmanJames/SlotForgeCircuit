@@ -29,6 +29,7 @@ export default [
       <li><b>Picture:</b> a PNG for a forum or a message.</li>
       <li><b>Parts list:</b> every piece with its code and quantity, for a spreadsheet.</li>
       <li><b>Drawing:</b> SVG or DXF of routed track, for CAD.</li>
+      <li><b>3D files:</b> a routed board or bridge supports as STL.</li>
     </ul>
     <h4>Bringing something in</h4>
     <p>Drop a file on <b>Drop a file here</b>, or choose <b>Import a file…</b>. It can be a track, a track pack or a workspace backup. You see what is in it before anything changes.</p>`,
@@ -52,6 +53,25 @@ export default [
       <li><b>Cut lines for my cutters</b> asks for the width of your cutters and draws where their centre runs: round the outside, through the slots and through the braid recesses. Each has its own layer.</li>
     </ul>
     <p>With cut lines, turn off the cutter compensation in your CAM program, or it is counted twice. The other layers are the real edges, without compensation. The drawing holds only routed sections, not plastic pieces.</p>`,
+  },
+  {
+    id: 'solids',
+    title: '3D files and bridge supports',
+    note: 'STL files for your 3D printer or router: supports that hold up a bridge, or the routed board with its slots.',
+    words: '3d print printer stl support pillar bridge stand board model slicer',
+    related: ['heights', 'cad', 'export'],
+    tool: 'export',
+    body: `<h4>Bridge supports</h4>
+    <ol class="hg-howto">
+      <li>Give the raised pieces their heights in Track Builder, and set the deck thickness of your track.</li>
+      <li>In <b>Import &amp; Export</b>, choose the track and then <b>3D files</b>, <b>Bridge supports</b>.</li>
+      <li>Choose how long a support is and how far apart they may be.</li>
+      <li><b>Save 3D files</b> gives a ZIP with a file for each different support, how many to print of each, and a map with their places.</li>
+    </ol>
+    <p>Each support has the height of the track at its place and a top that follows the slope. It stands at a joint, holds both pieces, and moves aside when other track passes underneath. Where there is no room at all, it says so.</p>
+    <h4>Routed board</h4>
+    <p>One solid with the slots and braid recesses cut to the depths of your profile. A table made of boards gives a file for each panel. The track has to be flat.</p>
+    <p class="hg-tip"><b>Tip:</b> print one support first and try it under your track.</p>`,
   },
   {
     id: 'backup',

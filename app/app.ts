@@ -1,5 +1,6 @@
 import * as BuilderLayout from './builder-layout.ts';
 import * as CircuitHelp from './help.ts';
+import * as SolidsUI from './solids-ui.ts';
 import * as Space from './space.ts';
 import { createGuides } from './guides.ts';
 import * as DialogFamily from './dialog-family.ts';
@@ -5533,7 +5534,7 @@ interface SelectDrag {
   // Left: what to export (the track on the bench, library tracks, packs, the whole workspace) with
   // Import at the bottom. Middle: the output itself. Right: the format's options and its Save button.
   const SHOP_VIEW = 'slotforge.print-shop.v1',
-    TRACK_FORMATS = ['slotforge', 'pdf', 'png', 'csv', 'cad'],
+    TRACK_FORMATS = ['slotforge', 'pdf', 'png', 'csv', 'cad', 'solid'],
     PICTURE_SIZES: Record<string, number> = { small: 800, large: 1600, poster: 2048 },
     SHOP_FORMATS: Record<string, { tab: string; title: string; save: string; note: string }> = {
       slotforge: {
@@ -5565,6 +5566,12 @@ interface SelectDrag {
         title: 'Drawing and panels',
         save: 'Choose layers and save…',
         note: 'Full-size SVG or DXF of routed track for CAD, and cut files for each table panel.',
+      },
+      solid: {
+        tab: '3D files',
+        title: '3D files (STL)',
+        save: 'Save 3D files',
+        note: 'Solids for a 3D printer or router: a routed board with its slots cut in, or supports for the raised pieces of a bridge.',
       },
       pack: {
         tab: 'Pack file',
@@ -5687,6 +5694,10 @@ interface SelectDrag {
           ['landscape', 'A4 landscape'],
         ])
       );
+    if (f === 'solid') {
+      solidsUI.use(shopModel);
+      solidsUI.choices(host);
+    }
     if (f === 'png') {
       const group = shopEl('div', 'shop-group'),
         label = shopEl('label', 'shop-check'),
@@ -5906,6 +5917,14 @@ interface SelectDrag {
     $('shop-meta').textContent = '';
     stage.replaceChildren(box);
   }
+  const solidsUI = SolidsUI.init({
+    message: say,
+    download,
+    redraw: () => {
+      renderShopOptions();
+      renderShopStage();
+    },
+  });
   function renderShopStage() {
     const stage = $('shop-stage'),
       f = shopFormat();
@@ -5930,7 +5949,9 @@ interface SelectDrag {
               ? shopParts(model)
               : f === 'cad'
                 ? shopDrawing(model)
-                : shopTrackFile(model)
+                : f === 'solid'
+                  ? solidsUI.stage(model, $('shop-meta'))
+                  : shopTrackFile(model)
       );
     } catch (e) {
       stage.replaceChildren(shopMessage((e as Error).message));
@@ -6093,6 +6114,7 @@ interface SelectDrag {
     exportTrackAvailable = !!model.pieces.length;
     exportCadAvailable = model.routed.sections > 0;
     shopModel = model;
+    if (shopFormat() === 'solid') renderShopOptions(); // what can be made depends on the track
     renderShopStage();
     updateShopSave();
   }
@@ -6343,7 +6365,9 @@ interface SelectDrag {
       else if (format === 'slotforge') downloadTrack(model.layout);
       else if (format === 'png') await exportPNG(model.layout);
       else if (format === 'csv') exportCSV(model.layout);
-      else if (format === 'cad') cadUI!.open(model.layout); // made during start-up
+      else if (format === 'cad')
+        cadUI!.open(model.layout); // made during start-up
+      else if (format === 'solid') solidsUI.save(model);
     } catch (e) {
       if (isCurrent()) {
         if (!resolved) exportTrackAvailable = false;

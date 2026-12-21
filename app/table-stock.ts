@@ -50,6 +50,8 @@ export interface StockPlan {
   stockAreaMm2: number;
   utilization: number;
   algorithm: string;
+  /** No plan can do with fewer sheets: the panels' surface alone needs this many. */
+  fewest: boolean;
 }
 interface Rect {
   x: number;
@@ -277,9 +279,26 @@ function pack(boards: Board[], raw: unknown): StockPlan {
       sorted(b => Math.max(b.lengthMm, b.widthMm)),
       sorted(b => b.lengthMm + b.widthMm),
     ].map(attempt);
+  // Each panel takes its own size plus one gap, on a sheet that is one gap larger.
+  const needed = Math.ceil(
+    eligible.reduce((n, b) => n + (b.lengthMm + s.gapMm) * (b.widthMm + s.gapMm), 0) /
+      ((usableW + s.gapMm) * (usableH + s.gapMm)) -
+      1e-9
+  );
   attempts.sort((a, b) => a.length - b.length);
-  const sheets = attempts[0],
-    panelAreaMm2 = eligible.reduce((n, b) => n + b.lengthMm * b.widthMm, 0),
+  let sheets = attempts[0],
+    tried = attempts.length;
+  // Other orders can save a sheet. Shuffled the same way every time, so a plan never changes by itself.
+  const most = Math.min(600, Math.round(60000 / Math.max(1, eligible.length ** 1.5)));
+  let seed = 20261221;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  while (sheets.length > needed && tried < most) {
+    const weight = new Map(eligible.map(b => [b, b.lengthMm * b.widthMm * (0.4 + random())])),
+      next = attempt(sorted(b => weight.get(b)!));
+    tried++;
+    if (next.length < sheets.length) sheets = next;
+  }
+  const panelAreaMm2 = eligible.reduce((n, b) => n + b.lengthMm * b.widthMm, 0),
     stockAreaMm2 = sheets.length * s.sheetLengthMm * s.sheetWidthMm;
   return {
     settings: s,
@@ -288,7 +307,8 @@ function pack(boards: Board[], raw: unknown): StockPlan {
     panelAreaMm2,
     stockAreaMm2,
     utilization: stockAreaMm2 ? panelAreaMm2 / stockAreaMm2 : 0,
-    algorithm: 'rectangular-best-short-side-fit; best of three orderings; not guaranteed optimal',
+    algorithm: 'rectangular-best-short-side-fit; best of ' + tried + ' orderings; not guaranteed optimal',
+    fewest: sheets.length <= needed,
   };
 }
 export { defaults, settings, issues, suggest, pack };

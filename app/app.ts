@@ -26,6 +26,7 @@ import * as TrackTabs from './track-tabs.ts';
 import * as KeymapUI from './keymap-ui.ts';
 import * as PackTools from './pack-tools.ts';
 import * as QuickPieces from './quick-pieces.ts';
+import * as LaneColours from './lane-colours.ts';
 import * as SelectionBar from './selection-bar.ts';
 import * as PieceColours from './piece-colours.ts';
 import * as PlasticLanesUI from './plastic-lanes-ui.ts';
@@ -193,8 +194,11 @@ interface SelectDrag {
     return all.find(x => x.sku === d.sku && x.name === d.name) || all.find(x => x.name === d.name) || null;
   });
   // Track sheet and piece-list tabs (declared early: the first catalogue() runs during start-up).
-  const LANE_COLOURS = ['#e5484d', '#3b82f6', '#f5a524', '#30a46c', '#8e4ec6', '#12a594', '#e93d82', '#8d8d8d'],
-    TAB_NAMES: Record<string, string> = { 'Digital pieces': 'Digital' };
+  const TAB_NAMES: Record<string, string> = { 'Digital pieces': 'Digital' };
+  // Lane colours (your own, or the defaults) and whether the lanes are drawn on the track.
+  let laneColours = LaneColours.read(storedJSON('slotforge.lane-colours.v1')),
+    showLanes = localStorage.getItem('slotforge.show-lanes.v1') === 'true',
+    laneLayerKey: unknown[] = [];
   let trackSheetTab = 'overview',
     trackSheetDirty = true,
     catalogueTab = 'Straights';
@@ -1004,8 +1008,38 @@ interface SelectDrag {
       current = layer.children;
     if (current.length !== nodes.length || nodes.some((g, i) => current[i] !== g)) layer.replaceChildren(...nodes);
   }
+  /** Each lane drawn along the track in its colour, when Show on track is on and the track is one loop. */
+  function renderLaneLayer() {
+    // While a piece is dragged the lanes are out of date: leave them off until it is dropped.
+    const on = showLanes && network.closed && !(drag && drag.type !== 'pan'),
+      key = [on, network, ...laneColours];
+    if (key.length === laneLayerKey.length && key.every((v, i) => v === laneLayerKey[i])) return;
+    laneLayerKey = key;
+    $('lane-layer').innerHTML = on
+      ? network.routes
+          .map(
+            (r, i) =>
+              `<path d="${LaneColours.path(r, d => F.at(r, d))}" fill="none" stroke="${LaneColours.of(laneColours, i)}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".9" vector-effect="non-scaling-stroke"/>`
+          )
+          .join('')
+      : '';
+  }
+  function setLaneColour(i: number, colour: string) {
+    laneColours = LaneColours.set(laneColours, i, colour);
+    try {
+      localStorage.setItem('slotforge.lane-colours.v1', JSON.stringify(laneColours));
+    } catch {}
+    $('ts-reset-colours').hidden = !LaneColours.changed(laneColours);
+    // Recolour in place: rebuilding the rows would close the colour picker.
+    document.querySelectorAll<HTMLElement>('#ts-lanes .ts-bar i').forEach((bar, k) => {
+      bar.style.background = LaneColours.of(laneColours, k);
+    });
+    renderLaneLayer();
+    if (playing) rebuildMotion();
+  }
   function renderCanvas(guide: SnapGuide | null = null) {
     updatePieceColours();
+    renderLaneLayer();
     updatePiecesLeft();
     renderSnapGuide(guide);
     renderSpaceGuide();
@@ -1486,10 +1520,19 @@ interface SelectDrag {
           fill = document.createElement('i'),
           value = document.createElement('b');
         row.className = 'ts-lane';
-        name.textContent = integrationState.routeLabels[r.id] || 'Lane ' + (i + 1);
+        const label = integrationState.routeLabels[r.id] || 'Lane ' + (i + 1),
+          swatch = document.createElement('input');
+        swatch.type = 'color';
+        swatch.className = 'ts-swatch';
+        swatch.value = LaneColours.of(laneColours, i);
+        swatch.title = 'Choose the colour of ' + label;
+        swatch.setAttribute('aria-label', swatch.title);
+        // A lane past the eighth shares the colour of lane (i mod 8); changing it changes both.
+        swatch.oninput = () => setLaneColour(i % LaneColours.DEFAULTS.length, swatch.value);
+        name.append(swatch, label);
         bar.className = 'ts-bar';
         fill.style.width = ((lap(r) / longest) * 100).toFixed(1) + '%';
-        fill.style.background = LANE_COLOURS[i % LANE_COLOURS.length];
+        fill.style.background = LaneColours.of(laneColours, i);
         bar.append(fill);
         value.textContent = meters(lap(r));
         if (r.laps) row.title = `The lanes cross over: each car drives every lane, ${r.laps} laps in all.`;
@@ -2413,7 +2456,6 @@ interface SelectDrag {
     speedPlans = network.routes.map(r => I.travelPlan(r, profile, timingOffset(r.id), integrationState.direction));
   }
   // Lane 1 red and lane 2 blue as before, then a clearly different colour per lane.
-  const CAR_COLOURS = ['#ec6167', '#66b4e7', '#5cc46a', '#f2c94c', '#f2994a', '#a77ce8', '#4fd1c5', '#f07cb8'];
   const motion = F.animationLoop(requestAnimationFrame, cancelAnimationFrame, frame);
   function stop() {
     motion.stop();
@@ -2446,7 +2488,7 @@ interface SelectDrag {
       const q = I.atTravel(r, carDistances[i], timingOffset(r.id), integrationState.direction),
         drift = Math.sign(q.curvature) * profile.drift * Math.min(1, Math.abs(q.curvature) * 350);
       body.push(
-        `<g class="car" transform="translate(${q.x} ${q.y}) rotate(${q.heading})"><g transform="rotate(${drift})">${F.PreviewCar.draw(previewCar, CAR_COLOURS[i % CAR_COLOURS.length])}</g><circle r="2" fill="white"/></g>`
+        `<g class="car" transform="translate(${q.x} ${q.y}) rotate(${q.heading})"><g transform="rotate(${drift})">${F.PreviewCar.draw(previewCar, LaneColours.of(laneColours, i))}</g><circle r="2" fill="white"/></g>`
       );
     }
     $('cars').innerHTML = body.join('');
@@ -3793,6 +3835,26 @@ interface SelectDrag {
       renderTrackSheet();
     };
   $('ts-edit-heights').onclick = () => BuilderLayout.rail()?.select('heights', true);
+  $('ts-show-lanes').setAttribute('aria-pressed', String(showLanes));
+  $('ts-show-lanes').onclick = () => {
+    showLanes = !showLanes;
+    $('ts-show-lanes').setAttribute('aria-pressed', String(showLanes));
+    try {
+      localStorage.setItem('slotforge.show-lanes.v1', String(showLanes));
+    } catch {}
+    renderLaneLayer();
+  };
+  $('ts-reset-colours').hidden = !LaneColours.changed(laneColours);
+  $('ts-reset-colours').onclick = () => {
+    laneColours = LaneColours.read(null);
+    try {
+      localStorage.removeItem('slotforge.lane-colours.v1');
+    } catch {}
+    $('ts-reset-colours').hidden = true;
+    renderTrackSheet();
+    renderLaneLayer();
+    if (playing) rebuildMotion();
+  };
   $('ts-find-problems').onclick = () =>
     [...(document.querySelectorAll('#tools-menu [role=menuitem]') as NodeListOf<HTMLElement>)]
       .find(b => /^Find problems/.test(b.textContent))

@@ -2077,7 +2077,7 @@ test('Live preview drives one car per lane', async h => {
     await h.click('#play');
     await h.waitFor(`return document.querySelectorAll('#cars .car').length > 0;`, 'cars on the track');
     const colours = await h.js(
-      `return [...document.querySelectorAll('#cars .car')].map(c => c.innerHTML.match(/#(?:ec6167|66b4e7|5cc46a|f2c94c|f2994a|a77ce8|4fd1c5|f07cb8)/i)?.[0]);`
+      `return [...document.querySelectorAll('#cars .car')].map(c => c.innerHTML.match(/#(?:e5484d|3b82f6|f5a524|30a46c|8e4ec6|12a594|e93d82|8d8d8d|123456)/i)?.[0]);`
     );
     await h.click('#play');
     return colours;
@@ -2089,6 +2089,30 @@ test('Live preview drives one car per lane', async h => {
   const four = await play();
   assert(four.length === 4, `the 4-lane track showed ${four.length} cars`);
   assert(new Set(four).size === 4, `cars share colours: ${four.join(', ')}`);
+  // Show on track draws each lane in its colour; a colour you choose goes to the lane, its bar and its car.
+  await h.click('#insp-sheet');
+  await h.js(`document.getElementById('ts-tab-overview').click();`);
+  await h.waitFor(`return document.querySelectorAll('#ts-lanes .ts-swatch').length === 4;`, 'the lane colours');
+  await h.click('#ts-show-lanes');
+  await h.waitFor(`return document.querySelectorAll('#lane-layer path').length === 4;`, 'four lanes on the track');
+  await h.js(
+    `const s = document.querySelectorAll('#ts-lanes .ts-swatch')[2]; s.value = '#123456'; s.dispatchEvent(new Event('input'));`
+  );
+  assert(
+    await h.js(
+      `return document.querySelectorAll('#lane-layer path')[2].getAttribute('stroke') === '#123456' && !document.getElementById('ts-reset-colours').hidden;`
+    ),
+    'the chosen colour did not reach the track'
+  );
+  assert((await play()).includes('#123456'), 'the car did not take the chosen colour');
+  await h.click('#ts-reset-colours');
+  await h.click('#ts-show-lanes');
+  assert(
+    await h.js(
+      `return !document.querySelector('#lane-layer path') && localStorage.getItem('slotforge.lane-colours.v1') === null;`
+    ),
+    'Show on track or Reset lane colours did not undo'
+  );
 });
 
 async function run(win: BrowserWindow, context: UiContext = {}): Promise<UiReport> {

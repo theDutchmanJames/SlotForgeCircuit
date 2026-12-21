@@ -204,7 +204,8 @@ export default [
       <li><b>Track surface</b> is what the track covers, and <b>Free space left</b> what remains of your space guide.</li>
       <li>Loops side by side, such as four lanes made of two double tracks, each get their lane lengths. The longest loop comes first.</li>
     </ul>
-    <p>When one lane is longer, the Track sheet says by how much. A crossover evens that out.</p>
+    <p>When one lane is longer, the Track sheet says by how much. A crossover evens that out: each car drives both lanes, and the lap shown is the average.</p>
+    <p><b>Show on track</b>, beside Lap per lane, draws each lane in its colour. Click a lane's colour dot to choose another; Live preview cars use the same colours. <b>Reset lane colours</b> brings back the usual ones.</p>
     <p>Prefer feet and inches? Choose <b>Imperial</b> in Settings.</p>`,
   },
   {

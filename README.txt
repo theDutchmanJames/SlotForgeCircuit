@@ -1,10 +1,16 @@
-SlotForge Circuit — editor iteration (v0.11.0)
+SlotForge Circuit — editor iteration (v0.11.1)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.11.1 — LANE COLOURS ON THE TRACK
+Show on track, beside Lap per lane in the Track sheet, draws each lane on
+the track in its colour. Click a lane's colour dot to choose your own; Live
+preview cars use the same colours, and Reset lane colours brings back the
+usual ones.
 
 NEW IN v0.11.0 — EVERY PIECE IS A REAL PIECE
 Reference-only pieces are gone. Every piece in every pack now places, snaps

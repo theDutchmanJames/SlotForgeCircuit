@@ -8189,9 +8189,57 @@ button.lb-check[aria-pressed='true']::before {
   display: grid;
   gap: 7px;
 }
+/* Show on track: a small switch-like button beside the lap heading. */
+.ts-toggle {
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 2px 9px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.ts-toggle[aria-pressed='true'] {
+  border-color: var(--accent-text, var(--accent));
+  color: var(--accent-text, var(--accent));
+}
+/* Each lane's colour, clickable to choose another. */
+.ts-lane input.ts-swatch {
+  flex: none;
+  width: 14px;
+  min-width: 0;
+  height: 14px;
+  min-height: 0;
+  box-shadow: none;
+  margin: 0 6px 0 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: 50%;
+  vertical-align: -2px;
+  background: none;
+  cursor: pointer;
+}
+.ts-swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.ts-swatch::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+.ts-reset {
+  justify-self: start;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .ts-lane {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) auto;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   font-size: 13px;

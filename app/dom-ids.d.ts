@@ -203,6 +203,7 @@ declare namespace SF {
     'import-review-title': SF.Tag<'h2'>;
     'inspector-selection': SF.Tag<'section'>;
     'inventory': SF.Tag<'div'>;
+    'lane-layer': SF.Tag<'g'>;
     'lane-lengths': SF.Tag<'div'>;
     'lap-section': SF.Tag<'section'>;
     'lap-times': SF.Tag<'div'>;
@@ -456,7 +457,9 @@ declare namespace SF {
     'ts-parts': SF.Tag<'div'>;
     'ts-parts-summary': SF.Tag<'p'>;
     'ts-parts-table': SF.Tag<'div'>;
+    'ts-reset-colours': SF.Tag<'button'>;
     'ts-save-list': SF.Tag<'button'>;
+    'ts-show-lanes': SF.Tag<'button'>;
     'ts-tab-overview': SF.Tag<'button'>;
     'ts-tab-parts': SF.Tag<'button'>;
     'tune-panel': SF.Tag<'div'>;

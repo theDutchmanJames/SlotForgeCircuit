@@ -226,6 +226,7 @@
             <g id="space-guide-layer"></g>
             <g id="reference-layer"></g>
             <g id="roads"></g>
+            <g id="lane-layer" pointer-events="none"></g>
             <g id="timing-line" pointer-events="none"></g>
             <g id="power-layer" pointer-events="none"></g>
             <g id="ports"></g>
@@ -360,8 +361,12 @@
               ><button type="button" class="btn sm" id="ts-tab-parts" role="tab" aria-selected="false">Parts</button>
             </div>
             <div id="ts-overview" class="ts-panel">
-              <h3 class="ts-label">Lap per lane</h3>
+              <div class="ts-label-row">
+                <h3 class="ts-label">Lap per lane</h3>
+                <button type="button" class="ts-toggle" id="ts-show-lanes" aria-pressed="false">Show on track</button>
+              </div>
               <div id="ts-lanes" class="ts-lanes" data-units="raw"></div>
+              <button type="button" class="ts-reset" id="ts-reset-colours" hidden>Reset lane colours</button>
               <p id="ts-lane-note" class="ts-note"></p>
               <div id="ts-joints" class="ts-joints" hidden></div>
               <div class="ts-label-row">

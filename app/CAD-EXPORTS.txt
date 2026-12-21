@@ -23,6 +23,23 @@ DXF layer colours and geometry are unaffected.
 Large SVG pages include extra margin so their visible outlines are not clipped.
 This margin does not change the physical scale or the size of any track or table.
 
+MERGED OUTLINE AND CUT LINES
+One merged outline (layer MERGED_OUTLINE) joins the footprints of individual
+pieces that touch or overlap into one contour and closes gaps up to 0.1 mm.
+Arcs are kept as arcs. SURFACE_EDGES stays as it was, piece by piece.
+Cut lines for my cutters asks for a slot cutter and an edge cutter (0.1-50 mm)
+and draws where the centre of the cutter runs:
+CUT_EDGE: round the merged outline, outside it and inside its openings. For
+tabletop routing it runs round the table; panels each get their own.
+CUT_SLOTS: one pass when the cutter is as wide as the slot; otherwise both sides
+and enough passes between them (at most 80% of the cutter apart).
+CUT_BRAID: the same for the entered braid width. No clearance is added.
+A cutter that is too wide, and openings the edge cutter does not fit in, get no
+cut line and are named in the geometry notes. Inside corners keep the cutter's
+radius. Turn compensation off in CAM when you use these layers. Depths, tabs,
+feeds and the order of cutting are not included.
+Both choices need the geometry library (Manifold) that loads with the app.
+
 PLANNING-ONLY FOLD OVERRIDES
 In the routed section editor, choose Flowing curve / S-bend and enable
 Override folds - planning only to keep a visual piece with folded slots,

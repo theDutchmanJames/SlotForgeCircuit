@@ -49,9 +49,10 @@ export default [
     body: `<p>The label above the track tells you whether the circuit is closed.</p>
     <ol class="hg-howto">
       <li>Choose <b>Tools › Gap assistant…</b>.</li>
-      <li>Choose the two open ends to connect, then <b>Search up to 4 catalogue pieces</b>.</li>
+      <li>Choose the two open ends to connect, then <b>Search up to 8 pieces</b>.</li>
       <li>Click a result to see it, then <b>Add this connection</b>.</li>
     </ol>
+    <p>The shortest ways come first. One that would lie on top of your track says <b>overlaps the track</b> and comes last.</p>
     <p>Circuit never stretches a plastic piece to make it fit. If nothing is found, change a straight or a curve near the gap and try again. Both ends must be at the same height.</p>
     <p class="hg-tip"><b>Tip:</b> on routed track, <b>Routed tools</b> in the piece list has <b>Fill closing gap…</b> and <b>Reshape to close…</b>, which bend a section to fit.</p>`,
   },
@@ -113,7 +114,7 @@ export default [
     <p>Pieces that lie on top of each other are listed too, with how much they overlap. Move one, or give the pieces heights to make a bridge.</p>
     <p>Two more checks are in <b>Tools</b>:</p>
     <ul class="hg-list">
-      <li><b>Car clearance envelope…</b> shows where a car would hang over the edge or touch the next lane.</li>
+      <li><b>Car clearance envelope…</b> shows the room a car takes up on every lane. Where two cars would touch it turns red, and the list says by how much. It also says how far a car sticks out over your table.</li>
       <li><b>Curvature colours</b> colours the slots by how tight they are, from red (under 150 mm radius) to blue.</li>
     </ul>
     <p>These are planning checks. Try the real pieces before you build something permanent.</p>`,

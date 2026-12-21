@@ -20,14 +20,20 @@ Track Builder → right panel → Planning tools
   shared by every track.
 - Curvature colours: toggle colour along slots by radius. The visible key is
   in millimetres; it is a geometry view, not a car's recommended speed.
-- Car clearance envelope: uses Tune profile car dimensions plus an optional
-  lateral drift allowance. Sampled rectangles give approximate overhang,
-  table-edge and neighbouring-lane conflicts. It is not vehicle dynamics or
-  a construction guarantee. Check smaller selections if a budget is reached.
-- Gap assistant: select two open ends and search up to four fixed catalogue
-  pieces. Select a result to preview, then Add this connection. Search is
-  bounded; no result does not prove that no combination exists. End heights
-  must match. Existing geometry is never stretched to close a plastic gap.
+- Car clearance envelope: the area a car body takes up on every lane, using the
+  Tune profile car size plus an optional lateral drift allowance. The car is
+  centred on the slot. The area is followed in 5 mm steps with the space
+  between them covered, for the whole layout. Conflicts between lanes give the
+  overlap in mm, and a table edge gives how far the car sticks out. Bridges
+  with enough clearance do not count. It is not vehicle dynamics. If the
+  geometry library cannot load, sampled rectangles are used instead.
+- Gap assistant: select two open ends and search up to eight fixed catalogue
+  pieces, from both ends at once. The shortest ways come first; ways that would
+  lie on the track come last. Orders of the same pieces that pass through the
+  same places are left out. With many different pieces the search can stop
+  early and says so. Select a result to preview, then Add this connection. End
+  heights must match. Existing geometry is never stretched to close a plastic
+  gap.
 
 Selection → Group, lock, replace & ramp
 - Group a selection to move/rotate it together; Ungroup separates it.

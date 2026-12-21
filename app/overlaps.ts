@@ -34,7 +34,27 @@ export function use(m: ManifoldToplevel | null) {
   wasm = m;
 }
 export const ready = () => !!wasm;
+/** The loaded library, for the CAD outlines and the car envelope. */
+export const engine = () => wasm;
+/** A shape from polygons in either direction: a mirrored piece runs the other way round. */
+export function section(polygons: number[][][]): CrossSection {
+  const oriented = polygons.map(polygon => {
+    let area = 0;
+    for (let i = 0; i < polygon.length; i++) {
+      const a = polygon[i],
+        b = polygon[(i + 1) % polygon.length];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    return (area < 0 ? polygon.slice().reverse() : polygon) as [number, number][];
+  });
+  return new wasm!.CrossSection(oriented, 'NonZero');
+}
 
+/** Every piece with a footprint of its own: all but FreeForm drawings and picture-only pieces. */
+export function solid(d: SF.PieceDefinition): boolean {
+  const q = d.parameters;
+  return !!q && !q.planning && q.type !== 'freeform' && q.type !== 'reference';
+}
 /** Plastic road and border pieces: routed, FreeForm and picture-only pieces have checks of their own. */
 export function eligible(d: SF.PieceDefinition): boolean {
   const q = d.parameters;
@@ -50,8 +70,7 @@ function shape(p: SF.PlacedPiece, d: SF.PieceDefinition, F: typeof Forge) {
     shapes.set(key, s);
     return { key, ...s };
   }
-  const polygon = F.outline(d).map(v => F.point(v, p) as [number, number]);
-  const whole = new wasm!.CrossSection([polygon], 'Positive'),
+  const whole = section([F.outline(d).map(v => F.point(v, p))]),
     cs = whole.offset(-MARGIN, 'Miter');
   whole.delete();
   const b = cs.bounds();
@@ -65,11 +84,16 @@ function shape(p: SF.PlacedPiece, d: SF.PieceDefinition, F: typeof Forge) {
   return { key, ...s };
 }
 
-/** Every pair of plastic pieces that overlaps, or null while the library is not loaded. */
-export function find(items: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge): Overlap[] | null {
+/** Every pair of pieces that overlaps (plastic ones by default), or null while the library is not loaded. */
+export function find(
+  items: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  F: typeof Forge,
+  include: (d: SF.PieceDefinition) => boolean = eligible
+): Overlap[] | null {
   if (!wasm) return null;
   const list = items
-    .filter(p => eligible(defs[p.definitionId]))
+    .filter(p => include(defs[p.definitionId]))
     .map(p => ({ id: p.id, ...shape(p, defs[p.definitionId], F) }))
     .sort((a, b) => a.box[0] - b.box[0]);
   const out: Overlap[] = [];

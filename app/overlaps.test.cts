@@ -45,6 +45,25 @@ test('With the library loaded', async t => {
       [245, 100]
     );
   });
+  await t.test('mirrored pieces and curves are found the same way as plain ones', () => {
+    const curve = Object.values(carrera).find(d => d.parameters.type === 'curve')!;
+    for (const d of [straight, curve])
+      for (const [a, b] of [
+        [true, true],
+        [true, false],
+        [false, true],
+      ]) {
+        const place = (id: string, n: number, flip: boolean) => ({ ...F.pose(d), id, x: n, y: n, flip });
+        const found = O.find([place('a', 0, a), place('b', 10, b)], carrera, F)!,
+          same = O.find([place('a', 0, a), place('c', 0, a)], carrera, F)!;
+        // A mirrored piece swings the other way, so it need not lie on a plain one; its own copy always does.
+        if (a === b) assert.equal(found.length, 1, d.name);
+        assert.equal(same.length, 1, d.name);
+      }
+    // A mirrored piece on a bridge still has its clearance checked.
+    const list = F.Elevation.checks([at('a', 0, 0), at('o', 100, 150, 90, { ...height(30), flip: true })], carrera, F);
+    assert.ok(list.some(i => i.code === 'height-clearance'));
+  });
   await t.test('no built-in template overlaps itself, with or without borders', () => {
     let templates = 0;
     for (const pack of packs) {

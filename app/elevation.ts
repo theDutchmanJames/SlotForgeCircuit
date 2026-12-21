@@ -154,10 +154,10 @@ function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge)
     cell = 300;
   let comparisons = 0,
     incomplete = false;
-  // With the geometry library loaded, plastic pieces are only compared when their footprints really overlap,
+  // With the geometry library loaded, pieces are only compared when their footprints really overlap,
   // so a big layout no longer runs out of comparisons.
-  const exact = F.Overlaps.find(pieces, defs, F),
-    plastic = new Set(exact ? pieces.filter(p => F.Overlaps.eligible(defs[p.definitionId])).map(p => p.id) : []),
+  const exact = F.Overlaps.find(pieces, defs, F, F.Overlaps.solid),
+    known = new Set(exact ? pieces.filter(p => F.Overlaps.solid(defs[p.definitionId])).map(p => p.id) : []),
     overlapping = new Set((exact || []).map(o => [...o.pieceIds].sort().join(':')));
   for (const p of pieces) {
     const d = defs[p.definitionId];
@@ -184,7 +184,7 @@ function checks(pieces: SF.PlacedPiece[], defs: SF.Definitions, F: typeof Forge)
           for (const other of grid.get(k) || []) {
             if (other.p.id === p.id || seen.has(other)) continue;
             seen.add(other);
-            if (plastic.has(p.id) && plastic.has(other.p.id) && !overlapping.has([p.id, other.p.id].sort().join(':')))
+            if (known.has(p.id) && known.has(other.p.id) && !overlapping.has([p.id, other.p.id].sort().join(':')))
               continue;
             if (++comparisons > 1000000) {
               incomplete = true;

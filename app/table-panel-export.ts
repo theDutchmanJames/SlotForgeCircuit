@@ -1,4 +1,5 @@
 import * as C from './cad-export.ts';
+import * as O from './cad-outlines.ts';
 import * as F from './core.ts';
 import type { SpaceGuide } from './core.ts';
 import type { FreeformNode } from './freeform.ts';
@@ -148,10 +149,18 @@ function panel(prepared: PreparedPanels, id: string): PanelDrawing {
     b = g.shape.boards.find(b => b.id === id);
   if (!b) throw Error('Choose an existing table panel.');
   const r = { ...b, x: g.x + b.x, y: g.y + b.y },
-    paths = drawing.paths.filter(p => !['TABLE', 'SCALE_CHECK'].includes(p.layer)).flatMap(p => clipPath(p, r)),
+    cuts = drawing.config.cuts,
+    // Each panel gets a cut line round its own edge, in place of the one round the whole table.
+    paths = drawing.paths
+      .filter(p => !['TABLE', 'SCALE_CHECK', 'CUT_EDGE'].includes(p.layer))
+      .flatMap(p => clipPath(p, r)),
     world = paths.map(p => ({ ...p, points: p.points.map(([x, y]) => [x - r.x, y - r.y]) }));
   const outline = B.rectangle({ x: 0, y: 0, lengthMm: b.lengthMm, widthMm: b.widthMm });
   world.push({ layer: 'TABLE', points: outline, bulges: [0, 0, 0, 0], closed: true });
+  if (cuts)
+    world.push({ layer: 'CUT_EDGE', ...O.aroundRectangle(b.lengthMm, b.widthMm, cuts.edgeCutterMm), closed: true });
+  // The cut line runs outside the panel; the origin stays the panel's own corner.
+  const margin = (cuts?.edgeCutterMm || 0) / 2;
   const index = g.shape.boards.indexOf(b) + 1,
     layerIds = Object.keys(C.layers).filter(id => world.some(p => p.layer === id)),
     seamPaths = paths.filter(
@@ -170,7 +179,7 @@ function panel(prepared: PreparedPanels, id: string): PanelDrawing {
     ...drawing,
     title: drawing.title + ' · Panel ' + index + ' · ' + b.name,
     paths: world.map((p, i) => ({ ...p, id: p.layer.toLowerCase() + '-' + (i + 1) })),
-    bounds: [0, 0, b.lengthMm, b.widthMm],
+    bounds: [-margin || 0, -margin || 0, b.lengthMm + 2 * margin, b.widthMm + 2 * margin],
     layers: layerIds.map(id => ({ id, ...C.layers[id as C.LayerId], paths: world.filter(p => p.layer === id).length })),
     config: { ...drawing.config, table: true, scale: false },
     panel: { id: b.id, index, name: b.name, originMm: [r.x, r.y], lengthMm: b.lengthMm, widthMm: b.widthMm },
@@ -182,7 +191,9 @@ function panel(prepared: PreparedPanels, id: string): PanelDrawing {
         Number(r.x.toFixed(3)) +
         ', ' +
         Number(r.y.toFixed(3)) +
-        '. Paths are clipped to the exact panel boundary; no kerf or cutter compensation is applied.',
+        (cuts
+          ? '. Paths are clipped to the exact panel boundary; the cut line round it is for the edge cutter.'
+          : '. Paths are clipped to the exact panel boundary; no kerf or cutter compensation is applied.'),
       ...(seamPaths.length ? ['A slot follows a panel edge. Move that seam before manufacturing.'] : []),
     ],
   };
@@ -287,7 +298,8 @@ function manifest(prepared: PreparedPanels) {
   };
 }
 function stock(prepared: PreparedPanels) {
-  const settings = prepared.table.shape.planning;
+  const settings = prepared.table.shape.planning,
+    cuts = prepared.drawing.config.cuts;
   if (!settings) throw Error('Save sheet settings in Table Designer → Splits & stock sheets first.');
   const plan = B.Stock.pack(prepared.table.shape.boards, settings);
   if (plan.unplaced.length)
@@ -309,7 +321,7 @@ function stock(prepared: PreparedPanels) {
             id: 'panel-' + placement.number + '-' + path.id,
             points: path.points.map(([x, y]) =>
               placement.rotationDeg === 90
-                ? [placement.x + m.bounds[3] - y, placement.y + x]
+                ? [placement.x + m.panel.widthMm - y, placement.y + x]
                 : [placement.x + x, placement.y + y]
             ),
           });
@@ -333,7 +345,15 @@ function stock(prepared: PreparedPanels) {
             settings.gapMm +
             ' mm separation and ' +
             settings.marginMm +
-            ' mm edge margin are reserved. No kerf compensation, toolpaths or cut ordering. Use assembly.json and the PDF to identify panels. Clockwise rotations preserve slot and conductor geometry.',
+            ' mm edge margin are reserved. ' +
+            (cuts
+              ? cuts.edgeCutterMm > settings.gapMm
+                ? 'WARNING: the ' +
+                  cuts.edgeCutterMm +
+                  ' mm edge cutter is wider than the gap and would cut into the next panel. '
+                : 'Cut lines are for the edge cutter. '
+              : 'No kerf compensation. ') +
+            'No toolpaths or cut ordering. Use assembly.json and the PDF to identify panels. Clockwise rotations preserve slot and conductor geometry.',
         ],
       };
     });

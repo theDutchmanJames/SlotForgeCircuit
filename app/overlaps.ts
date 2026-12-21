@@ -37,7 +37,7 @@ export const ready = () => !!wasm;
 /** The loaded library, for the CAD outlines and the car envelope. */
 export const engine = () => wasm;
 /** A shape from polygons in either direction: a mirrored piece runs the other way round. */
-export function section(polygons: number[][][]): CrossSection {
+export function section(polygons: number[][][], fill: 'NonZero' | 'EvenOdd' = 'NonZero'): CrossSection {
   const oriented = polygons.map(polygon => {
     let area = 0;
     for (let i = 0; i < polygon.length; i++) {
@@ -47,7 +47,7 @@ export function section(polygons: number[][][]): CrossSection {
     }
     return (area < 0 ? polygon.slice().reverse() : polygon) as [number, number][];
   });
-  return new wasm!.CrossSection(oriented, 'NonZero');
+  return new wasm!.CrossSection(oriented, fill);
 }
 
 /** Every piece with a footprint of its own: all but FreeForm drawings and picture-only pieces. */

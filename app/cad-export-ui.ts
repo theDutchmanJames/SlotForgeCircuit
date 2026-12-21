@@ -1,4 +1,5 @@
 import * as PdfLibrary from './pdf-library.ts';
+import * as Overlaps from './overlaps.ts';
 import * as TablePanelExport from './table-panel-export.ts';
 import * as TablePanelPDF from './table-panel-pdf.ts';
 import * as TrackCAD from './cad-export.ts';
@@ -41,13 +42,26 @@ function init(host: CadExportHost) {
     ['timing', 'Start / finish reference'],
     ['scale', '100 mm scale check'],
   ];
+  // The merged outline and the cut lines come from the geometry library, so they are apart from the plain layers.
+  const layerChip = (key: string, label: string, on = false) =>
+    `<label class="vschip cad-layer-option"><input type="checkbox" name="${key}"${on ? ' checked' : ''}> ${label}</label>`;
   const dialog = document.createElement('dialog');
   dialog.id = 'cad-dialog';
-  dialog.innerHTML = `<div class="dialog-heading"><div><span class="eyebrow">ROUTED TRACKS · MILLIMETRES</span><h2>Export SVG / DXF</h2></div><button class="btn square" type="button" aria-label="Close CAD export" id="cad-close">×</button></div><p id="cad-title"></p><section class="panel-export-options" id="cad-panel-options" hidden><label class="field">Export scope<select id="cad-panel"><option value="">Whole layout</option></select></label><p class="fine">Panels include the board outline and only the selected track layers inside it. Individual files use a local top-left origin and full-size millimetres. Flat layouts only; no kerf compensation.</p><label class="table-board-lock"><input id="cad-stock-include" type="checkbox"> Include stock-sheet layouts</label><p class="fine" id="cad-stock-note"></p><button class="btn" type="button" id="cad-panels-zip">Download all panels · ZIP</button><button class="btn" type="button" id="cad-panels-pdf">Assembly PDF</button><p class="error" id="cad-panel-error" role="alert"></p></section><div class="cad-grid"><div><h3>Choose drawing layers</h3><form id="cad-options" class="vsgroup">${fields.map(([key, label]) => `<label class="vschip cad-layer-option"><input type="checkbox" name="${key}"${CAD.defaults[key as keyof typeof CAD.defaults] ? ' checked' : ''}> ${label}</label>`).join('')}</form><p id="cad-availability" class="fine"></p><label class="field">SVG appearance<select id="cad-svg-appearance"><option value="black">Black lines · easier to see</option><option value="layers">Layer colours · fine CAD lines</option></select></label><p class="fine">Black lines use a stronger display weight for viewing large layouts. Paths, dimensions and scale stay unchanged. Applies to individual SVGs and panel/stock-sheet ZIPs; DXF keeps its layer colours.</p><label class="cad-scale-label" for="cad-svg-scale">SVG page scale</label><select id="cad-svg-scale"><option value="1">Full size · 1:1</option><option value="compact">Compact page · automatic scale</option><option value="5">1:5</option><option value="10">1:10</option><option value="20">1:20</option><option value="50">1:50</option><option value="100">1:100</option></select><p id="cad-svg-size" class="fine"></p><p class="fine">Compact SVG keeps all paths at a known scale; it does not simplify the geometry. DXF always exports at 1:1 in millimetres with Y pointing up. Whole layouts keep the builder origin; panels use their own top-left origin. Panel outlines are always included; the scale-check bar applies to whole layouts.</p><p class="fine">Geometry only: set tool sizes, cut depths and compensation in CAD/CAM. Surface contours describe the track footprint, not board cutting lines.</p></div><div><div id="cad-preview" class="cad-preview" aria-label="Selected CAD layers preview"></div><p id="cad-counts" class="fine"></p><ul id="cad-layers-summary" class="cad-layer-summary"></ul></div></div><details id="cad-notes"><summary>Geometry notes</summary><ul id="cad-messages"></ul></details><p id="cad-error" class="error" role="alert"></p><p id="cad-export-status" class="fine" role="status"></p><div class="dialog-actions"><button class="btn" type="button" id="cad-cancel">Cancel</button><button class="btn" type="button" id="cad-svg">Download SVG</button><button class="btn primary" type="button" id="cad-dxf">Download DXF</button></div>`;
+  dialog.innerHTML = `<div class="dialog-heading"><div><span class="eyebrow">ROUTED TRACKS · MILLIMETRES</span><h2>Export SVG / DXF</h2></div><button class="btn square" type="button" aria-label="Close CAD export" id="cad-close">×</button></div><p id="cad-title"></p><section class="panel-export-options" id="cad-panel-options" hidden><label class="field">Export scope<select id="cad-panel"><option value="">Whole layout</option></select></label><p class="fine">Panels include the board outline and only the selected track layers inside it. Individual files use a local top-left origin and full-size millimetres. Flat layouts only. For kerf, tick Cut lines for my cutters.</p><label class="table-board-lock"><input id="cad-stock-include" type="checkbox"> Include stock-sheet layouts</label><p class="fine" id="cad-stock-note"></p><button class="btn" type="button" id="cad-panels-zip">Download all panels · ZIP</button><button class="btn" type="button" id="cad-panels-pdf">Assembly PDF</button><p class="error" id="cad-panel-error" role="alert"></p></section><div class="cad-grid"><div><h3>Choose drawing layers</h3><form id="cad-options" class="vsgroup">${fields.map(([key, label]) => layerChip(key, label, CAD.defaults[key as keyof typeof CAD.defaults])).join('')}${layerChip('outline', 'One merged outline')}${layerChip('cuts', 'Cut lines for my cutters')}<div class="form-grid cad-cutters" id="cad-cutters" hidden><label class="field">Slot cutter · mm<input type="number" name="slotCutterMm" min="0.1" max="50" step="0.1" value="3"></label><label class="field">Edge cutter · mm<input type="number" name="edgeCutterMm" min="0.1" max="50" step="0.1" value="6"></label><p class="fine">Cut lines show where the centre of the cutter runs. The edge cutter goes round the outside, the slot cutter through the slots and braid recesses. Each has its own layer.</p></div></form><p id="cad-availability" class="fine"></p><label class="field">SVG appearance<select id="cad-svg-appearance"><option value="black">Black lines · easier to see</option><option value="layers">Layer colours · fine CAD lines</option></select></label><p class="fine">Black lines use a stronger display weight for viewing large layouts. Paths, dimensions and scale stay unchanged. Applies to individual SVGs and panel/stock-sheet ZIPs; DXF keeps its layer colours.</p><label class="cad-scale-label" for="cad-svg-scale">SVG page scale</label><select id="cad-svg-scale"><option value="1">Full size · 1:1</option><option value="compact">Compact page · automatic scale</option><option value="5">1:5</option><option value="10">1:10</option><option value="20">1:20</option><option value="50">1:50</option><option value="100">1:100</option></select><p id="cad-svg-size" class="fine"></p><p class="fine">Compact SVG keeps all paths at a known scale; it does not simplify the geometry. DXF always exports at 1:1 in millimetres with Y pointing up. Whole layouts keep the builder origin; panels use their own top-left origin. Panel outlines are always included; the scale-check bar applies to whole layouts.</p><p class="fine">Geometry only: set cut depths and tabs in CAD/CAM. Only the cut lines allow for the cutter's width; with those, turn compensation off in your CAM program.</p></div><div><div id="cad-preview" class="cad-preview" aria-label="Selected CAD layers preview"></div><p id="cad-counts" class="fine"></p><ul id="cad-layers-summary" class="cad-layer-summary"></ul></div></div><details id="cad-notes"><summary>Geometry notes</summary><ul id="cad-messages"></ul></details><p id="cad-error" class="error" role="alert"></p><p id="cad-export-status" class="fine" role="status"></p><div class="dialog-actions"><button class="btn" type="button" id="cad-cancel">Cancel</button><button class="btn" type="button" id="cad-svg">Download SVG</button><button class="btn primary" type="button" id="cad-dxf">Download DXF</button></div>`;
   document.body.append(dialog);
   const form = $('cad-options'),
-    read = () =>
-      Object.fromEntries(fields.map(([key]) => [key, !form.elements[key].disabled && form.elements[key].checked]));
+    chosen = (key: string) => !form.elements[key].disabled && form.elements[key].checked,
+    read = (): Record<string, unknown> => ({
+      ...Object.fromEntries([...fields.map(([key]) => key), 'outline'].map(key => [key, chosen(key)])),
+      ...(chosen('cuts')
+        ? {
+            cuts: {
+              slotCutterMm: form.elements.slotCutterMm.valueAsNumber,
+              edgeCutterMm: form.elements.edgeCutterMm.valueAsNumber,
+            },
+          }
+        : {}),
+    });
   function pageScale() {
     return $('cad-svg-scale').value === 'compact' ? 'compact' : Number($('cad-svg-scale').value);
   }
@@ -82,6 +96,7 @@ function init(host: CadExportHost) {
     form.elements.table.disabled =
       isPanel || !snapshot?.workspace?.spaceGuide || snapshot.workspace.spaceGuide.kind !== 'table';
     if (isPanel) form.elements.table.checked = true;
+    $('cad-cutters').hidden = !chosen('cuts');
     $('cad-error').textContent = '';
     $('cad-export-status').textContent = '';
     $('cad-svg').disabled = true;
@@ -112,7 +127,7 @@ function init(host: CadExportHost) {
       }
       $('cad-messages').replaceChildren();
       const notes = [
-        'Continuous matching edges are joined and matching surface seams removed. Overlapping footprints and unequal verge steps remain separate contours.',
+        'Continuous matching edges are joined and matching surface seams removed. In the track surface contours, overlapping footprints and unequal verge steps remain separate.',
         drawing.sampled
           ? 'Flowing curves use adaptive sampled offsets (0.025 mm target). Circular curves retain arcs.'
           : 'Circular curves retain arcs. Straight edges retain lines.',
@@ -160,11 +175,18 @@ function init(host: CadExportHost) {
       $('cad-panel-error').textContent = '';
       $('cad-title').textContent = source.title;
       form.elements.surfaces.disabled = !source.surfacesAvailable;
+      form.elements.outline.disabled = !source.surfacesAvailable || !Overlaps.ready();
+      form.elements.cuts.disabled = !Overlaps.ready();
+      // A cutter as wide as the slot cuts it in one pass.
+      form.elements.slotCutterMm.value = String(source.slotWidthMm);
       form.elements.table.disabled = !source.tableAvailable;
       form.elements.timing.disabled = !source.timingAvailable;
       $('cad-availability').textContent =
         (source.excluded ? source.excluded + ' non-routed piece(s) are excluded. ' : '') +
         (!source.surfacesAvailable ? 'Tabletop sections have no individual piece outlines. ' : '') +
+        (!Overlaps.ready()
+          ? 'Merged outlines and cut lines are unavailable: the geometry library did not load. '
+          : '') +
         (!source.tableAvailable ? 'No wood/MDF table in this design. ' : '') +
         (!source.timingAvailable ? 'Set a timing line on a routed section to include it.' : '');
       $('cad-notes').open = false;
@@ -239,7 +261,11 @@ function init(host: CadExportHost) {
             data:
               'SlotForge Circuit — table panels\nSVG appearance: ' +
               (appearance === 'black' ? 'black, stronger display lines' : 'fine layer colours') +
-              '. Stroke weight is visual only, not slot width or cutting allowance.\nSVG and DXF are 1:1 millimetres. Each panel has a local top-left origin. DXF Y is up (negative builder Y). assembly.json gives original builder positions. Match numbered panels using assembly.pdf. No kerf, cutter compensation, machining depths or toolpaths are applied. Track outside the boards is excluded. Optional sheet files arrange these same panels on stock using saved margins and gaps; assembly.json records their translations and clockwise rotations. The gap reserves cutting space without altering finished panel sizes. This is not an optimized cutting sequence or machine toolpath. Check seams and allowances before manufacture.\n' +
+              '. Stroke weight is visual only, not slot width or cutting allowance.\nSVG and DXF are 1:1 millimetres. Each panel has a local top-left origin. DXF Y is up (negative builder Y). assembly.json gives original builder positions. Match numbered panels using assembly.pdf. ' +
+              (config.cuts
+                ? 'The CUT layers show where the centre of the cutter runs; the other layers have no compensation. No machining depths or toolpaths are applied.'
+                : 'No kerf, cutter compensation, machining depths or toolpaths are applied.') +
+              ' Track outside the boards is excluded. Optional sheet files arrange these same panels on stock using saved margins and gaps; assembly.json records their translations and clockwise rotations. The gap reserves cutting space without altering finished panel sizes. This is not an optimized cutting sequence or machine toolpath. Check seams and allowances before manufacture.\n' +
               p.drawing.messages.join('\n'),
           },
         ];

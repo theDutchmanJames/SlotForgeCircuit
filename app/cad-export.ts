@@ -1,4 +1,5 @@
 import * as F from './core.ts';
+import * as O from './cad-outlines.ts';
 import * as X from './track-exports.ts';
 import * as C from './routed-checks.ts';
 import type { Vec } from './routed-spline.ts';
@@ -12,7 +13,13 @@ export interface CadOptions {
   table: boolean;
   timing: boolean;
   scale: boolean;
+  /** One outline round all joined pieces. Left out of files made without it, as are the cut lines. */
+  outline?: true;
+  /** Where the centre of the cutter runs, for cutters of these diameters. */
+  cuts?: { slotCutterMm: number; edgeCutterMm: number };
 }
+/** The layers that are simply on or off. */
+type CadToggle = Exclude<keyof CadOptions, 'outline' | 'cuts'>;
 /** A layer id: a key of layers. */
 export type LayerId = keyof typeof layers;
 /** A polyline on one layer; bulges[i] is the DXF bulge of the span from points[i] (0 = straight). */
@@ -63,7 +70,7 @@ interface LocalPath {
 const R = F.Routed,
   S = R.Spline,
   TOL = 0.00001;
-const defaults: CadOptions = {
+const defaults: Record<CadToggle, boolean> = {
   slots: true,
   slotEdges: false,
   conductors: false,
@@ -79,7 +86,11 @@ const layers = {
   BRAID_EDGES: { label: 'Braid edges', color: '#946300', aci: 3 },
   TAPE_EDGES: { label: 'Copper tape edges', color: '#a35722', aci: 30 },
   SURFACE_EDGES: { label: 'Track surface contours', color: '#444c55', aci: 7 },
+  MERGED_OUTLINE: { label: 'Merged track outline', color: '#1f7a4d', aci: 94 },
   TABLE: { label: 'Table outline', color: '#7b8794', aci: 8 },
+  CUT_EDGE: { label: 'Cut line: outside edge', color: '#b0227a', aci: 220 },
+  CUT_SLOTS: { label: 'Cut line: slots', color: '#d1499b', aci: 6 },
+  CUT_BRAID: { label: 'Cut line: braid recess', color: '#7a3fb0', aci: 200 },
   TIMING_LINE: { label: 'Timing reference', color: '#8947ac', aci: 6 },
   SCALE_CHECK: { label: '100 mm scale check', color: '#111827', aci: 7 },
 };
@@ -97,12 +108,20 @@ const xml = (v: unknown) =>
     .replaceAll('"', '&quot;');
 function options(raw: Record<string, unknown> = {}): CadOptions {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid CAD export options.');
-  const out = { ...defaults };
-  for (const key of Object.keys(defaults) as (keyof CadOptions)[])
-    if (raw[key] !== undefined) {
-      if (typeof raw[key] !== 'boolean') throw Error('CAD layer options must be true or false.');
-      out[key] = raw[key];
-    }
+  const out: CadOptions = { ...defaults };
+  const toggle = (key: string) => {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean')
+      throw Error('CAD layer options must be true or false.');
+    return raw[key] as boolean | undefined;
+  };
+  for (const key of Object.keys(defaults) as CadToggle[]) out[key] = toggle(key) ?? out[key];
+  if (toggle('outline')) out.outline = true;
+  if (raw.cuts) {
+    const { slotCutterMm, edgeCutterMm } = raw.cuts as Record<string, unknown>;
+    for (const v of [slotCutterMm, edgeCutterMm])
+      if (typeof v !== 'number' || !(v >= 0.1 && v <= 50)) throw Error('Enter a cutter diameter of 0.1–50 mm.');
+    out.cuts = { slotCutterMm: slotCutterMm as number, edgeCutterMm: edgeCutterMm as number };
+  }
   return out;
 }
 function edge(d: SF.PieceDefinition, offset: number): LocalPath {
@@ -411,6 +430,8 @@ function info(raw: any) {
     ),
     tableAvailable: model.layout.workspace?.spaceGuide?.kind === 'table',
     timingAvailable: roads.some(p => p.id === model.layout.timing.startFinish?.pieceId),
+    // The narrowest slot: the widest slot cutter that fits everywhere.
+    slotWidthMm: Math.min(...roads.map(p => model.definitions[p.definitionId].parameters.routed!.slotWidthMm)),
   };
 }
 // any: untrusted design snapshot, checked by TrackExports.build()
@@ -450,6 +471,26 @@ function build(raw: any, requested?: Record<string, unknown>): CadDrawing {
       F.point(q, p)
     );
   }
+  const footprints: Vec[][] = [],
+    tooWide = new Set<string>();
+  // The passes of the slot cutter, as offsets from a slot's centre.
+  function grooves(s: SF.RoutedProfile): [offset: number, layer: 'CUT_SLOTS' | 'CUT_BRAID'][] {
+    if (!config.cuts) return [];
+    const cutter = config.cuts.slotCutterMm,
+      out: [number, 'CUT_SLOTS' | 'CUT_BRAID'][] = [],
+      slot = O.passes(s.slotWidthMm, cutter);
+    if (slot) out.push(...slot.map((o): [number, 'CUT_SLOTS'] => [o, 'CUT_SLOTS']));
+    else tooWide.add('the ' + s.slotWidthMm + ' mm slot');
+    if (s.conductor === 'braid' && s.recessDepthMm > 0) {
+      const recess = O.passes(s.conductorWidthMm, cutter),
+        delta = s.slotWidthMm / 2 + s.conductorGapMm + s.conductorWidthMm / 2;
+      if (recess)
+        for (const side of [-1, 1])
+          out.push(...recess.map((o): [number, 'CUT_BRAID'] => [side * delta + o, 'CUT_BRAID']));
+      else tooWide.add('the ' + s.conductorWidthMm + ' mm braid recess');
+    }
+    return out;
+  }
   for (const placement of roads) {
     const d = defs[placement.definitionId],
       p = d.parameters,
@@ -475,6 +516,7 @@ function build(raw: any, requested?: Record<string, unknown>): CadDrawing {
                 s.conductor === 'braid' ? 'BRAID_EDGES' : 'TAPE_EDGES'
               );
         }
+        for (const [offset, layer] of grooves(s)) put(i, offset, layer);
       }
       continue;
     }
@@ -492,7 +534,10 @@ function build(raw: any, requested?: Record<string, unknown>): CadDrawing {
               s.conductor === 'braid' ? 'BRAID_EDGES' : 'TAPE_EDGES'
             );
       }
+      for (const [delta, layer] of grooves(s)) add(edge(d, offset + delta), placement, layer);
     }
+    if ((config.outline || config.cuts) && s.constructionMode !== 'table')
+      footprints.push(O.footprint(edge(d, 0), edge(d, p.widthMm)).map(q => F.point(q, placement)));
     if (config.surfaces && s.constructionMode !== 'table') {
       add(edge(d, 0), placement, 'SURFACE_EDGES');
       add(edge(d, p.widthMm), placement, 'SURFACE_EDGES');
@@ -520,6 +565,20 @@ function build(raw: any, requested?: Record<string, unknown>): CadDrawing {
   if (config.table && tableAvailable)
     for (const points of F.Routed.Table.contours(table))
       push({ layer: 'TABLE', points, bulges: points.map(() => 0), closed: true });
+  // One outline round the joined pieces, and the outside cut round it. A tabletop is cut along the table's edge.
+  const cutter = config.cuts?.edgeCutterMm || 0;
+  let narrow = 0;
+  if (footprints.length) {
+    const merged = O.outline(footprints, cutter);
+    if (config.outline) for (const c of merged.outline) push({ layer: 'MERGED_OUTLINE', ...c, closed: true });
+    for (const c of merged.cut) push({ layer: 'CUT_EDGE', ...c, closed: true });
+    narrow += merged.narrow;
+  }
+  if (cutter && tableAvailable && footprints.length < roads.length) {
+    const board = O.outline(F.Routed.Table.contours(table), cutter, true);
+    for (const c of board.cut) push({ layer: 'CUT_EDGE', ...c, closed: true });
+    narrow += board.narrow;
+  }
   const timing = model.layout.timing.startFinish,
     piece = timing && byId.get(timing.pieceId);
   let timingAvailable = !!piece;
@@ -592,6 +651,17 @@ function build(raw: any, requested?: Record<string, unknown>): CadDrawing {
     messages.push(
       'Conductor boundaries use the entered braid/tape width; recess clearance and cutter compensation are not added.'
     );
+  if (config.outline)
+    messages.push(
+      'The merged outline joins pieces that touch or overlap and closes gaps up to ' + O.CLOSE_GAP + ' mm between them.'
+    );
+  if (config.cuts) {
+    messages.push(cutNote(config.cuts) + ' Depths, tabs and the order of cutting are up to your CAM program.');
+    for (const groove of tooWide)
+      messages.push('The ' + config.cuts.slotCutterMm + ' mm slot cutter is too wide for ' + groove + ': no cut line.');
+    if (narrow)
+      messages.push(narrow + ' opening(s) are narrower than the ' + cutter + ' mm edge cutter and have no cut line.');
+  }
   const used = Object.keys(layers).filter(id => drawing.some(p => p.layer === id));
   return {
     format: 'slotforge.cad',
@@ -617,6 +687,12 @@ function build(raw: any, requested?: Record<string, unknown>): CadDrawing {
     ),
   };
 }
+const cutNote = (c: NonNullable<CadOptions['cuts']>) =>
+  'Cut lines show where the centre of the cutter runs: ' +
+  c.slotCutterMm +
+  ' mm for slots and braid recesses, ' +
+  c.edgeCutterMm +
+  ' mm for the outside edge.';
 function pathData(p: CadPath) {
   let d = 'M ' + p.points[0].map(number).join(' ');
   for (let i = 0; i < p.points.length - (p.closed ? 0 : 1); i++) {
@@ -704,7 +780,10 @@ function serializeSVG(
           '. Enlarge to ' +
           size.restorePercent +
           '% to restore full size. Coordinates remain full-size millimetres. ') +
-      'Routed construction paths; no cutter compensation, depths or toolpaths. SVG stroke weight is for visibility only, not slot width or cutting allowance. ' +
+      (model.config.cuts
+        ? cutNote(model.config.cuts) + ' The other layers have no cutter compensation; no depths or toolpaths. SVG'
+        : 'Routed construction paths; no cutter compensation, depths or toolpaths. SVG') +
+      ' stroke weight is for visibility only, not slot width or cutting allowance. ' +
       (model.sampled ? 'Flowing offsets use adaptive samples (0.025 mm target). ' : '') +
       model.messages.join(' ');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${number(size.widthMm)}mm" height="${number(size.heightMm)}mm" viewBox="${[b[0] - pad, b[1] - pad, width, height].map(number).join(' ')}" role="img"><title>${xml(model.title)} - routed construction${size.denominator === 1 ? '' : ' - scale 1:' + size.denominator}</title><desc>${xml(description)}</desc><metadata>${xml(JSON.stringify({ ...metadata(model), scaleDenominator: size.denominator, restoreFullSizePercent: size.restorePercent, svgAppearance: appearance, displayStrokeWidth: strokeWidth }))}</metadata>${model.layers
@@ -1280,7 +1359,9 @@ function serializeDXF(model: CadDrawing): string {
     999,
     dxfText(model.title),
     999,
-    'Units: mm. XY geometry only; no cutter compensation or toolpaths.',
+    model.config.cuts
+      ? 'Units: mm. XY geometry only, no toolpaths. ' + cutNote(model.config.cuts)
+      : 'Units: mm. XY geometry only; no cutter compensation or toolpaths.',
     999,
     ...(model.messages.some(m => m.includes('XY projection'))
       ? ['WARNING: HEIGHT PLAN IS XY PROJECTION ONLY; bridge paths must not be routed into one flat board.', 999]

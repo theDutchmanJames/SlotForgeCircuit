@@ -8,7 +8,6 @@ const files = [
   'SlotForge Track Builder.html',
   'index.html',
   'README.txt',
-  'PROJECT-PLAN.txt',
   'LICENSE',
   'THIRD-PARTY-NOTICES.txt',
   'designs/slotforge-reference.css',
@@ -18,6 +17,8 @@ function walk(folder: string) {
   for (const entry of fs.readdirSync(path.join(root, folder), { withFileTypes: true })) {
     const name = folder + '/' + entry.name;
     if (entry.isDirectory()) walk(name);
+    // Internal notes stay on this computer (.gitignore).
+    else if (/^app\/(REVIEW.*|.*-REVIEW|UPGRADE-TEST.*|FEATURE-NOTES.*)\.txt$/.test(name)) continue;
     else if ((!name.endsWith('.zip') || name.endsWith('slotforge-six-track-packs.zip')) && !name.endsWith('.pdf'))
       files.push(name);
   }

@@ -192,5 +192,3 @@ still gives it a separate definition. Cancelled handle drags restore the
 previous values. Planning checks refresh after a canvas drag is released.
 Large JSON downloads may omit derived slot samples to stay within the import
 limit; the embedded definitions regenerate those samples when reopened.
-See ROUTED-REVIEW.txt for regression results and remaining verification limits.
-See TABLETOP-REVIEW.txt for the follow-up routing-type review and repairs.

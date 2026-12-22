@@ -259,7 +259,7 @@ if autosave fails. Storage can download a complete workspace backup.
 PNG exports retain the editor's road and border markings. Copy & adjust keeps
 imported connector families and uneven slot positions. Renamed custom packs
 update their piece labels. Interrupted write-lock and long-name transfer edge
-cases are repaired. See app/REVIEW.txt for the review and verification details.
+cases are repaired.
 29 October 2026
 
 OPEN THE APP
@@ -371,7 +371,6 @@ rotate, duplicate, undo, dragging away and snapping back, and preview presets.
 app/validation.json records the verification scope and limitations.
 
 CODE REVIEW — v0.1.2
-See app/REVIEW.txt for findings, fixes, checks and remaining test gaps.
 Rejected local storage is retained under the original key plus .recovery
 when browser storage permits it. This is recovery data, not a backup service.
 

@@ -6,6 +6,9 @@ import subprocess
 import zipfile
 
 root = Path(__file__).resolve().parents[2]
+# Internal notes stay on this computer (.gitignore).
+notes = re.compile(r'app/(REVIEW.*|.*-REVIEW|UPGRADE-TEST.*|FEATURE-NOTES.*)\.txt|docs/redesign/.*'
+                   r'|integration/slotforge-timing/(CODEX-HANDOFF|FOLLOW-UP.*)\.txt')
 base = root / 'integration' / 'slotforge-timing'
 
 
@@ -13,7 +16,7 @@ def collect_files():
     source = [root / name for name in (
         'SlotForge Circuit.html', 'SlotForge Track Builder.html', 'index.html', 'START-HERE.txt',
         'Create Windows shortcut.vbs', 'README.txt', 'README.md',
-        'PROJECT-PLAN.txt', 'FREEFORM-PLAN.txt', 'LICENSE', 'THIRD-PARTY-NOTICES.txt',
+        'LICENSE', 'THIRD-PARTY-NOTICES.txt',
         'Install Windows.cmd', 'Install macOS.command', 'Install Linux.sh')]
     for folder in ('app', 'designs', 'track-packs', 'integration', 'installer', 'docs'):
         for file in (root / folder).rglob('*'):
@@ -23,6 +26,8 @@ def collect_files():
             if not file.is_file() or any(p.startswith('.') or p == '__pycache__' for p in relative.parts):
                 continue
             if file.suffix.lower() in ('.zip', '.pdf', '.pyc', '.lnk', '.tmp', '.map'):
+                continue
+            if notes.fullmatch(relative.as_posix()):
                 continue
             if folder == 'app' and (file.name == 'package-files.json' or file.suffix.lower() == '.png' and file.name != 'icon.png'):
                 continue
@@ -39,7 +44,7 @@ def collect_files():
     handoff += [f for f in base.rglob('*') if f.is_file()
                 and 'fixtures' not in f.relative_to(base).parts
                 and '__pycache__' not in f.parts
-                and f.name not in ('CODEX-HANDOFF.txt', 'package.py')
+                and f.name != 'package.py' and not notes.fullmatch(f.relative_to(root).as_posix())
                 and f.suffix.lower() not in ('.zip', '.pyc')]
     for file in source + handoff:
         if not file.is_file():

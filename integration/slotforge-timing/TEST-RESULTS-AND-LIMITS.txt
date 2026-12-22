@@ -21,8 +21,7 @@ passed. The startup migration screen does not change Timing integration.
 SQLITE RELEASE — 3 November 2026 (v0.3.24)
 468 complete app/installer tests, 167 extracted handoff tests and 15 integration
 fixtures passed. SQLite migration and library loading changes do not change
-the track JSON envelope or integration contracts. See app/REVIEW-SQLITE-2026-11-03.txt
-in the source archive for migration/recovery coverage and platform limits.
+the track JSON envelope or integration contracts.
 
 FreeForm, elevation, shaped tables and squeeze require the matching draft.8,
 draft.9 or draft.10 contract support. Layout envelope remains version 1.
@@ -44,8 +43,6 @@ Browser checks and limitations are recorded in app/validation.json in the
 source tree. Read draft.4 for flowing curves and draft.5 for tabletop routing and updated
 runtime dependencies. Native SlotForge Timing receiving UI is not tested or
 modified here. The older verification notes below are historical.
-See app/ROUTED-REVIEW.txt in the source archive for the follow-up repair list,
-browser checks, independent CAD audits, packaging checks and verification limits.
 The additional Circuit rename regression checks that earlier Track Builder
 producer metadata retains design identity, route geometry and timing.
 Tabletop regressions cover per-section choice, real table-edge clearances,
@@ -57,7 +54,7 @@ geometry and explanatory profile, without invented individual board cuts.
 The follow-up tabletop review adds seven regressions for physical-table
 revisions, unused-definition contract negotiation, guide/table distinction,
 advisory clearances, arc extrema, mixed CAD end caps and invalid circular
-previews. See app/TABLETOP-REVIEW.txt in the source archive.
+previews.
 Reusable routed-pack and conversion regressions cover angle/lane/edge
 preservation, left/right and piece/tabletop conversion, save-only versus save
 and place, failed writes, repeated submits, pack orientation round trips and
@@ -106,4 +103,4 @@ LIMITS
   profile only shapes estimated positions between events.
 - PNG is optional. JSON embeds used definitions and any reference PNGs.
 - Native PDF dialogs, mobile layout and file:// image capture were not retested.
-- Prior release results remain in historical FOLLOW-UP notes.
+- Prior release results are not repeated here.

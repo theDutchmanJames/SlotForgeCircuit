@@ -20,6 +20,22 @@ desktop.ini
 !/app/icon.png
 /app/package-files.json
 
+# Internal notes and old downloads: kept on this computer only. Files here that a build
+# script would pick up are also left out in package.json, app/package.cts,
+# app/package-share.py and integration/slotforge-timing/package.py.
+/PROJECT-PLAN.txt
+/FREEFORM-PLAN.txt
+/DESIGN-TOOLS-PLAN.txt
+/app/REVIEW*.txt
+/app/*-REVIEW.txt
+/app/UPGRADE-TEST*.txt
+/app/FEATURE-NOTES*.txt
+/docs/redesign/
+/integration/slotforge-timing/CODEX-HANDOFF.txt
+/integration/slotforge-timing/FOLLOW-UP*.txt
+/downloads/
+/.claude/
+
 # Generated document checks
 /tmp/
 /output/

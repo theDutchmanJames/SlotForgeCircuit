@@ -1,8 +1,7 @@
 /* SlotForge Circuit: every style of the app in one sheet, after the shared
    ../designs/slotforge-reference.css (theme presets), navigation.css and theme.css (which the
    track-pack galleries load too). Sections follow the order the separate sheets loaded in, so
-   later sections refine earlier ones; the Look section at the end sets the current look
-   (docs/redesign/). */
+   later sections refine earlier ones; the Look section at the end sets the current look. */
 
 /* ========== Tokens ==========
    Mixes of the six theme colours (bg, panel, ink, muted, line, accent), so every preset and

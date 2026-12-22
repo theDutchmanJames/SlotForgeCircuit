@@ -13,7 +13,7 @@ subprocess.run(['node', str(root / 'desktop/build-app.cts')], check=True, cwd=ro
 version = re.search(r"VERSION\s*=\s*'([^']+)'", (root / 'app/integration.ts').read_text(encoding='utf-8')).group(1)
 files = [root / name for name in (
     'SlotForge Circuit.html', 'SlotForge Track Builder.html', 'index.html', 'START-HERE.txt',
-    'Create Windows shortcut.vbs', 'README.txt', 'PROJECT-PLAN.txt', 'FREEFORM-PLAN.txt', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'Install Windows.cmd', 'Install macOS.command', 'Install Linux.sh')]
+    'Create Windows shortcut.vbs', 'README.txt', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'Install Windows.cmd', 'Install macOS.command', 'Install Linux.sh')]
 for folder in ('app', 'designs', 'track-packs', 'integration', 'installer'):
     for file in (root / folder).rglob('*'):
         if not file.is_file() or any(p.startswith('.') or p == '__pycache__' for p in file.relative_to(root).parts):
@@ -29,6 +29,9 @@ for folder in ('app', 'designs', 'track-packs', 'integration', 'installer'):
             continue  # Development screenshots can show local work; not app assets.
         if file.name == 'package-files.json':
             continue
+        if re.fullmatch(r'app/(REVIEW.*|.*-REVIEW|UPGRADE-TEST.*|FEATURE-NOTES.*)\.txt'
+                        r'|integration/slotforge-timing/(CODEX-HANDOFF|FOLLOW-UP.*)\.txt', rel):
+            continue  # Internal notes stay on this computer (.gitignore).
         files.append(file)
 files = sorted(set(files))
 for built in ('app/circuit.bundle.js', 'app/theme.bundle.js'):

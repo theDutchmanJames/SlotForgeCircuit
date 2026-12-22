@@ -155,7 +155,7 @@ The SlotForge layout envelope and Timing contracts are unchanged by CAD export.
 Review fixes: coincident straight and sampled-straight paths now deduplicate.
 Only wholly collinear sampled paths are simplified; flowing samples are kept.
 If a layer selection exceeds the vertex budget, the dialog remains available
-so fewer layers can be selected. See ROUTED-REVIEW.txt for verification details.
+so fewer layers can be selected.
 
 FORMAT REFERENCES
 SVG coordinates/units: https://www.w3.org/TR/SVG/latest/coords.html

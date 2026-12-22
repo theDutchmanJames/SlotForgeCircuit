@@ -6,8 +6,8 @@ The workflow below is the historical base contract and remains applicable.
 SlotForge Timing: review these Builder 0.2.2 changes before coding against them.
 The proposed contract is 1.0.0-draft.2; envelope remains slotforge.layout v1.
 
-1. Read EXPORT-SPEC-1.0.0-draft.1.txt and its draft.2 extension. The earlier CODEX-HANDOFF.txt describes the
-   0.1.3 draft and is superseded for new exports. Per-car overrides are out of
+1. Read EXPORT-SPEC-1.0.0-draft.1.txt and its draft.2 extension. The earlier 0.1.3
+   draft is superseded for new exports. Per-car overrides are out of
    scope for this first integration, per the Timing instance's brief.
 2. Use integration.importLayout() and prepare() to regenerate/validate geometry.
    Never treat incoming preparedGeometry or SVG strings as authoritative.

@@ -141,7 +141,7 @@
         "deb"
       ],
       "category": "Graphics",
-      "icon": "desktop/build/icon-1024.png",
+      "icon": "desktop/build/icons",
       "maintainer": "theDutchmanJames",
       "synopsis": "Slotcar track designer",
       "artifactName": "SlotForgeCircuit-${version}-linux-${arch}.${ext}"

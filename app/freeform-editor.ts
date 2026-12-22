@@ -2,6 +2,7 @@ import * as ElevationProfile from './elevation-profile.ts';
 import * as Forge from './core.ts';
 import * as FreeFormTools from './freeform-tools.ts';
 import * as FreeFormToolsUI from './freeform-tools-ui.ts';
+import * as FreeFormExactUI from './freeform-exact-ui.ts';
 import * as Menus from './menus.ts';
 import * as TableShapeEditor from './table-shape-editor.ts';
 import type * as Integration from './integration.ts';
@@ -389,7 +390,8 @@ function init(h: FreeFormEditorHost) {
     $('ff-profile').append(l);
   }
   let planning = F.Planning.validate(),
-    advanced: ReturnType<typeof FreeFormToolsUI.init> | null = null;
+    advanced: ReturnType<typeof FreeFormToolsUI.init> | null = null,
+    exact: ReturnType<typeof FreeFormExactUI.init> | null = null;
   // model, profile and table are set when the editor opens (open()), before anything else reads them;
   // the few checks that run earlier (track preview, render) test for null first.
   let editorOffset = [0, 0],
@@ -591,6 +593,8 @@ function init(h: FreeFormEditorHost) {
     );
     planningLayer.innerHTML = F.Planning.draw(planning);
     if (advanced) create('g', { 'pointer-events': 'none' }, scene).innerHTML = advanced.render(draft);
+    // Dimensions (clickable) and crossing clearances, over the track and under the points.
+    if (exact) create('g', { class: 'ff-exact-layer' }, handles).innerHTML = exact.render(draft, u);
     if (g.referenceSvgPath)
       create(
         'path',
@@ -1553,6 +1557,49 @@ function init(h: FreeFormEditorHost) {
         mark = FreeFormTools.remapMark(mark, splits);
       });
     },
+  });
+
+  // Pieces by size, dimensions, DXF import, section heights and crossing clearances.
+  const note = (text = '') => {
+    $('ff-context-note').hidden = !text;
+    $('ff-context-note').textContent = text;
+  };
+  exact = FreeFormExactUI.init({
+    get: () => ({ model, profile, table, selected, selectedIds }),
+    apply: (next, text = '', splits = []) => {
+      const validated = FF.validate(next);
+      act(() => {
+        model = validated;
+        mark = FreeFormTools.remapMark(mark, splits);
+      });
+      // act() puts the old drawing back when the new one fails a check: say why.
+      note(model === validated ? text : $('ff-error').textContent);
+    },
+    imported: (next, laneSpacingMm, size) => {
+      const validated = FF.validate(next);
+      act(() => {
+        model = validated;
+        profile = R.settings({ ...profile, laneSpacingMm, laneCount: validated.laneCount });
+        if (size) {
+          const resized = { ...table, ...size };
+          delete resized.shape;
+          table = F.validateSpaceGuide(resized)!;
+        }
+        mark = null;
+        selected = null;
+        selectedIds = [];
+        mode = 'edit';
+      });
+      if (model !== validated) return note($('ff-error').textContent);
+      note(
+        'Imported ' +
+          validated.nodes.length +
+          ' points. Click a dimension to change it, or use Height… to lift a section over a crossing.'
+      );
+      fit();
+    },
+    error,
+    render,
   });
 
   // ---------------------------------------------------------------- layout and new tools

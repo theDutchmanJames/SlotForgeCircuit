@@ -1443,6 +1443,149 @@ test('the figure eight template opens in FreeForm as a closed circuit with a bri
   assert(side && /Highest 1\d\d mm/.test(side), `no side view with the bridge height: ${side}`);
 });
 
+test('FreeForm by size: pieces, a dimension changed by number, a section raised, and a DXF imported', async h => {
+  await h.section('freeform');
+  await h.resize(1600, 900);
+  const q = (code: string) => h.js(code);
+  if ((await h.text('#ff-facts')) !== 'No points yet') {
+    await h.click('#ff-cancel');
+    await h.section('freeform');
+  }
+  await q(`const b = document.getElementById('ff-show-settings'); if (!b.hidden) b.click();
+    document.getElementById('ff-tab-points').click(); document.getElementById('ff-exact').open = true;`);
+  const set = (id: string, v: string) => q(`document.getElementById('${id}').value = '${v}';`);
+  await set('ff-exact-length', '1500');
+  await h.click('#ff-add-straight');
+  await set('ff-exact-radius', '450');
+  await set('ff-exact-angle', '180');
+  await h.click('#ff-add-corner');
+  await h.click('#ff-add-straight');
+  await h.click('#ff-add-corner');
+  await h.click('#ff-close');
+  await h.waitFor(
+    `return /closed · 5\\.83 m/.test(document.getElementById('ff-facts').textContent);`,
+    'a closed 5.83 m oval'
+  );
+  const labels = await q(`return [...document.querySelectorAll('.ff-dim')].map(e => e.textContent);`);
+  assert(
+    JSON.stringify(labels) === JSON.stringify(['1500', 'R450 · 180°', '1500', 'R450 · 180°']),
+    `dimensions: ${labels}`
+  );
+  // Click the second straight's dimension and make it 1800: the first grows too, to keep the loop closed.
+  const at = await q(`const r = document.querySelector('.ff-dim[data-dim="2"]').getBoundingClientRect();
+    return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];`);
+  await h.mouse('mouseDown', at[0], at[1]);
+  await h.mouse('mouseUp', at[0], at[1]);
+  await h.waitFor(`return !document.getElementById('ff-dim-edit').hidden;`, 'the dimension editor');
+  await set('ff-dim-value', '1800');
+  await q(`document.getElementById('ff-dim-edit').requestSubmit();`);
+  await h.waitFor(
+    `return /now 1800 mm \\(was 1500\\)/.test(document.getElementById('ff-context-note').textContent);`,
+    'the note on the other straight'
+  );
+  const after = await q(`return [...document.querySelectorAll('.ff-dim')].map(e => e.textContent);`);
+  assert(after[0] === '1800' && after[2] === '1800', `after the change: ${after}`);
+  // Raise the first straight to 60 mm with ramps either side.
+  await h.click('#ff-section-height');
+  await q(`const s = document.getElementById('ff-lift-start'), e = document.getElementById('ff-lift-end');
+    s.value = s.options[0].value; e.value = e.options[1].value;
+    document.getElementById('ff-lift-height').value = '60'; document.getElementById('ff-lift-slope').value = '5';
+    document.getElementById('ff-lift-apply').click();`);
+  await h.waitFor(
+    `return /Section raised to 60 mm/.test(document.getElementById('ff-context-note').textContent);`,
+    'the section raised'
+  );
+  const side = await q(`return document.getElementById('ff-elevation').innerText;`);
+  assert(/Highest 60 mm/.test(side), `side view: ${side}`);
+  // Import a 2-lane oval sketched in CAD (Y up, millimetres), 120 mm between the lanes.
+  const dxf = [
+    '0',
+    'SECTION',
+    '2',
+    'HEADER',
+    '9',
+    '$INSUNITS',
+    '70',
+    '4',
+    '0',
+    'ENDSEC',
+    '0',
+    'SECTION',
+    '2',
+    'ENTITIES',
+  ];
+  for (const r of [500, 620])
+    dxf.push(
+      '0',
+      'LINE',
+      '10',
+      '0',
+      '20',
+      String(r),
+      '11',
+      '2000',
+      '21',
+      String(r),
+      '0',
+      'ARC',
+      '10',
+      '2000',
+      '20',
+      '0',
+      '40',
+      String(r),
+      '50',
+      '270',
+      '51',
+      '90',
+      '0',
+      'LINE',
+      '10',
+      '2000',
+      '20',
+      String(-r),
+      '11',
+      '0',
+      '21',
+      String(-r),
+      '0',
+      'ARC',
+      '10',
+      '0',
+      '20',
+      '0',
+      '40',
+      String(r),
+      '50',
+      '90',
+      '51',
+      '270'
+    );
+  dxf.push('0', 'ENDSEC', '0', 'EOF');
+  await q(`document.querySelector('.ff-design-menu').open = true; document.getElementById('ff-menu-dxf').click();`);
+  await q(`const input = document.getElementById('ff-dxf-file'), dt = new DataTransfer();
+    dt.items.add(new File([${JSON.stringify(dxf.join('\n'))}], 'oval.dxf'));
+    input.files = dt.files; input.dispatchEvent(new Event('change'));`);
+  await h.waitFor(
+    `return /2-lane track, lanes 120 mm apart/.test(document.getElementById('ff-dxf-note').textContent);`,
+    'the track found in the DXF'
+  );
+  await h.click('#ff-dxf-import');
+  await h.waitFor(
+    `return /closed · .* · 2 lanes/.test(document.getElementById('ff-facts').textContent);`,
+    'the imported track'
+  );
+  const imported: string[] = await q(`return [...document.querySelectorAll('.ff-dim')].map(e => e.textContent);`);
+  assert(
+    imported.filter(t => t === '2000').length === 2 && imported.some(t => /^R(500|620) · 180°$/.test(t)),
+    `imported: ${imported}`
+  );
+  assert(
+    /no issues/.test(await h.text('#ff-status')),
+    'the imported oval has problems: ' + (await h.text('#ff-status'))
+  );
+});
+
 // ---------------------------------------------------------------- desktop files
 
 test('an exported track appears under Recent and opens again like a double-clicked file', async h => {

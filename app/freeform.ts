@@ -80,7 +80,7 @@ interface CrossingSpan {
 
 const S = R.Spline,
   TYPE = 'freeform',
-  MAX = 96,
+  MAX = 240,
   clone = <T>(v: T): T => structuredClone(v),
   dist = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1]),
   add = (a: Vec, b: Vec) => a.map((v, i) => v + b[i]) as SF.Point,
@@ -348,7 +348,23 @@ function remove(model: FreeformModel, index: number): FreeformModel {
 }
 function close(model: FreeformModel): FreeformModel {
   if (model.nodes.length < 3) throw Error('Draw at least three anchors before closing the loop.');
-  const m = clone(model);
+  const m = clone(model),
+    first = m.nodes[0],
+    last = m.nodes.at(-1)!;
+  // Pieces drawn by size that end where they started: join them at the first point.
+  if (m.nodes.length > 3 && dist(first.p, last.p) < 1 && !last.locked && !first.locked) {
+    first.in = last.in.slice();
+    if (first.mode === 'auto' && last.mode !== 'auto') first.mode = 'manual';
+    if (first.mode !== 'auto') {
+      const a = Math.hypot(...first.in),
+        b = Math.hypot(...first.out);
+      first.mode =
+        a > 1e-9 && b > 1e-9 && Math.abs(first.in[0] * first.out[1] - first.in[1] * first.out[0]) < 1e-6 * a * b
+          ? 'smooth'
+          : 'manual';
+    }
+    m.nodes.pop();
+  }
   m.closed = true;
   return automatic(m);
 }
@@ -607,7 +623,16 @@ function geometry(parameters: SF.PieceParameters): FreeformGeometry {
     if (before && after) {
       const a = (before.lanePaths[0].segments[0] as PolylineSegment).curvaturesPerMm.at(-1)!,
         b = (after.lanePaths[0].segments[0] as PolylineSegment).curvaturesPerMm[0];
-      if (Math.abs(a - b) > 0.0005 && Math.abs(a - b) > Math.max(Math.abs(a), Math.abs(b)) * 0.5)
+      // A straight meeting a circular corner (pieces drawn by size, or from CAD) changes curvature
+      // at once by design, as sectional track does: only warn where a free curve is involved.
+      const steady = (g: SF.PieceGeometry) => {
+          const k = (g.lanePaths[0].segments[0] as PolylineSegment).curvaturesPerMm,
+            lo = Math.min(...k),
+            hi = Math.max(...k);
+          return hi - lo <= Math.max(2e-6, Math.abs(hi + lo) * 0.01);
+        },
+        deliberate = steady(before) && steady(after);
+      if (!deliberate && Math.abs(a - b) > 0.0005 && Math.abs(a - b) > Math.max(Math.abs(a), Math.abs(b)) * 0.5)
         warnings.push({
           code: 'curvature-join',
           message:

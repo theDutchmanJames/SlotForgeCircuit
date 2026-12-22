@@ -54,7 +54,7 @@ export default [
     title: 'FreeForm Drawing',
     note: 'Draw one slot as a smooth line. Circuit makes the other lanes beside it.',
     words: 'curve bezier spline loop oval figure eight sketch steps',
-    related: ['ff-points', 'ff-lanes', 'ff-heights', 'ff-check'],
+    related: ['ff-points', 'ff-exact', 'ff-lanes', 'ff-heights', 'ff-check'],
     tool: 'freeform',
     body: `<p>The steps above the table take you through it:</p>
     <ol class="hg-howto">
@@ -64,8 +64,24 @@ export default [
       <li><b>Heights:</b> raise points for a bridge, or skip this.</li>
       <li><b>Check &amp; use:</b> look at the checks, then choose <b>Use in builder</b>.</li>
     </ol>
-    <p>You can also start from an <b>Oval</b>, a <b>Figure eight</b>, or a <b>Reference image</b> to trace.</p>
+    <p>You can also start from an <b>Oval</b>, a <b>Figure eight</b>, a <b>Reference image</b> to trace, or a CAD sketch with <b>Import DXF…</b>.</p>
     <p class="hg-tip"><b>Good to know:</b> your drawing stays here while you visit other pages. To keep it, choose <b>Use in builder</b> and then <b>Save to Library</b>. <b>Discard drawing</b> throws it away.</p>`,
+  },
+  {
+    id: 'ff-exact',
+    title: 'Drawing by size, CAD import and bridges',
+    note: 'Add straights and corners by their sizes, change them by number, import a DXF and raise a section over a crossing.',
+    words:
+      'dxf fusion cad import dimension length radius exact straight corner bridge overpass ramp slope height section',
+    related: ['freeform', 'ff-points', 'ff-heights'],
+    tool: 'freeform',
+    body: `<ul class="hg-list">
+      <li><b>Add pieces by size</b> (in the Point panel): choose where the first piece starts and which way it heads, then add straights by length and corners by radius, angle and side. Each one carries on from the end of the drawing. When the end meets the start, <b>Close loop</b> joins them exactly.</li>
+      <li><b>Dimensions</b> shows the length of each straight and the radius and angle of each corner. Click one to change it. In a closed loop Circuit lengthens or shortens another straight so the loop stays closed, and says which one it changed. When nothing can take up the change, it says so.</li>
+      <li><b>Import DXF…</b> reads a sketch saved as DXF. In Fusion, right-click the sketch in the browser and choose <b>Save As DXF</b>. Circuit finds the lanes that run side by side, reads their spacing, and draws the track from one of them, with straights and corners at their exact sizes. Heights in a 3D sketch come across too.</li>
+      <li><b>Height…</b> raises a section between two points to a height. Circuit adds a smooth ramp on each side, long enough to stay under the steepest slope you choose. Shift-click two points first to choose them.</li>
+      <li>Where the track crosses itself, the canvas shows the room under the bridge in green, or in red where it is too low.</li>
+    </ul>`,
   },
   {
     id: 'ff-points',

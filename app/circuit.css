@@ -10216,3 +10216,75 @@ body.hg-drawer-open #builder-view .canvas-bottom > span {
   stroke-dasharray: 3 2;
   vector-effect: non-scaling-stroke;
 }
+/* FreeForm pieces by size, dimensions on the canvas and their editor. */
+#freeform-dialog #ff-exact-start {
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+}
+#freeform-dialog #ff-exact-start[hidden] {
+  display: none;
+}
+.ff-exact-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  margin: 0 0 8px;
+}
+.ff-exact-row .btn {
+  flex: 1 0 auto;
+  margin: 0;
+}
+.ff-exact-row label {
+  flex: 1 1 70px;
+  min-width: 0;
+}
+.ff-exact-row .ff-seg {
+  flex: 1 0 auto;
+}
+.ff-dim {
+  cursor: pointer;
+}
+.ff-dim:hover,
+.ff-dim:focus {
+  fill: var(--accent);
+  outline: none;
+}
+.ff-dim-edit {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.ff-dim-edit[hidden] {
+  display: none;
+}
+.ff-dim-edit label {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+}
+.ff-dim-edit input {
+  width: 110px;
+}
+#ff-dxf-preview {
+  width: 100%;
+  max-height: 260px;
+  margin-top: 8px;
+}
+.ff-dim-edit {
+  flex-wrap: wrap;
+  max-width: 300px;
+}
+.ff-dim-edit .error {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: 11px;
+}

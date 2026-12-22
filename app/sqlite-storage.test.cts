@@ -12,10 +12,11 @@ const { DiskStore } = require('./disk-store.cts'),
   I: typeof import('./integration.ts') = require('./integration.ts'),
   CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts'),
   DL: typeof import('./design-library.ts') = require('./design-library.ts');
+const tidy: (dir: string) => string = require('./test-tidy.cts');
 const base = () =>
   I.prepare(require('../integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json'), undefined, false);
 async function setup(t: TestContext) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-sqlite-test-')),
+  const dir = tidy(await fs.mkdtemp(path.join(os.tmpdir(), 'circuit-sqlite-test-'))),
     stores: { close(): Promise<unknown> }[] = [];
   t.after(async () => {
     for (const s of stores) await s.close();

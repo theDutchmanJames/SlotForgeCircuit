@@ -1614,7 +1614,8 @@ test('an exported track appears under Recent and opens again like a double-click
 
 test('a damaged track file shows a clear message instead of failing silently', async h => {
   const fs = require('node:fs'),
-    file = require('node:path').join(h.context!.app!.getPath('temp'), 'circuit-ui-broken.slotforge');
+    folder = process.env.SLOTFORGE_TEST_DOWNLOADS || h.context!.app!.getPath('temp'),
+    file = require('node:path').join(folder, 'circuit-ui-broken.slotforge');
   fs.writeFileSync(file, '{ not json');
   h.context!.trackFiles!.deliver(file);
   const message = await h.waitFor(

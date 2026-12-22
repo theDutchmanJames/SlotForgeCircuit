@@ -9,6 +9,7 @@ const test: typeof import('node:test') = require('node:test'),
   { DiskStore, home } = require('./disk-store.cts'),
   I: typeof import('./integration.ts') = require('./integration.ts'),
   CP: typeof import('./custom-packs.ts') = require('./custom-packs.ts');
+const tidy: (dir: string) => string = require('./test-tidy.cts');
 async function fixture() {
   return I.prepare(
     JSON.parse(
@@ -22,7 +23,7 @@ async function fixture() {
   );
 }
 async function store(t: TestContext) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'slotforge-disk-test-'));
+  const dir = tidy(await fs.mkdtemp(path.join(os.tmpdir(), 'slotforge-disk-test-')));
   t.after(async () => {
     assert.ok(path.resolve(dir).startsWith(path.join(os.tmpdir(), 'slotforge-disk-test-')));
     await fs.rm(dir, { recursive: true, force: true });

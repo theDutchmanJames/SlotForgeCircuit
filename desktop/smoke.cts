@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const tidy: (dir: string) => string = require('../app/test-tidy.cts');
 
 const root = path.resolve(__dirname, '..');
 const target = process.argv[2] ? path.resolve(process.argv[2]) : require('electron');
@@ -16,7 +17,7 @@ if (
   spawnSync(process.execPath, [path.join(__dirname, 'build-app.cts')], { stdio: 'inherit' }).status
 )
   process.exit(1);
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-smoke-'));
+const work = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-smoke-')));
 const result = path.join(work, 'result.json');
 const data = path.join(work, 'SlotForge Circuit Data');
 const args = process.argv[2] ? [`--portable-data-dir=${data}`] : [root, `--portable-data-dir=${data}`];
@@ -38,7 +39,6 @@ if (run.status !== 0) problems.push(`exit code ${run.status}`);
 console.log(
   JSON.stringify({ target: path.basename(target), ...report.page, mode: report.mode, version: report.version }, null, 1)
 );
-fs.rmSync(work, { recursive: true, force: true });
 if (problems.length) {
   console.error('Desktop smoke test FAILED:\n - ' + problems.join('\n - '));
   process.exit(1);

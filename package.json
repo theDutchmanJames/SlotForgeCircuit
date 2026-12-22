@@ -69,6 +69,7 @@
       "app/**/*",
       "!app/**/*.test.cts",
       "!app/test-source.cts",
+      "!app/test-tidy.cts",
       "!app/test-bundle.cts",
       "!app/test-bundle-build.cts",
       "!app/pdf-node.cts",

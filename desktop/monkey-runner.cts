@@ -14,6 +14,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
+const tidy: (dir: string) => string = require('../app/test-tidy.cts');
 
 const root = path.resolve(__dirname, '..');
 // Test the current source: bundle the app modules (and the preload) first.
@@ -26,7 +27,7 @@ const arg = (name: string) => {
 const minutes = Number(arg('minutes') || 5),
   from = arg('from'),
   out = path.resolve(arg('out') || path.join(root, 'dist', 'monkey-report.json'));
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-monkey-')),
+const work = tidy(fs.mkdtempSync(path.join(os.tmpdir(), 'circuit-monkey-'))),
   workspace = path.join(work, 'data', 'workspace'),
   result = path.join(work, 'result.json');
 fs.mkdirSync(workspace, { recursive: true });
@@ -55,17 +56,21 @@ if (extra > 0) {
     names = ['01-closed-oval', '02-reflected-oval', '03-open-layout', '04-lane-changer'],
     fixtures = names.map(n => I.prepare(require(`../integration/slotforge-timing/fixtures/${n}.slotforge.json`)));
   (async () => {
-    await store.run(workspace, 'init', []);
-    const added = await store.run(workspace, 'importBundle', [
-      {
-        format: 'slotforge.workspace-transfer',
-        version: 1,
-        current: null,
-        customLibrary: CP.serialize(CP.empty()),
-        designs: Array.from({ length: extra }, (_, i) => DL.prepare(fixtures[i % 4], `Sample track ${i + 1}`, true)),
-      },
-    ]);
-    store.release(workspace);
+    let added;
+    try {
+      await store.run(workspace, 'init', []);
+      added = await store.run(workspace, 'importBundle', [
+        {
+          format: 'slotforge.workspace-transfer',
+          version: 1,
+          current: null,
+          customLibrary: CP.serialize(CP.empty()),
+          designs: Array.from({ length: extra }, (_, i) => DL.prepare(fixtures[i % 4], `Sample track ${i + 1}`, true)),
+        },
+      ]);
+    } finally {
+      store.release(workspace); // an open database would keep the folder from being removed
+    }
     console.log(`Added ${added.tracksAdded} sample tracks to the copy`);
     start();
   })();
@@ -75,13 +80,13 @@ function start() {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     SLOTFORGE_UI_TESTS: result,
+    SLOTFORGE_TEST_DOWNLOADS: work,
     SLOTFORGE_MONKEY: '1',
     SLOTFORGE_MONKEY_MINUTES: String(minutes),
   };
   if (arg('seed')) env.SLOTFORGE_MONKEY_SEED = arg('seed')!;
   delete env.ELECTRON_RUN_AS_NODE;
   console.log(`Random-click run for ${minutes} min in ${work} …`);
-  const started = Date.now();
   const run = spawnSync(require('electron'), [root, `--portable-data-dir=${path.join(work, 'data')}`], {
     env,
     timeout: (minutes + 5) * 60000,
@@ -104,17 +109,6 @@ function start() {
     console.log(`The run stopped early, after ${m.stats.steps} steps. Last steps: ${m.recent!.join(' | ')}`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(m, null, 2));
-  // Downloads made during the run went to the temp folder as circuit-ui-<time>-<name> files
-  // (interface-test mode); remove only those files from this run, never folders of other runs.
-  for (const name of fs.readdirSync(os.tmpdir())) {
-    const at = /^circuit-ui-(\d{13})-/.exec(name),
-      full = path.join(os.tmpdir(), name);
-    if (at && Number(at[1]) >= started)
-      try {
-        if (fs.lstatSync(full).isFile()) fs.rmSync(full);
-      } catch {}
-  }
-  fs.rmSync(work, { recursive: true, force: true });
   console.log(`Seed ${m.seed}: ${JSON.stringify(m.stats)}`);
   const problems = m.found.filter(f => f.kind !== 'note');
   for (const f of m.found)

@@ -129,8 +129,9 @@ function createTrackFiles({ app, dialog, ipcMain, getWindow, log, automated = fa
         ext = path.extname(name).slice(1).toLowerCase(),
         folder = state.lastFolder || app.getPath('documents');
       if (automated) {
-        // Interface tests save into a throwaway folder without a dialog.
-        item.setSavePath(path.join(app.getPath('temp'), 'circuit-ui-' + Date.now() + '-' + name));
+        // Interface tests save into the run's own throwaway folder without a dialog.
+        const downloads = process.env.SLOTFORGE_TEST_DOWNLOADS || app.getPath('temp');
+        item.setSavePath(path.join(downloads, 'circuit-ui-' + Date.now() + '-' + name));
       } else {
         item.setSaveDialogOptions({
           title: track ? 'Save track file' : 'Save ' + ext.toUpperCase() + ' file',

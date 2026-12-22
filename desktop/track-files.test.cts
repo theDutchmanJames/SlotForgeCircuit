@@ -266,6 +266,12 @@ test('downloads: track files are offered as .slotforge in the last folder; other
 });
 
 test('interface tests save downloads into a throwaway folder without a dialog', t => {
+  const given = process.env.SLOTFORGE_TEST_DOWNLOADS;
+  delete process.env.SLOTFORGE_TEST_DOWNLOADS;
+  t.after(() => {
+    delete process.env.SLOTFORGE_TEST_DOWNLOADS;
+    if (given !== undefined) process.env.SLOTFORGE_TEST_DOWNLOADS = given;
+  });
   const env = desktop(t, { automated: true }),
     files = env.make(),
     session = new EventEmitter();
@@ -280,4 +286,8 @@ test('interface tests save downloads into a throwaway folder without a dialog', 
   session.emit('will-download', {}, item);
   assert.ok(item.path.startsWith(path.join(env.dir, 'temp', 'circuit-ui-')));
   assert.ok(item.path.endsWith('-Oval.slotforge.json'));
+  // The test runner names its own folder, which it removes when the run ends.
+  process.env.SLOTFORGE_TEST_DOWNLOADS = path.join(env.dir, 'run');
+  session.emit('will-download', {}, item);
+  assert.ok(item.path.startsWith(path.join(env.dir, 'run', 'circuit-ui-')));
 });

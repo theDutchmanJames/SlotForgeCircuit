@@ -11,6 +11,7 @@ const test: typeof import('node:test') = require('node:test'),
   { spawn }: typeof import('node:child_process') = require('node:child_process'),
   { launch, openBrowser } = require('./launcher.cts'),
   W = require('./windows-start.cts');
+const tidy: (dir: string) => string = require('../app/test-tidy.cts');
 // What the fake spawn was asked to run.
 type SpawnCall = { command: string; args: string[]; options: import('node:child_process').SpawnOptions };
 function fakeSpawn(code = 0, error?: Error) {
@@ -125,7 +126,7 @@ test('Windows startup hides only the helper and reports missing runtime/launcher
   assert.doesNotMatch(W.batch(), /Start-Process/);
 });
 async function fixture(t: TestContext) {
-  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'slotforge-launcher-test-')),
+  const home = tidy(await fs.mkdtemp(path.join(os.tmpdir(), 'slotforge-launcher-test-'))),
     relative = 'app/test-build',
     app = path.join(home, relative),
     source = path.resolve(__dirname, '../app');

@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "drawingCount": 19,
+  "nominalRoadModels": 8,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "No source gives a radius in millimetres. R1 assumes a 95 mm inner edge (as Fleischmann, which Polistil is said to match) and each larger size one 175 mm road width further out. Measure an A9 to confirm.",
+    "Forum figures are 87.5 mm and \"about 90 mm\". This pack uses 87.5 mm: slots at a quarter and three quarters of the 175 mm road.",
+    "Lane changer, chicane, pit lane and lap counter pieces are named as 300 mm straights; their slot shapes are approximated.",
+    "The 1963–1969 APS-Policar track (P series, 220 mm straights, 150 mm wide) is a different, incompatible system and is not in this pack."
+  ]
+}

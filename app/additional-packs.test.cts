@@ -9,7 +9,7 @@ const test: typeof import('node:test') = require('node:test'),
 /** A pack.json file as read from disk: checked by these tests, so its fields are loose. */
 // any: pack.json read from disk
 type PackFile = Record<string, any> & { pieces: Record<string, any>[]; sources: { id: string }[] };
-const dirs = ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-auto-rallye'],
+const dirs = ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-auto-rallye', 'polistil'],
   // JSON.parse reads the Buffer as text
   packs: PackFile[] = dirs.map(dir =>
     JSON.parse(fs.readFileSync(path.join(__dirname, '../track-packs', dir, 'pack.json')) as unknown as string)
@@ -42,11 +42,11 @@ function near(a: unknown, b: unknown, at = ''): void {
   }
   assert.equal(a, b, at);
 }
-test('New pack catalogue bundles four distinct systems, scales, sources and loadable artwork', () => {
+test('New pack catalogue bundles five distinct systems, scales, sources and loadable artwork', () => {
   // any: the vm sandbox fills this in
   const window: Record<string, any> = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), { window });
-  assert.equal(window.TRACK_PACKS.length, 10);
+  assert.equal(window.TRACK_PACKS.length, 11);
   for (const [i, p] of packs.entries()) {
     assert.equal(p.units, 'mm');
     assert.ok(p.modelScale);

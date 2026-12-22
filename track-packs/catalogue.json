@@ -72,6 +72,13 @@
       "status": "nominal-planning",
       "path": "fleischmann-auto-rallye/pack.json",
       "gallery": "fleischmann-auto-rallye/index.html"
+    },
+    {
+      "id": "slotforge.polistil",
+      "name": "Polistil 1/32",
+      "status": "nominal-planning",
+      "path": "polistil/pack.json",
+      "gallery": "polistil/index.html"
     }
   ],
   "remainingRequestedPacks": []

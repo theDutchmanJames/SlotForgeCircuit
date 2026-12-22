@@ -61,13 +61,15 @@ function road(
     }
     if (!afx) {
       for (const y of [3, w - 3]) body += P(line(y), 'none', '#ddded7', 1.2);
-      body += P(
-        line(w / 2),
-        'none',
-        '#dcded7',
-        brand === 'fleischmann' ? 2.3 : 1.8,
-        `stroke-dasharray="${brand === 'fleischmann' ? '22 15' : '15 11'}"`
-      );
+      // Polistil track has no centre line.
+      if (brand !== 'polistil')
+        body += P(
+          line(w / 2),
+          'none',
+          '#dcded7',
+          brand === 'fleischmann' ? 2.3 : 1.8,
+          `stroke-dasharray="${brand === 'fleischmann' ? '22 15' : '15 11'}"`
+        );
     }
     // Mounting holes / locking details are schematic, outside the dimensional model.
     if (!curve)
@@ -921,6 +923,157 @@ hy.pack.products.push(
 );
 hy.finish();
 
+// Polistil (Policar 1/32, 1970–2000): 175 mm road, two slots. No source publishes the curve radii:
+// R1 follows Fleischmann's (95 mm inner edge), which collectors say it matches, and each size is one road width out.
+const PW = 175,
+  PS = 87.5,
+  inner = (r: number) => 95 + PW * (r - 1);
+const po = make({
+  dir: 'polistil',
+  id: 'polistil',
+  title: 'Polistil 1/32 (A series)',
+  manufacturer: 'Polistil / Policar (APS-Politoys)',
+  scale: '1:32',
+  width: PW,
+  spacing: PS,
+  color: '#2b2d2f',
+  sources: [
+    {
+      id: 'po-history',
+      title: 'Policar.info: Policar and Polistil in the 1960s and 1970s',
+      url: 'https://www.policar.info/policar-polistil-anni-60',
+      note: 'A8 straight 300 mm by 175 mm wide, unchanged until production ended in the late 1990s; the earlier APS track (P series) was 220 mm by 150 mm and does not fit.',
+    },
+    {
+      id: 'po-list',
+      title: 'Policar.info piece lists: Policar 1/32 and Champion 175',
+      url: 'https://www.policar.info/db-list.aspx?s=175',
+      note: 'Part numbers and names: A8, A23, A24, A9, A43, A14, A44, A231, A12, A26, A27, A21, A206, A207, A16, A15, A219 and accessories. Also https://www.policar.info/db-list.aspx?s=132.',
+    },
+    {
+      id: 'po-forum',
+      title: 'TuttoSlot forum: Polistil track measurements and radii',
+      url: 'https://www.tuttoslot.it/forum/topic.asp?TOPIC_ID=21004',
+      note: 'Two A14 (30°, radius 2) make the outer ring of one A9 (60°, radius 1), so the sizes share a centre. A8 measured 302.5 mm; road 176 mm (topic 14747); slot 3 mm wide (topic 718).',
+    },
+  ],
+  issues: [
+    {
+      field: 'Curve radii',
+      detail:
+        'No source gives a radius in millimetres. R1 assumes a 95 mm inner edge (as Fleischmann, which Polistil is said to match) and each larger size one 175 mm road width further out. Measure an A9 to confirm.',
+    },
+    {
+      field: 'Slot spacing',
+      detail:
+        'Forum figures are 87.5 mm and "about 90 mm". This pack uses 87.5 mm: slots at a quarter and three quarters of the 175 mm road.',
+    },
+    {
+      field: 'Special pieces',
+      detail:
+        'Lane changer, chicane, pit lane and lap counter pieces are named as 300 mm straights; their slot shapes are approximated.',
+    },
+    {
+      field: 'APS track',
+      detail:
+        'The 1963–1969 APS-Policar track (P series, 220 mm straights, 150 mm wide) is a different, incompatible system and is not in this pack.',
+    },
+  ],
+  intro: [
+    'The Polistil track sold from 1970 until the late 1990s: 300 mm straights, 175 mm road, curves in 60°, 30°, 15° and 5° pieces on a common centre.',
+    'The 175 mm width and the straight lengths are published. Curve radii and the 87.5 mm slot spacing are estimates, clearly labelled: check lap lengths against a real track before relying on them. Modern Policar track needs its P046 adapter to join this.',
+  ],
+  excluded: [
+    'APS-Policar P series (1963–1969)',
+    'Champion 80 and other smaller scales',
+    'Rally and Dune Buggy special curves',
+  ],
+});
+const pp = (L: number) => ({ type: 'straight', lengthMm: L, widthMm: PW, laneCount: 2, laneSpacingMm: PS });
+for (const [code, L, name] of [
+  ['A8', 300, 'Straight · 300 mm'],
+  ['A23', 150, 'Half straight · 150 mm'],
+  ['A24', 75, 'Quarter straight · 75 mm'],
+] as [string, number, string][]) {
+  const p = pp(L);
+  po.add(code, name, 'Straights', road(p, 'polistil'), {
+    params: p,
+    qty: 1,
+    sources: ['po-history', 'po-list'],
+    dimensions: { lengthMm: L, widthMm: PW },
+    notes: ['Published length and width; slot spacing is the nominal 87.5 mm.'],
+  });
+}
+for (const [code, r, angle] of [
+  ['A9', 1, 60],
+  ['A43', 1, 30],
+  ['A14', 2, 30],
+  ['A44', 3, 15],
+  ['A231', 4, 5],
+] as [string, number, number][]) {
+  const p = { type: 'curve', innerRadiusMm: inner(r), widthMm: PW, angleDeg: angle, laneCount: 2, laneSpacingMm: PS };
+  po.add(code, `R${r} curve · ${angle}°`, 'Curves', road(p, 'polistil'), {
+    params: p,
+    qty: 1,
+    sources: ['po-list', 'po-forum'],
+    dimensions: { angleDeg: angle, estimatedInnerRadiusMm: inner(r) },
+    notes: [
+      `Angle published. Radius estimated: inner edge ${inner(r)} mm, on the same centre as the other sizes (two R2 30° pieces ring one R1 60°).`,
+    ],
+  });
+}
+for (const [code, name, opts] of [
+  ['A12', 'Power straight · 300 mm', {}],
+  ['A26', 'Lap counter straight · 300 mm', {}],
+  ['A219', 'Start straight · 300 mm', { start: true }],
+  ['A27', 'Lane changer · 300 mm', { cross: true }],
+  ['A21', 'Chicane · 300 mm', { squeeze: true }],
+] as [string, string, RoadOptions][])
+  po.add(code, name, 'Special track', road(pp(300), 'polistil', opts), {
+    sources: ['po-list'],
+    dimensions: { roadLengthMm: 300, roadWidthMm: PW },
+    notes: ['Named as a 300 mm straight; the slot shape and fittings are approximated.'],
+  });
+for (const [code, name] of [
+  ['A206', 'Pit lane entry'],
+  ['A207', 'Pit lane exit'],
+] as [string, string][])
+  po.add(code, name, 'Special track', road(pp(300), 'polistil'), {
+    sources: ['po-list'],
+    mirror: false,
+    notes: ['Length and pit lane shape approximated from the product photographs.'],
+  });
+for (const [code, r, angle] of [
+  ['A16', 1, 60],
+  ['A15', 2, 30],
+] as [string, number, number][])
+  po.add(
+    code,
+    `Banked curve "parabolica" · R${r} · ${angle}°`,
+    'Banked curves',
+    road(
+      { type: 'curve', innerRadiusMm: inner(r), widthMm: PW, angleDeg: angle, laneCount: 2, laneSpacingMm: PS },
+      'polistil',
+      { bank: true }
+    ),
+    {
+      sources: ['po-list'],
+      dimensions: { angleDeg: angle },
+      notes: ['Banked; plan-view radius estimated as the flat curve of the same size.'],
+    }
+  );
+po.add('A20', 'Guardrail', 'Accessories', hardware('guardrail', 'polistil'), {
+  roadCount: 0,
+  sources: ['po-list'],
+  notes: ['Side guardrail; length approximated.'],
+});
+po.add('A10', 'Bridge pylon', 'Accessories', hardware('bridge', 'polistil'), {
+  roadCount: 0,
+  sources: ['po-list'],
+  notes: ['Bridge support; size approximated.'],
+});
+po.finish();
+
 /** track-packs/catalogue.json: the built-in packs. */
 interface CatalogueIndex {
   packs: { id: string; name: string; status: string; path: string; gallery: string }[];
@@ -935,6 +1088,7 @@ for (const [dir, name] of [
   ['carrera-go', 'Carrera GO!!!'],
   ['carrera-hybrid', 'Carrera Hybrid'],
   ['fleischmann-auto-rallye', 'Fleischmann Auto-Rallye'],
+  ['polistil', 'Polistil 1/32'],
 ]) {
   const p: TrackPack = JSON.parse(fs.readFileSync(path.join(base, dir, 'pack.json'))),
     ref = { id: p.id, name, status: p.status, path: dir + '/pack.json', gallery: dir + '/index.html' };

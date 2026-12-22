@@ -923,11 +923,15 @@ hy.pack.products.push(
 );
 hy.finish();
 
-// Polistil (Policar 1/32, 1970–2000): 175 mm road, two slots. No source publishes the curve radii:
-// R1 follows Fleischmann's (95 mm inner edge), which collectors say it matches, and each size is one road width out.
+// Polistil (Policar 1/32, 1970–2000): 175 mm road, two slots 90 mm apart. The radii come from seven tCAD plans whose
+// lap lengths they reproduce to within 4 mm. R1 is the size at which a figure eight closes: its 60° crossing takes
+// 2√3 radii of straight, which is three 300 mm straights. R2 and R3 nest around it, one road width out each.
 const PW = 175,
-  PS = 87.5,
-  inner = (r: number) => 95 + PW * (r - 1);
+  PS = 90,
+  R1 = 900 / (2 * Math.sqrt(3)),
+  inner = (r: number) => Number((R1 - PW / 2 + PW * (r - 1)).toFixed(2)),
+  // A231 is a wide sweep, not a fourth nesting size: about 2,437 mm to the middle of the road.
+  WIDE = 2349;
 const po = make({
   dir: 'polistil',
   id: 'polistil',
@@ -956,17 +960,23 @@ const po = make({
       url: 'https://www.tuttoslot.it/forum/topic.asp?TOPIC_ID=21004',
       note: 'Two A14 (30°, radius 2) make the outer ring of one A9 (60°, radius 1), so the sizes share a centre. A8 measured 302.5 mm; road 176 mm (topic 14747); slot 3 mm wide (topic 718).',
     },
+    {
+      id: 'po-tcad',
+      title:
+        'Policar.info: Polistil layouts planned in tCAD (Otto, Monza, 6 lanes, Nürburgring, Brands Hatch, Hockenheim)',
+      url: 'https://www.policar.info/tcad-view.aspx?f=polistil-otto.htm',
+      note: 'Parts lists with lap lengths, and plans drawn to scale. Radii solved from seven layouts; slot spacing measured on the Otto plan (90.3 mm) and from the Hockenheim lane difference (90.7 mm).',
+    },
   ],
   issues: [
     {
       field: 'Curve radii',
       detail:
-        'No source gives a radius in millimetres. R1 assumes a 95 mm inner edge (as Fleischmann, which Polistil is said to match) and each larger size one 175 mm road width further out. Measure an A9 to confirm.',
+        'Worked out, not published: R1, R2 and R3 are 259.8, 434.8 and 609.8 mm to the middle of the road, and the 5° A231 about 2,437 mm (within some 10 mm). They reproduce the lap lengths of seven tCAD layouts to within 4 mm.',
     },
     {
       field: 'Slot spacing',
-      detail:
-        'Forum figures are 87.5 mm and "about 90 mm". This pack uses 87.5 mm: slots at a quarter and three quarters of the 175 mm road.',
+      detail: 'Forum figures are 87.5 mm and "about 90 mm"; the tCAD plans use 90 mm, and so does this pack.',
     },
     {
       field: 'Special pieces',
@@ -980,8 +990,8 @@ const po = make({
     },
   ],
   intro: [
-    'The Polistil track sold from 1970 until the late 1990s: 300 mm straights, 175 mm road, curves in 60°, 30°, 15° and 5° pieces on a common centre.',
-    'The 175 mm width and the straight lengths are published. Curve radii and the 87.5 mm slot spacing are estimates, clearly labelled: check lap lengths against a real track before relying on them. Modern Policar track needs its P046 adapter to join this.',
+    'The Polistil track sold from 1970 until the late 1990s: 300 mm straights, 175 mm road, three nesting curve sizes in 60°, 30° and 15° pieces, and a wide 5° sweep.',
+    'The 175 mm width and the straight lengths are published. Curve radii and the 90 mm slot spacing are worked out from track plans rather than published; straights have been measured at 302.5 mm, so a real track can come out slightly longer. Modern Policar track needs its P046 adapter to join this.',
   ],
   excluded: [
     'APS-Policar P series (1963–1969)',
@@ -1001,24 +1011,27 @@ for (const [code, L, name] of [
     qty: 1,
     sources: ['po-history', 'po-list'],
     dimensions: { lengthMm: L, widthMm: PW },
-    notes: ['Published length and width; slot spacing is the nominal 87.5 mm.'],
+    notes: ['Published length and width; slot spacing is the nominal 90 mm.'],
   });
 }
-for (const [code, r, angle] of [
-  ['A9', 1, 60],
-  ['A43', 1, 30],
-  ['A14', 2, 30],
-  ['A44', 3, 15],
-  ['A231', 4, 5],
-] as [string, number, number][]) {
-  const p = { type: 'curve', innerRadiusMm: inner(r), widthMm: PW, angleDeg: angle, laneCount: 2, laneSpacingMm: PS };
-  po.add(code, `R${r} curve · ${angle}°`, 'Curves', road(p, 'polistil'), {
+for (const [code, name, ri, angle] of [
+  ['A9', 'R1 curve', inner(1), 60],
+  ['A43', 'R1 curve', inner(1), 30],
+  ['A14', 'R2 curve', inner(2), 30],
+  ['A44', 'R3 curve', inner(3), 15],
+  ['A231', 'Wide curve', WIDE, 5],
+] as [string, string, number, number][]) {
+  const p = { type: 'curve', innerRadiusMm: ri, widthMm: PW, angleDeg: angle, laneCount: 2, laneSpacingMm: PS };
+  po.add(code, `${name} · ${angle}°`, 'Curves', road(p, 'polistil'), {
     params: p,
     qty: 1,
-    sources: ['po-list', 'po-forum'],
-    dimensions: { angleDeg: angle, estimatedInnerRadiusMm: inner(r) },
+    sources: ['po-list', 'po-forum', 'po-tcad'],
+    dimensions: { angleDeg: angle, estimatedInnerRadiusMm: ri },
     notes: [
-      `Angle published. Radius estimated: inner edge ${inner(r)} mm, on the same centre as the other sizes (two R2 30° pieces ring one R1 60°).`,
+      `Angle published. Radius worked out from tCAD layouts: inner edge ${ri} mm` +
+        (ri === WIDE
+          ? ' (within some 10 mm). A wide sweep that does not nest with the others.'
+          : '; R1, R2 and R3 nest.'),
     ],
   });
 }
@@ -1041,7 +1054,7 @@ for (const [code, name] of [
   po.add(code, name, 'Special track', road(pp(300), 'polistil'), {
     sources: ['po-list'],
     mirror: false,
-    notes: ['Length and pit lane shape approximated from the product photographs.'],
+    notes: ['Assumed 300 mm long; length and pit lane shape are approximated, not measured.'],
   });
 for (const [code, r, angle] of [
   ['A16', 1, 60],

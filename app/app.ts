@@ -1900,7 +1900,7 @@ interface SelectDrag {
       p.id === 'slotforge.fleischmann-auto-rallye'
         ? '90 mm slot spacing assumed'
         : p.id === 'slotforge.polistil'
-          ? 'Curve radii and 87.5 mm slot spacing estimated'
+          ? 'Curve radii worked out from track plans'
           : p.id === 'slotforge.afx-racing'
             ? 'Modern Tomy connectors'
             : '',

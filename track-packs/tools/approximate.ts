@@ -645,9 +645,9 @@ const scx: Record<string, P> = {
   U10590X100: item(340, 40, 'lights', { tint: GREY }),
   A10593X100: item(180, 60, 'display', { label: '000' }),
 };
-// Polistil 1/32: 175 mm road, 87.5 mm slot spacing; radii step by one road width from 95 mm.
+// Polistil 1/32: 175 mm road, 90 mm slot spacing; radii as in build-additional-packs.cts.
 const PO = 175,
-  POS = 87.5;
+  POS = 90;
 const polistil: Record<string, P> = {
   A12: straight(300, PO, POS, box(110, 178, 80, 30, 'POWER')),
   A26: straight(300, PO, POS, { detail: 'finish', ...box(110, 178, 80, 30, 'LAP') }),
@@ -656,8 +656,8 @@ const polistil: Record<string, P> = {
   A21: pinch(straight(300, PO, POS, { detail: 'kerbs' }), 40),
   A206: pit(300, PO, POS, 90),
   A207: pit(300, PO, POS, 90, true),
-  A16: curve(95, 60, PO, POS, { detail: 'banked' }),
-  A15: curve(270, 30, PO, POS, { detail: 'banked' }),
+  A16: curve(172.31, 60, PO, POS, { detail: 'banked' }),
+  A15: curve(347.31, 30, PO, POS, { detail: 'banked' }),
   A20: item(300, 12, 'rail', { tint: WHITE }),
   A10: item(120, 40, 'support', { tint: GREY }),
 };

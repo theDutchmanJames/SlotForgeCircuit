@@ -140,6 +140,51 @@ test('Each new slotted system closes, measures and exports without scaling physi
     assert.deepEqual(raw.definitions[0].parameters, s.parameters);
   }
 });
+test('Polistil: a figure eight closes, a published layout has its real lap length, and curves nest', () => {
+  const pack = packs[4],
+    [A8, A9, A43, A14, A44, A16] = ['A8', 'A9', 'A43', 'A14', 'A44', 'A16'].map(code => def(pack, code)),
+    defs = Object.fromEntries([A8, A9, A43, A14, A44, A16].map(d => [d.id, d]));
+  // Lays pieces end to end; 'L' lays a curve from its other end, so it turns left.
+  const lay = (steps: [SF.PieceDefinition, number, 'L'?][]) => {
+    const items: SF.PlacedPiece[] = [];
+    let out = 1;
+    for (const [d, count, left] of steps)
+      for (let i = 0; i < count; i++) {
+        let p = F.pose(d);
+        const end = left ? 1 : 0;
+        if (items.length) p = F.join(p, d, end, F.ports(items.at(-1)!, defs)[out]);
+        out = 1 - end;
+        items.push(p);
+      }
+    return F.routes(items, defs);
+  };
+  const mean = (net: ReturnType<typeof lay>) => net.routes.reduce((n, r) => n + r.lengthMm, 0) / net.routes.length;
+  const eight = lay([
+    [A8, 3],
+    [A9, 4],
+    [A8, 3],
+    [A9, 4, 'L'],
+  ]);
+  assert.equal(eight.closed, true, 'four 60° curves and three straights each way');
+  // tCAD's "Otto" plan on policar.info: 14 straights, 5 flat and 3 banked curves, 6.38 m a lap.
+  const otto = lay([
+    [A8, 4],
+    [A9, 1],
+    [A8, 3],
+    [A9, 4, 'L'],
+    [A8, 7],
+    [A16, 3],
+  ]);
+  assert.equal(otto.closed, true, 'Otto');
+  assert.ok(Math.abs(mean(otto) - 6380) <= 5, String(mean(otto)));
+  // Each size starts where the smaller one's outer edge ends.
+  const inner = (d: SF.PieceDefinition) => d.parameters.innerRadiusMm!;
+  for (const [a, b] of [
+    [A9, A14],
+    [A14, A44],
+  ])
+    assert.ok(Math.abs(inner(b) - inner(a) - 175) < 1e-6);
+});
 test('Different scale and brand connectors never snap together even if poses coincide', () => {
   const a = def(packs[0], '70600'),
     b = def(packs[1], '61602'),

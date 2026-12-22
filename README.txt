@@ -1,10 +1,17 @@
-SlotForge Circuit — editor iteration (v0.11.1)
+SlotForge Circuit — editor iteration (v0.12.0)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.12.0 — CAD-STYLE FREEFORM AND POLISTIL TRACK
+FreeForm imports a sketch saved as DXF (from Fusion or other CAD), finding
+its lanes and their spacing. Add straights and corners by size, and click a
+dimension on the drawing to change it. Height… raises a section with ramps no
+steeper than you choose; crossings show the clearance under the bridge. New
+Polistil 1/32 track pack (radii estimated).
 
 NEW IN v0.11.1 — LANE COLOURS ON THE TRACK
 Show on track, beside Lap per lane in the Track sheet, draws each lane on

@@ -1,10 +1,16 @@
-SlotForge Circuit — editor iteration (v0.12.0)
+SlotForge Circuit — editor iteration (v0.12.1)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.12.1 — POLISTIL SIZES CORRECTED
+Polistil curves were too small, so figure eights would not close. Radii and
+slot spacing now follow published track plans. Tracks already laid keep the
+old pieces: delete those and lay them again. The app icon now shows on Linux
+desktops that need the standard icon sizes.
 
 NEW IN v0.12.0 — CAD-STYLE FREEFORM AND POLISTIL TRACK
 FreeForm imports a sketch saved as DXF (from Fusion or other CAD), finding

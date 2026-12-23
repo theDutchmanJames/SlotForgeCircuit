@@ -1,7 +1,7 @@
-SLOTFORGE CIRCUIT v0.12.1
+SLOTFORGE CIRCUIT v0.13.0
 
 DESKTOP APP: Circuit is also available as a desktop app with its own window:
-SlotForgeCircuit-0.12.1-Setup-x64.exe (installer) or -Portable-x64.exe on Windows,
+SlotForgeCircuit-0.13.0-Setup-x64.exe (installer) or -Portable-x64.exe on Windows,
 a .dmg or .zip on macOS, and a .deb or .AppImage on Linux. The installed desktop
 app opens the same saved library as this browser edition. The steps below are
 for the browser edition in this ZIP.
@@ -62,10 +62,10 @@ More installation, storage, recovery and developer details: installer/README.txt
 Project and releases: https://github.com/theDutchmanJames/SlotForgeCircuit
 
 ADDITIONAL TRACK SYSTEMS
-AFX Racing / Tomy (HO / 1:64), Carrera GO!!! (1:43), Carrera Hybrid
-(1:50, slotless references) and Fleischmann Auto-Rallye (1:32) are included.
-Choose them in the Track pack selector. Hybrid and unmeasured special pieces
-use reference placement only; no guide slots or lane lengths are invented.
+33 track packs are built in, from Carrera and Scalextric to HO and vintage
+systems. Choose one in the Track pack selector; README.md lists them all.
+Every piece places, snaps and counts in lap lengths. Each pack names its
+sources and says which sizes are estimated.
 All physical dimensions remain millimetres, independent of model scale.
 Modern Tomy/AFX does not imply compatibility with vintage Aurora A/FX.
 

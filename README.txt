@@ -1,10 +1,18 @@
-SlotForge Circuit — editor iteration (v0.12.1)
+SlotForge Circuit — editor iteration (v0.13.0)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.13.0 — 22 MORE TRACK PACKS AND A TO-BUY VIEW
+New packs: SCX Compact, Scalextric Classic, Micro Scalextric (both
+generations), Tyco / Mattel, Auto World, Aurora, Life-Like, Marchon, Faller
+AMS, Carrera Universal and 160, Märklin Sprint, Artin, Airfix / MRRC, VIP,
+Strombecker, Revell, Jouef and Eldon. Each says which sizes are estimated.
+"I own these" counts the selected pieces; "Show to buy" colours the rest.
+Seven older packs have corrected sizes: lay corrected pieces again.
 
 NEW IN v0.12.1 — POLISTIL SIZES CORRECTED
 Polistil curves were too small, so figure eights would not close. Radii and

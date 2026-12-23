@@ -4,6 +4,7 @@
   "id": "slotforge.polistil",
   "version": "0.1.0-design",
   "title": "Polistil 1/32 (A series)",
+  "remark": "Curve radii worked out from track plans",
   "manufacturer": "Polistil / Policar (APS-Politoys)",
   "date": "2026-10-30",
   "units": "mm",

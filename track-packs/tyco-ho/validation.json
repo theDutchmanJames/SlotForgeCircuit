@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "drawingCount": 17,
+  "nominalRoadModels": 8,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "1½ in is an owners’ figure. Lengths and radii agree with five sets and with Mattel’s own layout sheet.",
+    "Owners say Tyco Quick-Clik and Mattel track plug together, but one seller says the last Mattel generation does not. Try your own pieces first.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

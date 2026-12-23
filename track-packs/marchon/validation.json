@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "drawingCount": 12,
+  "nominalRoadModels": 6,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "From one collector’s list. No set with a parts list was found to check them against.",
+    "1½ in is an estimate: an owner calls it almost identical to Tyco’s.",
+    "Marchon named curves by their length along the road: its “12 in” and “6 in” curves both have a 9 in outer radius.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

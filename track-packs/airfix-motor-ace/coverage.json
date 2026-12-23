@@ -1,0 +1,26 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "5091 jump section: no size found",
+      "5084 and 5085 borders: no width found",
+      "MRRC hardboard track"
+    ]
+  },
+  "drawingCount": 18,
+  "productCount": 3,
+  "roadGeometryCount": 17,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [
+    "5145",
+    "5049",
+    "5045"
+  ],
+  "unresolved": [
+    "Worked out, not printed: 6, 12 and 18 in to the middle of the road. With them, the Monte Carlo and MR300 sets come within half an inch of their stated track length.",
+    "The 6 in road and 3 in slot spacing are measured from the scale drawings in the 1968 catalogue.",
+    "The narrow slot spacing (31 mm) is measured from the catalogue drawing.",
+    "Drawn as the flat outer curve; the four run-out wedges of the set are left out."
+  ]
+}

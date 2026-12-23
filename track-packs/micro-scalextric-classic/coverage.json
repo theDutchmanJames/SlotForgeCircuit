@@ -1,0 +1,29 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Hairpin G8000, island hazard G8002 and loops: shape not dimensioned",
+      "MR1 track of 1994 and its converter G113"
+    ]
+  },
+  "drawingCount": 10,
+  "productCount": 8,
+  "roadGeometryCount": 10,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [
+    "G101",
+    "G102",
+    "G103",
+    "G105",
+    "G106",
+    "G104",
+    "G107",
+    "G130"
+  ],
+  "unresolved": [
+    "75 and 37.5 mm are measured from catalogue photos, using the known lengths of the pieces.",
+    "187.5 mm to the middle of the road, worked out from the published arc lengths (147 and 295 mm). The figure-eight set only closes with it.",
+    "Most sets come within 2% of their stated lap length, but three are 4 to 7% off."
+  ]
+}

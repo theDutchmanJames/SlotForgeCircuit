@@ -1,0 +1,36 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Junctions, single-lane pieces, S-curves and the 180° hairpin: no sure size",
+      "Loop 4747: it stands upright"
+    ]
+  },
+  "drawingCount": 21,
+  "productCount": 14,
+  "roadGeometryCount": 21,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [
+    "4120",
+    "4110",
+    "4491",
+    "4390",
+    "4245",
+    "4771",
+    "4772",
+    "4702",
+    "4740",
+    "4728",
+    "4726",
+    "4722",
+    "4731",
+    "4741"
+  ],
+  "unresolved": [
+    "80 and 34 mm are a collector’s figures; the catalogue drawings agree within a millimetre.",
+    "The 310 mm curve does not touch the 540 mm one: the catalogue itself leaves a 35 mm gap between them.",
+    "220 mm across in the 1971 catalogue; an earlier one says 210.",
+    "Two catalogue sets need up to 15 mm of play in the joints to close."
+  ]
+}

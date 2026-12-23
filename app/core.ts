@@ -89,9 +89,16 @@ function ports(p: SF.PlacedPiece, defs: SF.Definitions): Port[] {
     heightMm: H.at(H.settings(p.elevation, d.parameters.routed?.boardThicknessMm || 10), c.along ?? i % 2),
   }));
 }
-/** Whether two ends can join: same family, width and slot spacing. */
+/** Track systems that plug straight into another one: Auto World track uses modern AFX / Tomy connectors. */
+const SAME_CONNECTOR: Record<string, string> = { 'slotforge.auto-world': 'slotforge.afx-racing' };
+const connectorOf = (family: string | undefined) => SAME_CONNECTOR[family || ''] || family;
+/** Whether two ends can join: the same connector, width and slot spacing. */
 function compatible(a: PortShape, b: PortShape): boolean {
-  if (a.family !== b.family || (!(a.routed && b.routed) && Math.abs(a.width - b.width) >= 0.1)) return false;
+  if (
+    connectorOf(a.family) !== connectorOf(b.family) ||
+    (!(a.routed && b.routed) && Math.abs(a.width - b.width) >= 0.1)
+  )
+    return false;
   if (a.lanes.length !== b.lanes.length) return false;
   const offsets = (p: PortShape) => p.lanes.map(l => dist(l, p.position)).sort((x, y) => x - y),
     aa = offsets(a),
@@ -1758,7 +1765,7 @@ function drawBody(d: SF.PieceDefinition, print = false): string {
           : `M 0 ${-r} A ${r} ${r} 0 0 1 ${G.pt(r, rad(p.angleDeg!))}`;
     body += G.path(line, 'none', print ? '#888' : '#dadbd3', 2, 'stroke-dasharray="20 18"');
   }
-  const afx = d.family === 'slotforge.afx-racing',
+  const afx = PL.NARROW_RAILS.has(d.family),
     go = d.family === 'slotforge.carrera-go',
     fleischmann = d.family === 'slotforge.fleischmann-auto-rallye';
   for (const l of [

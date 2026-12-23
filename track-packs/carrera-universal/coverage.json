@@ -1,0 +1,37 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Overpass, jump and single-lane pieces: no sure size",
+      "Carrera Servo: slotless, and its radii are unknown"
+    ]
+  },
+  "drawingCount": 17,
+  "productCount": 17,
+  "roadGeometryCount": 17,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [
+    "50510",
+    "50513",
+    "50511",
+    "50512",
+    "50500",
+    "50501",
+    "50502",
+    "50503",
+    "50504",
+    "50551",
+    "50552",
+    "50520",
+    "50514",
+    "50530",
+    "50517",
+    "50518",
+    "50528"
+  ],
+  "unresolved": [
+    "From a hobbyist track library; the 1:20 drawings in the 1966 catalogue agree with them.",
+    "Estimated: 178, 356, 534, 712 and 890 mm to the middle of the road, so the curves nest exactly. The hobbyist library says 3 to 11 mm more."
+  ]
+}

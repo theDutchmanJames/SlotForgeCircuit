@@ -86,6 +86,153 @@
       "status": "nominal-planning",
       "path": "scx-compact/pack.json",
       "gallery": "scx-compact/index.html"
+    },
+    {
+      "id": "slotforge.scalextric-classic",
+      "name": "Scalextric Classic",
+      "status": "nominal-planning",
+      "path": "scalextric-classic/pack.json",
+      "gallery": "scalextric-classic/index.html"
+    },
+    {
+      "id": "slotforge.carrera-universal",
+      "name": "Carrera Universal",
+      "status": "nominal-planning",
+      "path": "carrera-universal/pack.json",
+      "gallery": "carrera-universal/index.html"
+    },
+    {
+      "id": "slotforge.maerklin-sprint",
+      "name": "Märklin Sprint",
+      "status": "nominal-planning",
+      "path": "maerklin-sprint/pack.json",
+      "gallery": "maerklin-sprint/index.html"
+    },
+    {
+      "id": "slotforge.artin-132",
+      "name": "Artin 1:32",
+      "status": "nominal-planning",
+      "path": "artin-132/pack.json",
+      "gallery": "artin-132/index.html"
+    },
+    {
+      "id": "slotforge.artin-143",
+      "name": "Artin 1:43",
+      "status": "nominal-planning",
+      "path": "artin-143/pack.json",
+      "gallery": "artin-143/index.html"
+    },
+    {
+      "id": "slotforge.carrera-160",
+      "name": "Carrera 160",
+      "status": "nominal-planning",
+      "path": "carrera-160/pack.json",
+      "gallery": "carrera-160/index.html"
+    },
+    {
+      "id": "slotforge.micro-scalextric-classic",
+      "name": "Micro Scalextric (1995–2018)",
+      "status": "nominal-planning",
+      "path": "micro-scalextric-classic/pack.json",
+      "gallery": "micro-scalextric-classic/index.html"
+    },
+    {
+      "id": "slotforge.micro-scalextric-9v",
+      "name": "Micro Scalextric 9 V (from 2019)",
+      "status": "nominal-planning",
+      "path": "micro-scalextric-9v/pack.json",
+      "gallery": "micro-scalextric-9v/index.html"
+    },
+    {
+      "id": "slotforge.auto-world",
+      "name": "Auto World HO",
+      "status": "nominal-planning",
+      "path": "auto-world/pack.json",
+      "gallery": "auto-world/index.html"
+    },
+    {
+      "id": "slotforge.aurora-afx",
+      "name": "Aurora A/FX (vintage)",
+      "status": "nominal-planning",
+      "path": "aurora-afx/pack.json",
+      "gallery": "aurora-afx/index.html"
+    },
+    {
+      "id": "slotforge.aurora-model-motoring",
+      "name": "Aurora Model Motoring (T-Jet)",
+      "status": "nominal-planning",
+      "path": "aurora-model-motoring/pack.json",
+      "gallery": "aurora-model-motoring/index.html"
+    },
+    {
+      "id": "slotforge.tyco-ho",
+      "name": "Tyco / Mattel HO",
+      "status": "nominal-planning",
+      "path": "tyco-ho/pack.json",
+      "gallery": "tyco-ho/index.html"
+    },
+    {
+      "id": "slotforge.life-like",
+      "name": "Life-Like / Rokar HO",
+      "status": "nominal-planning",
+      "path": "life-like/pack.json",
+      "gallery": "life-like/index.html"
+    },
+    {
+      "id": "slotforge.marchon",
+      "name": "Marchon MR-1 HO (estimated)",
+      "status": "nominal-planning",
+      "path": "marchon/pack.json",
+      "gallery": "marchon/index.html"
+    },
+    {
+      "id": "slotforge.faller-ams",
+      "name": "Faller AMS",
+      "status": "nominal-planning",
+      "path": "faller-ams/pack.json",
+      "gallery": "faller-ams/index.html"
+    },
+    {
+      "id": "slotforge.airfix-motor-ace",
+      "name": "Airfix / MRRC Motor Ace",
+      "status": "nominal-planning",
+      "path": "airfix-motor-ace/pack.json",
+      "gallery": "airfix-motor-ace/index.html"
+    },
+    {
+      "id": "slotforge.vip-viptrak",
+      "name": "VIP Viptrak",
+      "status": "nominal-planning",
+      "path": "vip-viptrak/pack.json",
+      "gallery": "vip-viptrak/index.html"
+    },
+    {
+      "id": "slotforge.strombecker",
+      "name": "Strombecker 1/32",
+      "status": "nominal-planning",
+      "path": "strombecker/pack.json",
+      "gallery": "strombecker/index.html"
+    },
+    {
+      "id": "slotforge.revell-raceway",
+      "name": "Revell / Riggen 1/32",
+      "status": "nominal-planning",
+      "path": "revell-raceway/pack.json",
+      "gallery": "revell-raceway/index.html"
+    },
+    {
+      "id": "slotforge.jouef-record-64",
+      "name": "Jouef Record 64",
+      "status": "nominal-planning",
+      "path": "jouef-record-64/pack.json",
+      "gallery": "jouef-record-64/index.html"
+    },
+    {
+      "id": "slotforge.eldon",
+      "name": "Eldon 1/32 (estimated)",
+      "status": "nominal-planning",
+      "path": "eldon/pack.json",
+      "gallery": "eldon/index.html"
     }
   ],
   "remainingRequestedPacks": []

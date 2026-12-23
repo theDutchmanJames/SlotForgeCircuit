@@ -129,6 +129,7 @@ export interface PackPiece<S = string> {
 export interface TrackPack<S = string> {
   id: string;
   title: string;
+  remark?: string;
   status: string;
   manufacturer: string;
   version: string;

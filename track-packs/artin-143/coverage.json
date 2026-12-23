@@ -1,0 +1,19 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Power Passer crossover, pit entry and exit: no sure size",
+      "Humps, dips, loop and single-lane squiggles: no size found"
+    ]
+  },
+  "drawingCount": 13,
+  "productCount": 0,
+  "roadGeometryCount": 13,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "From a hobbyist track library; Artin’s own instruction sheet agrees when measured. One owner measured the straight at 172 mm instead of 177.8, so check yours.",
+    "Three sets come within 4% of the length on their box, which Artin printed in whole feet."
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Jump 63547: it may never have been sold",
+      "Servo 160: slotless"
+    ]
+  },
+  "drawingCount": 12,
+  "productCount": 9,
+  "roadGeometryCount": 12,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [
+    "63510",
+    "63500",
+    "63501",
+    "63502",
+    "63503",
+    "63504",
+    "63551",
+    "63552",
+    "63514"
+  ],
+  "unresolved": [
+    "From one collector’s page. No set with a stated size was found to check them against."
+  ]
+}

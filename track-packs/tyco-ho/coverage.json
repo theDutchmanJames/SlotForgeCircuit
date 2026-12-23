@@ -1,0 +1,21 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Loops, humps and jumps: no size found",
+      "Single-lane pieces",
+      "TycoPro track"
+    ]
+  },
+  "drawingCount": 17,
+  "productCount": 0,
+  "roadGeometryCount": 17,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "1½ in is an owners’ figure. Lengths and radii agree with five sets and with Mattel’s own layout sheet.",
+    "Owners say Tyco Quick-Clik and Mattel track plug together, but one seller says the last Mattel generation does not. Try your own pieces first.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

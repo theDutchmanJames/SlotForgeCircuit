@@ -4,6 +4,7 @@
   "id": "slotforge.fleischmann-auto-rallye",
   "version": "0.1.0-design",
   "title": "Fleischmann Auto-Rallye",
+  "remark": "90 mm slot spacing assumed",
   "manufacturer": "Fleischmann",
   "date": "2026-10-30",
   "units": "mm",

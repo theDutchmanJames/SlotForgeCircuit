@@ -1,0 +1,20 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "5 in straight and inverted loop: size not confirmed",
+      "Jump: gap length unknown"
+    ]
+  },
+  "drawingCount": 16,
+  "productCount": 0,
+  "roadGeometryCount": 16,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "1⅜ in, measured from the drawing in the 2010 catalogue. It equals modern AFX track.",
+    "None were found for the 6 and 3 in straights and some curves.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "drawingCount": 18,
+  "nominalRoadModels": 9,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "Worked out, not printed: 6, 12 and 18 in to the middle of the road. With them, the Monte Carlo and MR300 sets come within half an inch of their stated track length.",
+    "The 6 in road and 3 in slot spacing are measured from the scale drawings in the 1968 catalogue.",
+    "The narrow slot spacing (31 mm) is measured from the catalogue drawing.",
+    "Drawn as the flat outer curve; the four run-out wedges of the set are left out."
+  ]
+}

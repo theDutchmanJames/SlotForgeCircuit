@@ -46,7 +46,7 @@ test('New pack catalogue bundles six distinct systems, scales, sources and loada
   // any: the vm sandbox fills this in
   const window: Record<string, any> = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), { window });
-  assert.equal(window.TRACK_PACKS.length, 12);
+  assert.equal(window.TRACK_PACKS.length, 33);
   for (const [i, p] of packs.entries()) {
     assert.equal(p.units, 'mm');
     assert.ok(p.modelScale);

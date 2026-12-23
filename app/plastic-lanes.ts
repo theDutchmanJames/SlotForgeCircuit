@@ -15,9 +15,25 @@ function supported(p: SF.PieceParameters | null | undefined): boolean {
     (p.laneOffsetsMm?.length ?? p.laneCount)! >= 2
   );
 }
+/** HO, 1:64 and 1:60 track: narrow rails. */
+const NARROW_RAILS = new Set(
+  [
+    'afx-racing',
+    'auto-world',
+    'aurora-afx',
+    'aurora-model-motoring',
+    'tyco-ho',
+    'life-like',
+    'marchon',
+    'micro-scalextric-classic',
+    'micro-scalextric-9v',
+    'faller-ams',
+    'carrera-160',
+  ].map(id => 'slotforge.' + id)
+);
 /** How wide a slot's rails are drawn, by track family (mm). */
 function railWidth(family: string): number {
-  return family === 'slotforge.afx-racing'
+  return NARROW_RAILS.has(family)
     ? 4
     : family === 'slotforge.carrera-go'
       ? 7
@@ -204,4 +220,4 @@ function calculate(p: SF.PieceParameters, family: string, z: SF.PlasticLaneAdjus
   }
   return { ...base, lanePaths };
 }
-export { supported, info, settings, geometry, railWidth };
+export { NARROW_RAILS, supported, info, settings, geometry, railWidth };

@@ -1,0 +1,18 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Eldon track from before 1966: possibly another system",
+      "Lane-change pieces: no size found"
+    ]
+  },
+  "drawingCount": 5,
+  "productCount": 0,
+  "roadGeometryCount": 5,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "No published size was found. Everything is worked out from one factory layout, assuming a 6 in straight. The circuit closes and is 48 in wide as stated, but 96 in long instead of 102."
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Flat 45° curves: none in the maker lists"
+    ]
+  },
+  "drawingCount": 14,
+  "productCount": 0,
+  "roadGeometryCount": 14,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "1½ in, from owners who say Life-Like shares Tyco’s spacing.",
+    "Only one set could be checked: the 23 ft Daytona 500 comes out between 22 and 22.7 ft.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

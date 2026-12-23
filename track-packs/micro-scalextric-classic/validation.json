@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "drawingCount": 10,
+  "nominalRoadModels": 5,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "75 and 37.5 mm are measured from catalogue photos, using the known lengths of the pieces.",
+    "187.5 mm to the middle of the road, worked out from the published arc lengths (147 and 295 mm). The figure-eight set only closes with it.",
+    "Most sets come within 2% of their stated lap length, but three are 4 to 7% off."
+  ]
+}

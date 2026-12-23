@@ -633,7 +633,8 @@ const scalextric: Record<string, P> = {
       ],
     ],
   }),
-  C8222: straight(175, XW, XS),
+  // One end has the ring connectors of Classic track.
+  C8222: { ...straight(175, XW, XS), endFamily: 'slotforge.scalextric-classic', endWidthMm: XW },
   C7036: changer(525, XW, XS, 'both'),
   // Entry and exit, 525 mm each.
   C7014: pitKit(1050, XW, XS, 78, -1),
@@ -787,4 +788,29 @@ function apply(
     fs.writeFileSync(path.join(root, piece.asset), G.svg(body, derived.boundsMm, piece.name, NOTE, defs));
   }
 }
-export { approximate, apply, TABLE };
+/** Adds the estimated pieces and the look of a pack described in more-systems.ts. */
+function register(id: string, pieces: Record<string, P>, style: G.RenderStyle): void {
+  TABLE[id] = pieces;
+  STYLES['slotforge.' + id] = style;
+}
+export {
+  approximate,
+  apply,
+  register,
+  TABLE,
+  straight,
+  curve,
+  crossover,
+  pinch,
+  narrowing,
+  changer,
+  crossing,
+  road,
+  border,
+  curveBorder,
+  item,
+  box,
+  RED,
+  WHITE,
+  GREY,
+};

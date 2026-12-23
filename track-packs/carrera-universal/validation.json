@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "drawingCount": 17,
+  "nominalRoadModels": 9,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "From a hobbyist track library; the 1:20 drawings in the 1966 catalogue agree with them.",
+    "Estimated: 178, 356, 534, 712 and 890 mm to the middle of the road, so the curves nest exactly. The hobbyist library says 3 to 11 mm more."
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "drawingCount": 13,
+  "nominalRoadModels": 4,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "From a hobbyist track library; Artin’s own instruction sheet agrees when measured. One owner measured the straight at 172 mm instead of 177.8, so check yours.",
+    "Three sets come within 4% of the length on their box, which Artin printed in whole feet."
+  ]
+}

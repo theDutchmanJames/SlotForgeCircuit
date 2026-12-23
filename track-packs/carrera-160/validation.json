@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "drawingCount": 12,
+  "nominalRoadModels": 8,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "From one collector’s page. No set with a stated size was found to check them against."
+  ]
+}

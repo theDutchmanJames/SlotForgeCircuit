@@ -62,6 +62,8 @@ interface PackInfo {
   modelScale?: string;
   trackSystem?: string;
   planningNote?: string;
+  /** Built-in packs: a short remark under the pack's name. */
+  remark?: string;
   inLibrary?: boolean;
   /** Built-in packs: the pack's picture gallery page. */
   gallery?: string;
@@ -1762,9 +1764,21 @@ interface SelectDrag {
     $('pack-card').setAttribute('aria-label', 'Track pack: ' + p.name + '. Choose another pack');
     const menu = $('pack-menu');
     menu.replaceChildren();
+    // Built-in packs by the scale of their cars; your own first, so a long list never hides them.
+    const scaleOf = (q: PackInfo) =>
+      q.trackSystem === 'routed'
+        ? 'Routed'
+        : /1:(24|32)/.test(q.modelScale || '1:32')
+          ? '1:32 and 1:24'
+          : /1:(4\d|50)/.test(q.modelScale!)
+            ? '1:40 to 1:50'
+            : '1:60 and smaller';
     for (const [label, list] of [
-      ['Built-in', packs],
       ['Your packs', ownPacks()],
+      ...['Routed', '1:32 and 1:24', '1:40 to 1:50', '1:60 and smaller'].map(group => [
+        group,
+        packs.filter(q => scaleOf(q) === group),
+      ]),
     ] as [string, PackInfo[]][]) {
       if (!list.length) continue;
       const heading = document.createElement('p');
@@ -1936,15 +1950,7 @@ interface SelectDrag {
         : nominal
           ? 'Physical sizes in mm · nominal geometry'
           : '',
-      p.id === 'slotforge.fleischmann-auto-rallye'
-        ? '90 mm slot spacing assumed'
-        : p.id === 'slotforge.polistil'
-          ? 'Curve radii worked out from track plans'
-          : p.id === 'slotforge.scx-compact'
-            ? 'Curve radii worked out from catalogue layouts'
-            : p.id === 'slotforge.afx-racing'
-              ? 'Modern Tomy connectors'
-              : '',
+      p.remark || '',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -4361,6 +4367,8 @@ interface SelectDrag {
     else
       mark.textContent = (
         p.name
+          .normalize('NFD') // ä becomes a
+          .replace(/\p{M}/gu, '')
           .replace(/[^A-Za-z0-9 ]/g, ' ')
           .trim()
           .split(/\s+/)[0] || '?'

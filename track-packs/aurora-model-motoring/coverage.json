@@ -1,0 +1,21 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Service road turnoffs and single-lane pieces",
+      "Curved criss-cross 1513",
+      "Wide Super Model Motoring track (17xx)"
+    ]
+  },
+  "drawingCount": 22,
+  "productCount": 0,
+  "roadGeometryCount": 22,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "1⅜ in is an estimate: owners say A/FX kept the spacing of this older track. No measurement was found, and no set with a stated length to check against.",
+    "Lock and joiner track only plugs into itself; adapter 2551 leads to A/FX track.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

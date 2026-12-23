@@ -7012,7 +7012,9 @@
           "lengthMm": 175,
           "laneCount": 2,
           "laneSpacingMm": 78,
-          "widthMm": 156
+          "widthMm": 156,
+          "endFamily": "slotforge.scalextric-classic",
+          "endWidthMm": 156
         },
         "derived": {
           "outlineSvgPath": "M 0 0 H 175 V 156 H 0 Z",
@@ -7123,7 +7125,9 @@
                     117
                   ]
                 }
-              ]
+              ],
+              "widthMm": 156,
+              "family": "slotforge.scalextric-classic"
             }
           ],
           "centrelineLengthMm": 175

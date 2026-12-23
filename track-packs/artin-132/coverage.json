@@ -1,0 +1,17 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Pieces found only as cut-down versions"
+    ]
+  },
+  "drawingCount": 13,
+  "productCount": 0,
+  "roadGeometryCount": 13,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "From a hobbyist track library. The Speed Challenge set comes within 2 cm of its stated 11.19 m, but the printed size of another set is 8% narrower than worked out."
+  ]
+}

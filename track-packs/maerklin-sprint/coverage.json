@@ -1,0 +1,23 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Ramps 1290 and 1291: no length found",
+      "Brake straight 1207: two pieces of 106 mm"
+    ]
+  },
+  "drawingCount": 17,
+  "productCount": 3,
+  "roadGeometryCount": 17,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [
+    "1201",
+    "1248",
+    "1268"
+  ],
+  "unresolved": [
+    "150 mm is worked out: the brochure draws the 150, 300 and 450 mm curves side by side.",
+    "No set with a stated size was found to check the pack against."
+  ]
+}

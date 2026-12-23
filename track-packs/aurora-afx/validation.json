@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "drawingCount": 22,
+  "nominalRoadModels": 11,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "1⅜ in is an owner’s figure; photos in the 1979 catalogue agree with it.",
+    "Vintage A/FX track does not plug into modern AFX / Tomy or into older Model Motoring track; adapters do.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

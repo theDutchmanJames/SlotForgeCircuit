@@ -1,0 +1,19 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Later Z Racing track: a different system"
+    ]
+  },
+  "drawingCount": 14,
+  "productCount": 0,
+  "roadGeometryCount": 14,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "The leaflet says 260 mm, a real piece measures 258. The pack uses 260: set 390 then comes within 2 cm of its stated 2.80 m.",
+    "60 mm, measured from photos of real pieces. A hobbyist library says 65.",
+    "Their size comes only from a hobbyist track library."
+  ]
+}

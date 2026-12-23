@@ -11,6 +11,8 @@ import type {
 const fs = require('node:fs'),
   path = require('node:path'),
   G: typeof import('./geometry.ts') = require('./geometry.ts'),
+  approximate: typeof import('./approximate.ts') = require('./approximate.ts'),
+  { SYSTEMS }: typeof import('./more-systems.ts') = require('./more-systems.ts'),
   publish = require('./design-gallery.cts');
 const base = path.resolve(__dirname, '..'),
   P = G.path;
@@ -29,11 +31,15 @@ function road(
     L = p.lengthMm!,
     curve = p.type === 'curve',
     hybrid = brand === 'hybrid',
-    afx = brand === 'afx';
+    afx = p.widthMm <= 90; // HO, 1:64 and 1:60 track has narrow rails and no edge lines
   const line = (y: number) => (curve ? arc(p.innerRadiusMm! + y, p.angleDeg!) : `M 0 ${y} H ${L}`);
   let body = P(
     g.outlineSvgPath,
-    hybrid ? '#272b2e' : brand === 'fleischmann' ? '#262829' : afx ? '#1c1e20' : '#303236',
+    hybrid
+      ? '#272b2e'
+      : brand === 'fleischmann'
+        ? '#262829'
+        : (SYSTEMS.find(s => s.id === brand)?.color ?? (afx ? '#1c1e20' : '#303236')),
     '#737b80',
     0.6
   );
@@ -59,18 +65,16 @@ function road(
       body +=
         P(d, 'none', '#c1c5c7', afx ? 4 : brand === 'fleischmann' ? 11 : 7) + P(d, 'none', '#090b0d', afx ? 1.1 : 2.4);
     }
-    if (!afx) {
-      for (const y of [3, w - 3]) body += P(line(y), 'none', '#ddded7', 1.2);
-      // Polistil and SCX Compact track have no centre line.
-      if (!['polistil', 'scx-compact'].includes(brand))
-        body += P(
-          line(w / 2),
-          'none',
-          '#dcded7',
-          brand === 'fleischmann' ? 2.3 : 1.8,
-          `stroke-dasharray="${brand === 'fleischmann' ? '22 15' : '15 11'}"`
-        );
-    }
+    if (!afx) for (const y of [3, w - 3]) body += P(line(y), 'none', '#ddded7', 1.2);
+    // Some track has a centre line.
+    if (['go', 'fleischmann'].includes(brand) || SYSTEMS.find(s => s.id === brand)?.centreLine)
+      body += P(
+        line(w / 2),
+        'none',
+        '#dcded7',
+        brand === 'fleischmann' ? 2.3 : 1.8,
+        `stroke-dasharray="${brand === 'fleischmann' ? '22 15' : '15 11'}"`
+      );
     // Mounting holes / locking details are schematic, outside the dimensional model.
     if (!curve)
       for (const x of [8, L - 8])
@@ -134,6 +138,8 @@ interface PackSpec {
   issues: SourceIssue[];
   intro: string[];
   excluded?: string[];
+  /** A short remark under the pack's name in the builder. */
+  remark?: string;
 }
 /** Options of a pack's add(): `qty` null means no product of its own; `mirror` false forbids reflection. */
 interface AddOptions {
@@ -160,6 +166,7 @@ function make({
   issues,
   intro,
   excluded = [],
+  remark,
 }: PackSpec) {
   const root = path.join(base, dir),
     pieces: PackPiece[] = [],
@@ -172,6 +179,7 @@ function make({
     id: 'slotforge.' + id,
     version: '0.1.0-design',
     title,
+    ...(remark ? { remark } : {}),
     manufacturer,
     date: '2026-10-30',
     units: 'mm',
@@ -305,6 +313,7 @@ function make({
 }
 const afx = make({
   dir: 'afx-racing',
+  remark: 'Modern Tomy connectors',
   id: 'afx-racing',
   title: 'AFX Racing / Tomy',
   manufacturer: 'AFX Racing',
@@ -632,6 +641,7 @@ go.finish();
 
 const fl = make({
   dir: 'fleischmann-auto-rallye',
+  remark: '90 mm slot spacing assumed',
   id: 'fleischmann-auto-rallye',
   title: 'Fleischmann Auto-Rallye',
   manufacturer: 'Fleischmann',
@@ -936,6 +946,7 @@ const PW = 175,
   WIDE = 2349;
 const po = make({
   dir: 'polistil',
+  remark: 'Curve radii worked out from track plans',
   id: 'polistil',
   title: 'Polistil 1/32 (A series)',
   manufacturer: 'Polistil / Policar (APS-Politoys)',
@@ -1095,6 +1106,7 @@ const XCW = 114,
   XCS = 57;
 const xc = make({
   dir: 'scx-compact',
+  remark: 'Curve radii worked out from catalogue layouts',
   id: 'scx-compact',
   title: 'SCX Compact',
   manufacturer: 'SCX',
@@ -1263,6 +1275,39 @@ xc.add('C10520', 'Ramps', 'Accessories', hardware('guardrail', 'scx-compact'), {
 });
 xc.finish();
 
+// The systems of more-systems.ts, each from its table.
+for (const s of SYSTEMS) {
+  const { id, title, manufacturer, scale, width, spacing, color, sources, issues, intro, excluded, remark } = s;
+  approximate.register(id, Object.fromEntries(s.pieces.filter(q => q.approx).map(q => [q.code, q.p])), {
+    road: color,
+    dashes: !!s.centreLine,
+  });
+  const m = make({
+    dir: id,
+    id,
+    title,
+    manufacturer,
+    scale,
+    width,
+    spacing,
+    color,
+    sources,
+    issues,
+    intro,
+    excluded,
+    remark,
+  });
+  for (const q of s.pieces)
+    m.add(q.code, q.name, q.category, q.approx ? { body: '', bounds: G.derive(q.p).boundsMm } : road(q.p, id), {
+      params: q.approx ? null : q.p,
+      sku: q.sku,
+      qty: q.qty,
+      roadCount: q.item ? 0 : 1,
+      notes: [q.note],
+    });
+  m.finish();
+}
+
 /** track-packs/catalogue.json: the built-in packs. */
 interface CatalogueIndex {
   packs: { id: string; name: string; status: string; path: string; gallery: string }[];
@@ -1279,6 +1324,7 @@ for (const [dir, name] of [
   ['fleischmann-auto-rallye', 'Fleischmann Auto-Rallye'],
   ['polistil', 'Polistil 1/32'],
   ['scx-compact', 'SCX Compact'],
+  ...SYSTEMS.map(s => [s.id, s.title]),
 ]) {
   const p: TrackPack = JSON.parse(fs.readFileSync(path.join(base, dir, 'pack.json'))),
     ref = { id: p.id, name, status: p.status, path: dir + '/pack.json', gallery: dir + '/index.html' };

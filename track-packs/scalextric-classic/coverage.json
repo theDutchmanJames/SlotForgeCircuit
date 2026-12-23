@@ -1,0 +1,26 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "The rubber track of the first years (it shares this grid)",
+      "Pit stop sections PT/91 to PT/94, dragster turn and lay-by: shape not dimensioned"
+    ]
+  },
+  "drawingCount": 23,
+  "productCount": 2,
+  "roadGeometryCount": 23,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [
+    "C182",
+    "C174"
+  ],
+  "unresolved": [
+    "The booklets print outer radii of 215, 372 and 527 mm. The pack uses 214, 370 and 526, as on Sport track: with those, ten of fourteen published circuits come within 1% of their stated length.",
+    "78 mm, half the road width. A photo gives about 80.",
+    "PT/84 has no printed radius; it is drawn nesting outside the outer curve.",
+    "The close slot spacing (40 mm) is estimated from pictures.",
+    "C187 is tilted, so it is 144 mm wide on the plan (inner 208, outer 352 mm). It is drawn at the full 156 mm so its ends meet the other track.",
+    "Printed as 234 mm in one booklet and 229 mm in another; the pack uses 234."
+  ]
+}

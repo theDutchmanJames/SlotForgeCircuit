@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "drawingCount": 21,
+  "nominalRoadModels": 12,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "80 and 34 mm are a collector’s figures; the catalogue drawings agree within a millimetre.",
+    "The 310 mm curve does not touch the 540 mm one: the catalogue itself leaves a 35 mm gap between them.",
+    "220 mm across in the 1971 catalogue; an earlier one says 210.",
+    "Two catalogue sets need up to 15 mm of play in the joints to close."
+  ]
+}

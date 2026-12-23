@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "drawingCount": 14,
+  "nominalRoadModels": 5,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "The leaflet says 260 mm, a real piece measures 258. The pack uses 260: set 390 then comes within 2 cm of its stated 2.80 m.",
+    "60 mm, measured from photos of real pieces. A hobbyist library says 65.",
+    "Their size comes only from a hobbyist track library."
+  ]
+}

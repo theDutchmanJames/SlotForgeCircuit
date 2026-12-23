@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "drawingCount": 17,
+  "nominalRoadModels": 10,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "150 mm is worked out: the brochure draws the 150, 300 and 450 mm curves side by side.",
+    "No set with a stated size was found to check the pack against."
+  ]
+}

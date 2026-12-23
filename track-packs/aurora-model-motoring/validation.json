@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "drawingCount": 22,
+  "nominalRoadModels": 11,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "1⅜ in is an estimate: owners say A/FX kept the spacing of this older track. No measurement was found, and no set with a stated length to check against.",
+    "Lock and joiner track only plugs into itself; adapter 2551 leads to A/FX track.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

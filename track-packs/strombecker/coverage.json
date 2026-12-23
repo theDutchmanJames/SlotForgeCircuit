@@ -1,0 +1,20 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Three-lane set and 1/24 track: different systems",
+      "Monza banked curves: no size found"
+    ]
+  },
+  "drawingCount": 9,
+  "productCount": 0,
+  "roadGeometryCount": 9,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "From a hobbyist track library, not from Strombecker. The four-lane Mark IV figure eight comes out at its stated 42 in width, and its two curve sizes close it to within half an inch.",
+    "Only the straight (9195) and outer curve (9185) numbers were found.",
+    "The narrow slot spacing (40 mm) is an estimate."
+  ]
+}

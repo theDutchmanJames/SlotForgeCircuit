@@ -1,0 +1,21 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Loop sections: no size found",
+      "Adapter to Micro Scalextric (L7658)"
+    ]
+  },
+  "drawingCount": 12,
+  "productCount": 0,
+  "roadGeometryCount": 12,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "From one collector’s list. No set with a parts list was found to check them against.",
+    "1½ in is an estimate: an owner calls it almost identical to Tyco’s.",
+    "Marchon named curves by their length along the road: its “12 in” and “6 in” curves both have a 9 in outer radius.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

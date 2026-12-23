@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "drawingCount": 13,
+  "nominalRoadModels": 8,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "From a hobbyist track library. The Speed Challenge set comes within 2 cm of its stated 11.19 m, but the printed size of another set is 8% narrower than worked out."
+  ]
+}

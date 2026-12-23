@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "drawingCount": 5,
+  "nominalRoadModels": 3,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "187.5 mm to the middle of the road, worked out from the length of extension pack G8045. A figure-eight set closes with it.",
+    "75 and 37.5 mm are estimated from product photos.",
+    "Its length (75 mm) is a guess from the total length of pack G8048."
+  ]
+}

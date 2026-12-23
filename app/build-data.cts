@@ -19,6 +19,7 @@ const packs = catalogue.packs.map((ref: { name: string; path: string; gallery: s
     name: ref.name,
     modelScale: p.modelScale || (p.id === 'slotforge.carrera-evolution-digital' ? '1:32 / 1:24' : '1:32'),
     trackSystem: p.trackSystem || 'slotted',
+    ...(p.remark ? { remark: p.remark } : {}),
     planningNote:
       p.sourceIssues?.map((i: { field: string; detail: string }) => i.field + ': ' + i.detail).join(' ') || '',
     color,

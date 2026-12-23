@@ -81,7 +81,7 @@ Under **Selection → Group, lock, replace & ramp**, group pieces for editing to
 
 ### Built-in track packs
 
-Circuit includes ten manufacturer packs, alongside its routed wood tools and custom pack editor:
+Circuit includes built-in packs for the systems below, alongside its routed wood tools and custom pack editor:
 
 | Track system                      | Model scale | Coverage                                                       |
 | --------------------------------- | ----------- | -------------------------------------------------------------- |
@@ -97,12 +97,33 @@ Circuit includes ten manufacturer packs, alongside its routed wood tools and cus
 | Fleischmann Auto-Rallye           | 1:32        | Every piece, crossing and banked curves included               |
 | Polistil 1/32                     | 1:32        | A series; curve radii worked out from track plans              |
 | SCX Compact                       | 1:43        | Main pieces; curve radii worked out from catalogue layouts     |
+| Scalextric Classic                | 1:32        | Ring-connector track; converter C8222 joins it to Sport        |
+| Carrera Universal                 | 1:32        | Main pieces; sizes from a hobbyist track library               |
+| Märklin Sprint                    | 1:32        | Main pieces; brochure sizes, via collectors                    |
+| Artin 1:32                        | 1:32        | Main pieces; sizes from a hobbyist track library               |
+| Airfix / MRRC Motor Ace           | 1:32        | Main pieces; radii worked out from catalogue sets              |
+| VIP Viptrak                       | 1:32        | Main pieces; radii worked out from catalogue sets              |
+| Strombecker 1/32                  | 1:32        | Main pieces; sizes from a hobbyist track library               |
+| Revell / Riggen 1/32              | 1:32        | Main pieces; sizes from a hobbyist track library               |
+| Eldon 1/32                        | 1:32        | Five pieces, every size estimated                              |
+| Jouef Record 64                   | 1:40        | Main pieces; slot spacing measured from photos                 |
+| Artin 1:43                        | 1:43        | Main pieces; sizes from a hobbyist track library               |
+| Carrera 160                       | 1:60        | Main pieces; sizes measured by a collector                     |
+| Micro Scalextric (1995–2018)      | 1:64        | Straights, curves and main special pieces                      |
+| Micro Scalextric 9 V (from 2019)  | 1:64        | Five pieces; curve radius worked out                           |
+| Auto World HO                     | HO / 1:64   | Joins modern AFX / Tomy track; Tyco adapter                    |
+| Aurora A/FX (vintage)             | HO / 1:64   | 1979 catalogue pieces; adapter to modern AFX                   |
+| Aurora Model Motoring (T-Jet)     | HO / 1:64   | Lock and joiner track; slot spacing estimated                  |
+| Tyco / Mattel HO                  | HO / 1:64   | Main pieces; adapter to AFX and Auto World                     |
+| Life-Like / Rokar HO              | HO / 1:64   | Main pieces; adapters to Tyco and AFX                          |
+| Marchon MR-1 HO                   | HO / 1:64   | Main pieces; sizes from one collector                          |
+| Faller AMS                        | HO          | Catalogue sizes; junctions and single-lane pieces left out     |
 
 The **Track Packs** page brings built-in catalogues and your own packs together. Search by name or scale, filter by **Built-in** or **My packs**, browse pieces, and choose **Use in builder** without replacing your current layout.
 
 To tidy your own packs, choose **Edit pack**. Use **Delete from pack** on a piece, or select several and choose **Delete selected**. Deletion is saved automatically after confirmation. Existing layouts and saved Track Library designs keep their copies; an empty pack stays available for new pieces.
 
-Every piece places, snaps and counts in lap lengths. Where the maker publishes no exact measurements (banked curves, lane changers, crossovers, pit lanes, power bases), the sizes come from the catalogue drawings and the pack's own grid: close enough to plan a layout. Crossovers swap the lanes, so each car drives both and the lap shown is the average. Pit lane entries and exits have an end of their own for the pit lane, which is left out of the lap. Barriers, gantries and other trackside items are drawn from above at their size. Carrera Hybrid is slotless: cars follow the middle of the road. The AFX pack covers modern Tomy/AFX, not vintage Aurora A/FX.
+Every piece places, snaps and counts in lap lengths. Where the maker publishes no exact measurements (banked curves, lane changers, crossovers, pit lanes, power bases), the sizes come from the catalogue drawings and the pack's own grid: close enough to plan a layout. Crossovers swap the lanes, so each car drives both and the lap shown is the average. Pit lane entries and exits have an end of their own for the pit lane, which is left out of the lap. Barriers, gantries and other trackside items are drawn from above at their size. Carrera Hybrid is slotless: cars follow the middle of the road. The AFX pack covers modern Tomy/AFX; vintage Aurora track has packs of its own, with the adapters that join them.
 
 Pack catalogues identify their dimension sources and assumptions. Calculated lengths are nominal planning values; check actual pieces and physical fit before building.
 

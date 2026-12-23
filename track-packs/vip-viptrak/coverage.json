@@ -1,0 +1,20 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Camber supports: no size found"
+    ]
+  },
+  "drawingCount": 15,
+  "productCount": 0,
+  "roadGeometryCount": 13,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [],
+  "unresolved": [
+    "The radius (11.4 in to the middle of the road) is worked out from the figure-eight set, which only closes with it; the oval then has its stated size.",
+    "Their radii are assumed to nest with the standard curve, one road width apart. No set confirms them, least of all the inner curves.",
+    "The 6⅛ in road and 3 1⁄16 in slot spacing are worked out from the mini straight and a catalogue photo.",
+    "Lengths fit the FR1900C set. The narrow slot spacing (40 mm) is an estimate."
+  ]
+}

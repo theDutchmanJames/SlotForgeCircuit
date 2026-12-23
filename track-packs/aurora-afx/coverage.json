@@ -1,0 +1,26 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Flex-Track, which has no fixed shape",
+      "Service road turnoffs and single-lane pieces",
+      "“S” bank: no size found",
+      "Wide Super Model Motoring track (17xx)"
+    ]
+  },
+  "drawingCount": 22,
+  "productCount": 3,
+  "roadGeometryCount": 22,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [
+    "2467",
+    "2545",
+    "2524"
+  ],
+  "unresolved": [
+    "1⅜ in is an owner’s figure; photos in the 1979 catalogue agree with it.",
+    "Vintage A/FX track does not plug into modern AFX / Tomy or into older Model Motoring track; adapters do.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

@@ -2,7 +2,8 @@ import type { TrackPack } from './pack-types.d.ts';
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
-  G: typeof import('./geometry.ts') = require('./geometry.ts');
+  G: typeof import('./geometry.ts') = require('./geometry.ts'),
+  { SYSTEMS }: typeof import('./more-systems.ts') = require('./more-systems.ts');
 for (const dir of [
   'afx-racing',
   'carrera-go',
@@ -10,6 +11,7 @@ for (const dir of [
   'fleischmann-auto-rallye',
   'polistil',
   'scx-compact',
+  ...SYSTEMS.map(s => s.id),
 ]) {
   const root = path.resolve(__dirname, '..', dir),
     p: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),

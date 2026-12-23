@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "drawingCount": 9,
+  "nominalRoadModels": 5,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "From a hobbyist track library, not from Strombecker. The four-lane Mark IV figure eight comes out at its stated 42 in width, and its two curve sizes close it to within half an inch.",
+    "Only the straight (9195) and outer curve (9185) numbers were found.",
+    "The narrow slot spacing (40 mm) is an estimate."
+  ]
+}

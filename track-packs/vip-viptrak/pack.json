@@ -1,0 +1,3981 @@
+{
+  "format": "slotforge.track-pack",
+  "formatVersion": "0.1-draft",
+  "id": "slotforge.vip-viptrak",
+  "version": "0.1.0-design",
+  "title": "VIP Viptrak",
+  "remark": "Curve radii worked out from catalogue sets",
+  "manufacturer": "VIP",
+  "date": "2026-10-30",
+  "units": "mm",
+  "modelScale": "1:32",
+  "trackSystem": "slotted",
+  "status": "nominal-planning",
+  "runtime": {
+    "containsExecutableCode": false
+  },
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Camber supports: no size found"
+    ]
+  },
+  "defaults": {
+    "trackWidthMm": 155.575,
+    "laneSpacingMm": 77.7875,
+    "status": "nominal",
+    "note": "Car scale is descriptive. Physical dimensions are millimetres. Centred slot offsets are a nominal model, not manufacturing tolerances."
+  },
+  "visualStyle": {
+    "basis": "Original schematic SVG interpretations of the cited product/catalogue illustrations; connector details are illustrative.",
+    "road": "#2b2c2f"
+  },
+  "sources": [
+    {
+      "id": "vip-manual",
+      "title": "VIP Raceways instruction manual, 1965, back cover",
+      "url": "https://slotracer.online/library/vip/vip-instruction-manual.php",
+      "note": "Part list with straight lengths and curve angles."
+    },
+    {
+      "id": "vip-1968",
+      "title": "VIP catalogue 1968",
+      "url": "https://slotracer.online/library/vip/vip-catalogue-1968.php",
+      "note": "Contents and sizes of the oval, figure-eight, chicane and four-lane sets."
+    }
+  ],
+  "sourceIssues": [
+    {
+      "field": "Standard curve",
+      "detail": "The radius (11.4 in to the middle of the road) is worked out from the figure-eight set, which only closes with it; the oval then has its stated size."
+    },
+    {
+      "field": "Inner and outer curves",
+      "detail": "Their radii are assumed to nest with the standard curve, one road width apart. No set confirms them, least of all the inner curves."
+    },
+    {
+      "field": "Width and slot spacing",
+      "detail": "The 6⅛ in road and 3 1⁄16 in slot spacing are worked out from the mini straight and a catalogue photo."
+    },
+    {
+      "field": "Chicane",
+      "detail": "Lengths fit the FR1900C set. The narrow slot spacing (40 mm) is an estimate."
+    }
+  ],
+  "pieces": [
+    {
+      "id": "vip-viptrak:ST1375",
+      "revision": 1,
+      "name": "Standard straight · 13¾ in",
+      "manufacturerSku": "ST.1375",
+      "category": "Straights",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/ST1375.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 349.25,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 349.25 V 155.575 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            349.25,
+            155.575
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                38.89375
+              ],
+              "end": [
+                349.25,
+                38.89375
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    38.89375
+                  ],
+                  "to": [
+                    349.25,
+                    38.89375
+                  ]
+                }
+              ],
+              "lengthMm": 349.25,
+              "d": "M 0 38.89375 H 349.25"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                116.68124999999999
+              ],
+              "end": [
+                349.25,
+                116.68124999999999
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    116.68124999999999
+                  ],
+                  "to": [
+                    349.25,
+                    116.68124999999999
+                  ]
+                }
+              ],
+              "lengthMm": 349.25,
+              "d": "M 0 116.68124999999999 H 349.25"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                77.7875
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    116.68124999999999
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                349.25,
+                77.7875
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    349.25,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    349.25,
+                    116.68124999999999
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 349.25
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          349.25,
+          155.575
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published length."
+      ]
+    },
+    {
+      "id": "vip-viptrak:ST687",
+      "revision": 1,
+      "name": "Half straight · 6⅞ in",
+      "manufacturerSku": "ST.687",
+      "category": "Straights",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/ST687.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 174.625,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 174.625 V 155.575 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            174.625,
+            155.575
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                38.89375
+              ],
+              "end": [
+                174.625,
+                38.89375
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    38.89375
+                  ],
+                  "to": [
+                    174.625,
+                    38.89375
+                  ]
+                }
+              ],
+              "lengthMm": 174.625,
+              "d": "M 0 38.89375 H 174.625"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                116.68124999999999
+              ],
+              "end": [
+                174.625,
+                116.68124999999999
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    116.68124999999999
+                  ],
+                  "to": [
+                    174.625,
+                    116.68124999999999
+                  ]
+                }
+              ],
+              "lengthMm": 174.625,
+              "d": "M 0 116.68124999999999 H 174.625"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                77.7875
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    116.68124999999999
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                174.625,
+                77.7875
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    174.625,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    174.625,
+                    116.68124999999999
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 174.625
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          174.625,
+          155.575
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published length."
+      ]
+    },
+    {
+      "id": "vip-viptrak:ST343",
+      "revision": 1,
+      "name": "Quarter straight · 3 7⁄16 in",
+      "manufacturerSku": "ST.343",
+      "category": "Straights",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/ST343.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 87.3125,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 87.3125 V 155.575 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            87.3125,
+            155.575
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                38.89375
+              ],
+              "end": [
+                87.3125,
+                38.89375
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    38.89375
+                  ],
+                  "to": [
+                    87.3125,
+                    38.89375
+                  ]
+                }
+              ],
+              "lengthMm": 87.3125,
+              "d": "M 0 38.89375 H 87.3125"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                116.68124999999999
+              ],
+              "end": [
+                87.3125,
+                116.68124999999999
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    116.68124999999999
+                  ],
+                  "to": [
+                    87.3125,
+                    116.68124999999999
+                  ]
+                }
+              ],
+              "lengthMm": 87.3125,
+              "d": "M 0 116.68124999999999 H 87.3125"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                77.7875
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    116.68124999999999
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                87.3125,
+                77.7875
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    87.3125,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    87.3125,
+                    116.68124999999999
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 87.3125
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          87.3125,
+          155.575
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published length."
+      ]
+    },
+    {
+      "id": "vip-viptrak:ST306",
+      "revision": 1,
+      "name": "Mini straight · 3 1⁄16 in",
+      "manufacturerSku": "ST.306",
+      "category": "Straights",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/ST306.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 77.7875,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 77.7875 V 155.575 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            77.7875,
+            155.575
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                38.89375
+              ],
+              "end": [
+                77.7875,
+                38.89375
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    38.89375
+                  ],
+                  "to": [
+                    77.7875,
+                    38.89375
+                  ]
+                }
+              ],
+              "lengthMm": 77.7875,
+              "d": "M 0 38.89375 H 77.7875"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                116.68124999999999
+              ],
+              "end": [
+                77.7875,
+                116.68124999999999
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    116.68124999999999
+                  ],
+                  "to": [
+                    77.7875,
+                    116.68124999999999
+                  ]
+                }
+              ],
+              "lengthMm": 77.7875,
+              "d": "M 0 116.68124999999999 H 77.7875"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                77.7875
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    116.68124999999999
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                77.7875,
+                77.7875
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    77.7875,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    77.7875,
+                    116.68124999999999
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 77.7875
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          77.7875,
+          155.575
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published length."
+      ]
+    },
+    {
+      "id": "vip-viptrak:CT245",
+      "revision": 1,
+      "name": "Standard curve · 45°",
+      "manufacturerSku": "CT.245",
+      "category": "Curves",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/CT245.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "curve",
+        "parameters": {
+          "type": "curve",
+          "innerRadiusMm": 211.5185,
+          "angleDeg": 45,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 -367.09349999999995 A 367.09349999999995 367.09349999999995 0 0 1 259.574303 -259.574303 L 149.566166 -149.566166 A 211.5185 211.5185 0 0 0 0 -211.5185 Z",
+          "boundsMm": [
+            0,
+            -367.09349999999995,
+            259.574303,
+            217.52733399999994
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                -250.41225
+              ],
+              "end": [
+                177.0682,
+                -177.0682
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 250.41224999999997,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 196.67332124222264,
+              "d": "M 0 -250.41224999999997 A 250.41224999999997 250.41224999999997 0 0 1 177.0682,-177.0682"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                -328.19975
+              ],
+              "end": [
+                232.072269,
+                -232.072269
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 328.19975,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 257.76748087750167,
+              "d": "M 0 -328.19975 A 328.19975 328.19975 0 0 1 232.072269,-232.072269"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                -289.306
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    -250.41225
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    -328.19975
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                204.570234,
+                -204.570234
+              ],
+              "outwardAngleDeg": 45,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    177.0682,
+                    -177.0682
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    232.072269,
+                    -232.072269
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 227.22040105986213
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          -367.09349999999995,
+          259.574303,
+          217.52733399999994
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published angle; radius from the figure-eight set."
+      ]
+    },
+    {
+      "id": "vip-viptrak:CT222",
+      "revision": 1,
+      "name": "Half standard curve · 22½°",
+      "manufacturerSku": "CT.222",
+      "category": "Curves",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/CT222.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "curve",
+        "parameters": {
+          "type": "curve",
+          "innerRadiusMm": 211.5185,
+          "angleDeg": 22.5,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 -367.09349999999995 A 367.09349999999995 367.09349999999995 0 0 1 140.480601 -339.150171 L 80.944626 -195.417613 A 211.5185 211.5185 0 0 0 0 -211.5185 Z",
+          "boundsMm": [
+            0,
+            -367.09349999999995,
+            140.480601,
+            171.67588699999996
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                -250.41225
+              ],
+              "end": [
+                95.828619,
+                -231.350752
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 250.41224999999997,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 22.5
+                }
+              ],
+              "lengthMm": 98.33666062111132,
+              "d": "M 0 -250.41224999999997 A 250.41224999999997 250.41224999999997 0 0 1 95.828619,-231.350752"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                -328.19975
+              ],
+              "end": [
+                125.596607,
+                -303.217032
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 328.19975,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 22.5
+                }
+              ],
+              "lengthMm": 128.88374043875083,
+              "d": "M 0 -328.19975 A 328.19975 328.19975 0 0 1 125.596607,-303.217032"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                -289.306
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    -250.41225
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    -328.19975
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                110.712613,
+                -267.283892
+              ],
+              "outwardAngleDeg": 22.5,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    95.828619,
+                    -231.350752
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    125.596607,
+                    -303.217032
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 113.61020052993106
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          -367.09349999999995,
+          140.480601,
+          171.67588699999996
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published angle; radius from the figure-eight set."
+      ]
+    },
+    {
+      "id": "vip-viptrak:CT322",
+      "revision": 1,
+      "name": "Outer curve · 22½°",
+      "manufacturerSku": "CT.322",
+      "category": "Curves",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/CT322.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "curve",
+        "parameters": {
+          "type": "curve",
+          "innerRadiusMm": 367.0935,
+          "angleDeg": 22.5,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 -522.6685 A 522.6685 522.6685 0 0 1 200.016576 -482.882729 L 140.480601 -339.150171 A 367.0935 367.0935 0 0 0 0 -367.0935 Z",
+          "boundsMm": [
+            0,
+            -522.6685,
+            200.016576,
+            183.518329
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                -405.98725
+              ],
+              "end": [
+                155.364594,
+                -375.083311
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 405.98725,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 22.5
+                }
+              ],
+              "lengthMm": 159.43082025639035,
+              "d": "M 0 -405.98725 A 405.98725 405.98725 0 0 1 155.364594,-375.083311"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                -483.77475
+              ],
+              "end": [
+                185.132582,
+                -446.94959
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 483.77475,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 22.5
+                }
+              ],
+              "lengthMm": 189.97790007402983,
+              "d": "M 0 -483.77475 A 483.77475 483.77475 0 0 1 185.132582,-446.94959"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                -444.881
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    -405.98725
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    -483.77475
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                170.248588,
+                -411.01645
+              ],
+              "outwardAngleDeg": 22.5,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    155.364594,
+                    -375.083311
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    185.132582,
+                    -446.94959
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 174.7043601652101
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          -522.6685,
+          200.016576,
+          183.518329
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published angle; the radius is assumed to nest."
+      ]
+    },
+    {
+      "id": "vip-viptrak:CT190",
+      "revision": 1,
+      "name": "Inner curve · 90°",
+      "manufacturerSku": "CT.190",
+      "category": "Curves",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/CT190.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "curve",
+        "parameters": {
+          "type": "curve",
+          "innerRadiusMm": 55.9435,
+          "angleDeg": 90,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 -211.5185 A 211.5185 211.5185 0 0 1 211.5185 0 L 55.9435 0 A 55.9435 55.9435 0 0 0 0 -55.9435 Z",
+          "boundsMm": [
+            0,
+            -211.5185,
+            211.5185,
+            211.5185
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                -94.83725
+              ],
+              "end": [
+                94.83725,
+                0
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 94.83725,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 90
+                }
+              ],
+              "lengthMm": 148.9700039433293,
+              "d": "M 0 -94.83725 A 94.83725 94.83725 0 0 1 94.83725,0"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                -172.62475
+              ],
+              "end": [
+                172.62475,
+                0
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 172.62475,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 90
+                }
+              ],
+              "lengthMm": 271.15832321388734,
+              "d": "M 0 -172.62475 A 172.62475 172.62475 0 0 1 172.62475,0"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                -133.731
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    -94.83725
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    -172.62475
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                133.731,
+                0
+              ],
+              "outwardAngleDeg": 90,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    94.83725,
+                    0
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    172.62475,
+                    0
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 210.06416357860832
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          -211.5185,
+          211.5185,
+          211.5185
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published angle; the radius is assumed to nest."
+      ]
+    },
+    {
+      "id": "vip-viptrak:CT145",
+      "revision": 1,
+      "name": "Inner curve · 45°",
+      "manufacturerSku": "CT.145",
+      "category": "Curves",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/CT145.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "curve",
+        "parameters": {
+          "type": "curve",
+          "innerRadiusMm": 55.9435,
+          "angleDeg": 45,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 -211.5185 A 211.5185 211.5185 0 0 1 149.566166 -149.566166 L 39.558028 -39.558028 A 55.9435 55.9435 0 0 0 0 -55.9435 Z",
+          "boundsMm": [
+            0,
+            -211.5185,
+            149.566166,
+            171.96047199999998
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                -94.83725
+              ],
+              "end": [
+                67.060063,
+                -67.060063
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 94.83725,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 74.48500197166464,
+              "d": "M 0 -94.83725 A 94.83725 94.83725 0 0 1 67.060063,-67.060063"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                -172.62475
+              ],
+              "end": [
+                122.064131,
+                -122.064131
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 172.62475,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 135.57916160694367,
+              "d": "M 0 -172.62475 A 172.62475 172.62475 0 0 1 122.064131,-122.064131"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                -133.731
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    -94.83725
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    -172.62475
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                94.562097,
+                -94.562097
+              ],
+              "outwardAngleDeg": 45,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    67.060063,
+                    -67.060063
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    122.064131,
+                    -122.064131
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 105.03208178930416
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          -211.5185,
+          149.566166,
+          171.96047199999998
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published angle; the radius is assumed to nest."
+      ]
+    },
+    {
+      "id": "vip-viptrak:AT7",
+      "revision": 1,
+      "name": "Bridge approach · 6⅞ in",
+      "manufacturerSku": "AT.7",
+      "category": "Special track",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/AT7.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 174.625,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575,
+          "detail": "rise"
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 174.625 V 155.575 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            174.625,
+            155.575
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                38.89375
+              ],
+              "end": [
+                174.625,
+                38.89375
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    38.89375
+                  ],
+                  "to": [
+                    174.625,
+                    38.89375
+                  ]
+                }
+              ],
+              "lengthMm": 174.625,
+              "d": "M 0 38.89375 H 174.625"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                116.68124999999999
+              ],
+              "end": [
+                174.625,
+                116.68124999999999
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    116.68124999999999
+                  ],
+                  "to": [
+                    174.625,
+                    116.68124999999999
+                  ]
+                }
+              ],
+              "lengthMm": 174.625,
+              "d": "M 0 116.68124999999999 H 174.625"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                77.7875
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    116.68124999999999
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                174.625,
+                77.7875
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    174.625,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    174.625,
+                    116.68124999999999
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 174.625
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          174.625,
+          155.575
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    },
+    {
+      "id": "vip-viptrak:HT1",
+      "revision": 1,
+      "name": "Crossover · 13¾ in",
+      "manufacturerSku": "HT.1",
+      "category": "Special track",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/HT1.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 349.25,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575,
+          "laneRoutes": [
+            [
+              [
+                0,
+                38.89375
+              ],
+              [
+                1,
+                116.68124999999999
+              ]
+            ],
+            [
+              [
+                0,
+                116.68124999999999
+              ],
+              [
+                1,
+                38.89375
+              ]
+            ]
+          ]
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 349.25 V 155.575 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            349.25,
+            155.575
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                38.89375
+              ],
+              "end": [
+                349.25,
+                116.68125
+              ],
+              "segments": [
+                {
+                  "type": "polyline",
+                  "samplingTargetMm": 0.02,
+                  "points": [
+                    [
+                      0,
+                      38.89375
+                    ],
+                    [
+                      10.914063,
+                      38.91639
+                    ],
+                    [
+                      16.371094,
+                      38.968341
+                    ],
+                    [
+                      21.828125,
+                      39.066302
+                    ],
+                    [
+                      27.285156,
+                      39.222561
+                    ],
+                    [
+                      32.742188,
+                      39.447946
+                    ],
+                    [
+                      38.199219,
+                      39.751876
+                    ],
+                    [
+                      43.65625,
+                      40.142414
+                    ],
+                    [
+                      49.113281,
+                      40.62632
+                    ],
+                    [
+                      54.570313,
+                      41.2091
+                    ],
+                    [
+                      60.027344,
+                      41.895063
+                    ],
+                    [
+                      65.484375,
+                      42.687368
+                    ],
+                    [
+                      70.941406,
+                      43.588081
+                    ],
+                    [
+                      76.398438,
+                      44.598222
+                    ],
+                    [
+                      81.855469,
+                      45.717821
+                    ],
+                    [
+                      87.3125,
+                      46.945972
+                    ],
+                    [
+                      92.769531,
+                      48.280877
+                    ],
+                    [
+                      98.226563,
+                      49.719909
+                    ],
+                    [
+                      103.683594,
+                      51.259653
+                    ],
+                    [
+                      109.140625,
+                      52.895969
+                    ],
+                    [
+                      114.597656,
+                      54.624035
+                    ],
+                    [
+                      120.054688,
+                      56.438405
+                    ],
+                    [
+                      125.511719,
+                      58.333059
+                    ],
+                    [
+                      130.96875,
+                      60.301455
+                    ],
+                    [
+                      136.425781,
+                      62.336582
+                    ],
+                    [
+                      141.882813,
+                      64.431011
+                    ],
+                    [
+                      147.339844,
+                      66.576948
+                    ],
+                    [
+                      152.796875,
+                      68.766288
+                    ],
+                    [
+                      163.710938,
+                      73.241494
+                    ],
+                    [
+                      174.625,
+                      77.7875
+                    ],
+                    [
+                      185.539063,
+                      82.333506
+                    ],
+                    [
+                      196.453125,
+                      86.808712
+                    ],
+                    [
+                      201.910156,
+                      88.998052
+                    ],
+                    [
+                      207.367188,
+                      91.143989
+                    ],
+                    [
+                      212.824219,
+                      93.238418
+                    ],
+                    [
+                      218.28125,
+                      95.273545
+                    ],
+                    [
+                      223.738281,
+                      97.241941
+                    ],
+                    [
+                      229.195313,
+                      99.136595
+                    ],
+                    [
+                      234.652344,
+                      100.950965
+                    ],
+                    [
+                      240.109375,
+                      102.679031
+                    ],
+                    [
+                      245.566406,
+                      104.315347
+                    ],
+                    [
+                      251.023438,
+                      105.855091
+                    ],
+                    [
+                      256.480469,
+                      107.294123
+                    ],
+                    [
+                      261.9375,
+                      108.629028
+                    ],
+                    [
+                      267.394531,
+                      109.857179
+                    ],
+                    [
+                      272.851563,
+                      110.976778
+                    ],
+                    [
+                      278.308594,
+                      111.986919
+                    ],
+                    [
+                      283.765625,
+                      112.887632
+                    ],
+                    [
+                      289.222656,
+                      113.679937
+                    ],
+                    [
+                      294.679688,
+                      114.3659
+                    ],
+                    [
+                      300.136719,
+                      114.94868
+                    ],
+                    [
+                      305.59375,
+                      115.432586
+                    ],
+                    [
+                      311.050781,
+                      115.823124
+                    ],
+                    [
+                      316.507813,
+                      116.127054
+                    ],
+                    [
+                      321.964844,
+                      116.352439
+                    ],
+                    [
+                      327.421875,
+                      116.508698
+                    ],
+                    [
+                      332.878906,
+                      116.606659
+                    ],
+                    [
+                      338.335938,
+                      116.65861
+                    ],
+                    [
+                      349.25,
+                      116.68125
+                    ]
+                  ],
+                  "distancesMm": [
+                    0,
+                    10.914086482045533,
+                    16.37136476351167,
+                    21.82927495812664,
+                    27.28854269382545,
+                    32.75022710866021,
+                    38.21571526433863,
+                    43.68670304209915,
+                    49.16514737893392,
+                    54.65320994940667,
+                    60.153185637746574,
+                    65.66743395895827,
+                    71.19829928396213,
+                    76.74803649295725,
+                    82.31873566413515,
+                    87.91226247767256,
+                    93.53019436529686,
+                    99.17377579432294,
+                    104.84387270006422,
+                    110.54095242452105,
+                    116.26505929243652,
+                    122.01581026478127,
+                    127.79239239565044,
+                    133.59357935590063,
+                    139.41774704245378,
+                    145.26290153870664,
+                    151.12670857363966,
+                    157.00653824554013,
+                    168.80247991674236,
+                    180.62546261536286,
+                    192.44844623710594,
+                    204.24438698306938,
+                    210.12421665496984,
+                    215.98802462053223,
+                    221.83317818318582,
+                    227.65734586973898,
+                    233.45853282998917,
+                    239.23511590553997,
+                    244.9858659289596,
+                    250.7099727968751,
+                    256.40705252133193,
+                    262.0771503894961,
+                    267.7207308515774,
+                    273.3386627392017,
+                    278.9321895527391,
+                    284.5028897035124,
+                    290.05262592921196,
+                    295.5834912542158,
+                    301.09773957542745,
+                    306.5977162559592,
+                    312.0857778320862,
+                    317.56422216892094,
+                    323.03520994668145,
+                    328.5006991008125,
+                    333.96238251649913,
+                    339.42165025219794,
+                    344.8795604468129,
+                    350.3368397282337,
+                    361.2509252102814
+                  ],
+                  "headingsDeg": [
+                    0,
+                    0.3508611900395798,
+                    0.7641415579451641,
+                    1.3141462747481083,
+                    1.985032457650173,
+                    2.761337242202464,
+                    3.627957729806942,
+                    4.570155800946025,
+                    5.573587964530091,
+                    6.624357211796997,
+                    7.709081520424528,
+                    8.814972208095119,
+                    9.929914752044303,
+                    11.042544914090886,
+                    12.142313919213606,
+                    13.219537851890777,
+                    14.265428143333864,
+                    15.272101803335552,
+                    16.232571706332873,
+                    17.140718624521863,
+                    17.991247724111044,
+                    18.779632877237187,
+                    19.502052415544057,
+                    20.15531992102656,
+                    20.73681339295684,
+                    21.244405727564473,
+                    21.67639897321138,
+                    22.03146433759773,
+                    22.507034125464436,
+                    22.666080529477842,
+                    22.507034125464436,
+                    22.03146433759773,
+                    21.67639897321138,
+                    21.244405727564473,
+                    20.73681339295684,
+                    20.15531992102656,
+                    19.502052415544057,
+                    18.779632877237187,
+                    17.991247724111044,
+                    17.140718624521863,
+                    16.232571706332873,
+                    15.272101803335552,
+                    14.265428143333864,
+                    13.219537851890777,
+                    12.142313919213606,
+                    11.042544914090886,
+                    9.929914752044303,
+                    8.814972208095119,
+                    7.709081520424528,
+                    6.624357211796997,
+                    5.573587964530091,
+                    4.570155800946025,
+                    3.627957729806942,
+                    2.761337242202464,
+                    1.985032457650173,
+                    1.3141462747481083,
+                    0.7641415579451641,
+                    0.3508611900395798,
+                    0
+                  ],
+                  "curvaturesPerMm": [
+                    0,
+                    0.0010859174687329423,
+                    0.0015488577060912636,
+                    0.0019602201476063602,
+                    0.0023210366939648585,
+                    0.0026321898422895233,
+                    0.0028945268100627965,
+                    0.0031089838728634,
+                    0.00327670290140348,
+                    0.0033991262234158606,
+                    0.0034780602081614215,
+                    0.0035157024318085628,
+                    0.0035146317187942956,
+                    0.003477764388746967,
+                    0.003408283258269772,
+                    0.003309548032792601,
+                    0.003184996536672887,
+                    0.003038045838117579,
+                    0.0028720009748145776,
+                    0.002689977029128185,
+                    0.0024948381151503906,
+                    0.002289154752807234,
+                    0.0020751793522643305,
+                    0.0018548382421651889,
+                    0.0016297378761456923,
+                    0.0014011824982370223,
+                    0.0011702005500347408,
+                    0.0009375773550432962,
+                    0.000469556922316172,
+                    0,
+                    -0.000469556922316172,
+                    -0.0009375773550432962,
+                    -0.0011702005500347408,
+                    -0.0014011824982370223,
+                    -0.0016297378761456923,
+                    -0.0018548382421651889,
+                    -0.0020751793522643305,
+                    -0.002289154752807234,
+                    -0.0024948381151503906,
+                    -0.002689977029128185,
+                    -0.0028720009748145776,
+                    -0.003038045838117579,
+                    -0.003184996536672887,
+                    -0.003309548032792601,
+                    -0.003408283258269772,
+                    -0.003477764388746967,
+                    -0.0035146317187942956,
+                    -0.0035157024318085628,
+                    -0.0034780602081614215,
+                    -0.0033991262234158606,
+                    -0.00327670290140348,
+                    -0.0031089838728634,
+                    -0.0028945268100627965,
+                    -0.0026321898422895233,
+                    -0.0023210366939648585,
+                    -0.0019602201476063602,
+                    -0.0015488577060912636,
+                    -0.0010859174687329423,
+                    0
+                  ],
+                  "referenceFractions": [
+                    0,
+                    0.03125,
+                    0.046875,
+                    0.0625,
+                    0.078125,
+                    0.09375,
+                    0.109375,
+                    0.125,
+                    0.140625,
+                    0.15625,
+                    0.171875,
+                    0.1875,
+                    0.203125,
+                    0.21875,
+                    0.234375,
+                    0.25,
+                    0.265625,
+                    0.28125,
+                    0.296875,
+                    0.3125,
+                    0.328125,
+                    0.34375,
+                    0.359375,
+                    0.375,
+                    0.390625,
+                    0.40625,
+                    0.421875,
+                    0.4375,
+                    0.46875,
+                    0.5,
+                    0.53125,
+                    0.5625,
+                    0.578125,
+                    0.59375,
+                    0.609375,
+                    0.625,
+                    0.640625,
+                    0.65625,
+                    0.671875,
+                    0.6875,
+                    0.703125,
+                    0.71875,
+                    0.734375,
+                    0.75,
+                    0.765625,
+                    0.78125,
+                    0.796875,
+                    0.8125,
+                    0.828125,
+                    0.84375,
+                    0.859375,
+                    0.875,
+                    0.890625,
+                    0.90625,
+                    0.921875,
+                    0.9375,
+                    0.953125,
+                    0.96875,
+                    1
+                  ],
+                  "lengthMm": 361.2509252102814
+                }
+              ],
+              "lengthMm": 361.2509252102814,
+              "d": "M 0 38.8937 L 10.9141 38.9164 L 16.3711 38.9683 L 21.8281 39.0663 L 27.2852 39.2226 L 32.7422 39.4479 L 38.1992 39.7519 L 43.6563 40.1424 L 49.1133 40.6263 L 54.5703 41.2091 L 60.0273 41.8951 L 65.4844 42.6874 L 70.9414 43.5881 L 76.3984 44.5982 L 81.8555 45.7178 L 87.3125 46.946 L 92.7695 48.2809 L 98.2266 49.7199 L 103.6836 51.2597 L 109.1406 52.896 L 114.5977 54.624 L 120.0547 56.4384 L 125.5117 58.3331 L 130.9688 60.3015 L 136.4258 62.3366 L 141.8828 64.431 L 147.3398 66.5769 L 152.7969 68.7663 L 163.7109 73.2415 L 174.625 77.7875 L 185.5391 82.3335 L 196.4531 86.8087 L 201.9102 88.9981 L 207.3672 91.144 L 212.8242 93.2384 L 218.2813 95.2735 L 223.7383 97.2419 L 229.1953 99.1366 L 234.6523 100.951 L 240.1094 102.679 L 245.5664 104.3153 L 251.0234 105.8551 L 256.4805 107.2941 L 261.9375 108.629 L 267.3945 109.8572 L 272.8516 110.9768 L 278.3086 111.9869 L 283.7656 112.8876 L 289.2227 113.6799 L 294.6797 114.3659 L 300.1367 114.9487 L 305.5938 115.4326 L 311.0508 115.8231 L 316.5078 116.1271 L 321.9648 116.3524 L 327.4219 116.5087 L 332.8789 116.6067 L 338.3359 116.6586 L 349.25 116.6813"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                116.68125
+              ],
+              "end": [
+                349.25,
+                38.89375
+              ],
+              "segments": [
+                {
+                  "type": "polyline",
+                  "samplingTargetMm": 0.02,
+                  "points": [
+                    [
+                      0,
+                      116.68125
+                    ],
+                    [
+                      10.914063,
+                      116.65861
+                    ],
+                    [
+                      16.371094,
+                      116.606659
+                    ],
+                    [
+                      21.828125,
+                      116.508698
+                    ],
+                    [
+                      27.285156,
+                      116.352439
+                    ],
+                    [
+                      32.742188,
+                      116.127054
+                    ],
+                    [
+                      38.199219,
+                      115.823124
+                    ],
+                    [
+                      43.65625,
+                      115.432586
+                    ],
+                    [
+                      49.113281,
+                      114.94868
+                    ],
+                    [
+                      54.570313,
+                      114.3659
+                    ],
+                    [
+                      60.027344,
+                      113.679937
+                    ],
+                    [
+                      65.484375,
+                      112.887632
+                    ],
+                    [
+                      70.941406,
+                      111.986919
+                    ],
+                    [
+                      76.398438,
+                      110.976778
+                    ],
+                    [
+                      81.855469,
+                      109.857179
+                    ],
+                    [
+                      87.3125,
+                      108.629028
+                    ],
+                    [
+                      92.769531,
+                      107.294123
+                    ],
+                    [
+                      98.226563,
+                      105.855091
+                    ],
+                    [
+                      103.683594,
+                      104.315347
+                    ],
+                    [
+                      109.140625,
+                      102.679031
+                    ],
+                    [
+                      114.597656,
+                      100.950965
+                    ],
+                    [
+                      120.054688,
+                      99.136595
+                    ],
+                    [
+                      125.511719,
+                      97.241941
+                    ],
+                    [
+                      130.96875,
+                      95.273545
+                    ],
+                    [
+                      136.425781,
+                      93.238418
+                    ],
+                    [
+                      141.882813,
+                      91.143989
+                    ],
+                    [
+                      147.339844,
+                      88.998052
+                    ],
+                    [
+                      152.796875,
+                      86.808712
+                    ],
+                    [
+                      163.710938,
+                      82.333506
+                    ],
+                    [
+                      174.625,
+                      77.7875
+                    ],
+                    [
+                      185.539063,
+                      73.241494
+                    ],
+                    [
+                      196.453125,
+                      68.766288
+                    ],
+                    [
+                      201.910156,
+                      66.576948
+                    ],
+                    [
+                      207.367188,
+                      64.431011
+                    ],
+                    [
+                      212.824219,
+                      62.336582
+                    ],
+                    [
+                      218.28125,
+                      60.301455
+                    ],
+                    [
+                      223.738281,
+                      58.333059
+                    ],
+                    [
+                      229.195313,
+                      56.438405
+                    ],
+                    [
+                      234.652344,
+                      54.624035
+                    ],
+                    [
+                      240.109375,
+                      52.895969
+                    ],
+                    [
+                      245.566406,
+                      51.259653
+                    ],
+                    [
+                      251.023438,
+                      49.719909
+                    ],
+                    [
+                      256.480469,
+                      48.280877
+                    ],
+                    [
+                      261.9375,
+                      46.945972
+                    ],
+                    [
+                      267.394531,
+                      45.717821
+                    ],
+                    [
+                      272.851563,
+                      44.598222
+                    ],
+                    [
+                      278.308594,
+                      43.588081
+                    ],
+                    [
+                      283.765625,
+                      42.687368
+                    ],
+                    [
+                      289.222656,
+                      41.895063
+                    ],
+                    [
+                      294.679688,
+                      41.2091
+                    ],
+                    [
+                      300.136719,
+                      40.62632
+                    ],
+                    [
+                      305.59375,
+                      40.142414
+                    ],
+                    [
+                      311.050781,
+                      39.751876
+                    ],
+                    [
+                      316.507813,
+                      39.447946
+                    ],
+                    [
+                      321.964844,
+                      39.222561
+                    ],
+                    [
+                      327.421875,
+                      39.066302
+                    ],
+                    [
+                      332.878906,
+                      38.968341
+                    ],
+                    [
+                      338.335938,
+                      38.91639
+                    ],
+                    [
+                      349.25,
+                      38.89375
+                    ]
+                  ],
+                  "distancesMm": [
+                    0,
+                    10.914086482045533,
+                    16.37136476351167,
+                    21.82927495812664,
+                    27.28854269382545,
+                    32.75022710866021,
+                    38.21571526433863,
+                    43.68670304209915,
+                    49.16514737893392,
+                    54.65320994940667,
+                    60.153185637746574,
+                    65.66743395895827,
+                    71.19829928396213,
+                    76.74803649295725,
+                    82.31873566413515,
+                    87.91226247767256,
+                    93.53019436529686,
+                    99.17377579432294,
+                    104.84387270006422,
+                    110.54095242452105,
+                    116.26505929243652,
+                    122.01581026478125,
+                    127.79239239565042,
+                    133.59357935590063,
+                    139.41774704245378,
+                    145.26290153870664,
+                    151.12670857363966,
+                    157.00653824554013,
+                    168.80247991674236,
+                    180.62546261536286,
+                    192.44844623710594,
+                    204.24438698306938,
+                    210.12421665496984,
+                    215.98802462053223,
+                    221.83317818318582,
+                    227.65734586973898,
+                    233.45853282998917,
+                    239.23511590553997,
+                    244.9858659289596,
+                    250.7099727968751,
+                    256.40705252133193,
+                    262.0771503894961,
+                    267.7207308515774,
+                    273.33866273920165,
+                    278.93218955273903,
+                    284.5028897035123,
+                    290.0526259292119,
+                    295.58349125421574,
+                    301.0977395754274,
+                    306.59771625595914,
+                    312.08577783208614,
+                    317.5642221689209,
+                    323.0352099466814,
+                    328.5006991008124,
+                    333.9623825164991,
+                    339.4216502521979,
+                    344.87956044681283,
+                    350.33683972823366,
+                    361.25092521028137
+                  ],
+                  "headingsDeg": [
+                    0,
+                    -0.3508611900395798,
+                    -0.7641415579451641,
+                    -1.3141462747481083,
+                    -1.985032457650173,
+                    -2.761337242202464,
+                    -3.627957729806942,
+                    -4.570155800946025,
+                    -5.573587964530091,
+                    -6.624357211796997,
+                    -7.709081520424528,
+                    -8.814972208095119,
+                    -9.929914752044303,
+                    -11.042544914090886,
+                    -12.142313919213606,
+                    -13.219537851890777,
+                    -14.265428143333864,
+                    -15.272101803335552,
+                    -16.232571706332873,
+                    -17.140718624521863,
+                    -17.991247724111044,
+                    -18.779632877237187,
+                    -19.502052415544057,
+                    -20.15531992102656,
+                    -20.73681339295684,
+                    -21.244405727564473,
+                    -21.67639897321138,
+                    -22.03146433759773,
+                    -22.507034125464436,
+                    -22.666080529477842,
+                    -22.507034125464436,
+                    -22.03146433759773,
+                    -21.67639897321138,
+                    -21.244405727564473,
+                    -20.73681339295684,
+                    -20.15531992102656,
+                    -19.502052415544057,
+                    -18.779632877237187,
+                    -17.991247724111044,
+                    -17.140718624521863,
+                    -16.232571706332873,
+                    -15.272101803335552,
+                    -14.265428143333864,
+                    -13.219537851890777,
+                    -12.142313919213606,
+                    -11.042544914090886,
+                    -9.929914752044303,
+                    -8.814972208095119,
+                    -7.709081520424528,
+                    -6.624357211796997,
+                    -5.573587964530091,
+                    -4.570155800946025,
+                    -3.627957729806942,
+                    -2.761337242202464,
+                    -1.985032457650173,
+                    -1.3141462747481083,
+                    -0.7641415579451641,
+                    -0.3508611900395798,
+                    0
+                  ],
+                  "curvaturesPerMm": [
+                    0,
+                    -0.0010859174687329423,
+                    -0.0015488577060912636,
+                    -0.0019602201476063602,
+                    -0.0023210366939648585,
+                    -0.0026321898422895233,
+                    -0.0028945268100627965,
+                    -0.0031089838728634,
+                    -0.00327670290140348,
+                    -0.0033991262234158606,
+                    -0.0034780602081614215,
+                    -0.0035157024318085628,
+                    -0.0035146317187942956,
+                    -0.003477764388746967,
+                    -0.003408283258269772,
+                    -0.003309548032792601,
+                    -0.003184996536672887,
+                    -0.003038045838117579,
+                    -0.0028720009748145776,
+                    -0.002689977029128185,
+                    -0.0024948381151503906,
+                    -0.002289154752807234,
+                    -0.0020751793522643305,
+                    -0.0018548382421651889,
+                    -0.0016297378761456923,
+                    -0.0014011824982370223,
+                    -0.0011702005500347408,
+                    -0.0009375773550432962,
+                    -0.000469556922316172,
+                    0,
+                    0.000469556922316172,
+                    0.0009375773550432962,
+                    0.0011702005500347408,
+                    0.0014011824982370223,
+                    0.0016297378761456923,
+                    0.0018548382421651889,
+                    0.0020751793522643305,
+                    0.002289154752807234,
+                    0.0024948381151503906,
+                    0.002689977029128185,
+                    0.0028720009748145776,
+                    0.003038045838117579,
+                    0.003184996536672887,
+                    0.003309548032792601,
+                    0.003408283258269772,
+                    0.003477764388746967,
+                    0.0035146317187942956,
+                    0.0035157024318085628,
+                    0.0034780602081614215,
+                    0.0033991262234158606,
+                    0.00327670290140348,
+                    0.0031089838728634,
+                    0.0028945268100627965,
+                    0.0026321898422895233,
+                    0.0023210366939648585,
+                    0.0019602201476063602,
+                    0.0015488577060912636,
+                    0.0010859174687329423,
+                    0
+                  ],
+                  "referenceFractions": [
+                    0,
+                    0.03125,
+                    0.046875,
+                    0.0625,
+                    0.078125,
+                    0.09375,
+                    0.109375,
+                    0.125,
+                    0.140625,
+                    0.15625,
+                    0.171875,
+                    0.1875,
+                    0.203125,
+                    0.21875,
+                    0.234375,
+                    0.25,
+                    0.265625,
+                    0.28125,
+                    0.296875,
+                    0.3125,
+                    0.328125,
+                    0.34375,
+                    0.359375,
+                    0.375,
+                    0.390625,
+                    0.40625,
+                    0.421875,
+                    0.4375,
+                    0.46875,
+                    0.5,
+                    0.53125,
+                    0.5625,
+                    0.578125,
+                    0.59375,
+                    0.609375,
+                    0.625,
+                    0.640625,
+                    0.65625,
+                    0.671875,
+                    0.6875,
+                    0.703125,
+                    0.71875,
+                    0.734375,
+                    0.75,
+                    0.765625,
+                    0.78125,
+                    0.796875,
+                    0.8125,
+                    0.828125,
+                    0.84375,
+                    0.859375,
+                    0.875,
+                    0.890625,
+                    0.90625,
+                    0.921875,
+                    0.9375,
+                    0.953125,
+                    0.96875,
+                    1
+                  ],
+                  "lengthMm": 361.25092521028137
+                }
+              ],
+              "lengthMm": 361.25092521028137,
+              "d": "M 0 116.6813 L 10.9141 116.6586 L 16.3711 116.6067 L 21.8281 116.5087 L 27.2852 116.3524 L 32.7422 116.1271 L 38.1992 115.8231 L 43.6563 115.4326 L 49.1133 114.9487 L 54.5703 114.3659 L 60.0273 113.6799 L 65.4844 112.8876 L 70.9414 111.9869 L 76.3984 110.9768 L 81.8555 109.8572 L 87.3125 108.629 L 92.7695 107.2941 L 98.2266 105.8551 L 103.6836 104.3153 L 109.1406 102.679 L 114.5977 100.951 L 120.0547 99.1366 L 125.5117 97.2419 L 130.9688 95.2735 L 136.4258 93.2384 L 141.8828 91.144 L 147.3398 88.9981 L 152.7969 86.8087 L 163.7109 82.3335 L 174.625 77.7875 L 185.5391 73.2415 L 196.4531 68.7663 L 201.9102 66.5769 L 207.3672 64.431 L 212.8242 62.3366 L 218.2813 60.3015 L 223.7383 58.3331 L 229.1953 56.4384 L 234.6523 54.624 L 240.1094 52.896 L 245.5664 51.2597 L 251.0234 49.7199 L 256.4805 48.2809 L 261.9375 46.946 L 267.3945 45.7178 L 272.8516 44.5982 L 278.3086 43.5881 L 283.7656 42.6874 L 289.2227 41.8951 L 294.6797 41.2091 L 300.1367 40.6263 L 305.5938 40.1424 L 311.0508 39.7519 L 316.5078 39.4479 L 321.9648 39.2226 L 327.4219 39.0663 L 332.8789 38.9683 L 338.3359 38.9164 L 349.25 38.8937"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                77.7875
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    116.68125
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                349.25,
+                77.7875
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    349.25,
+                    116.68125
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    349.25,
+                    38.89375
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 349.25
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          349.25,
+          155.575
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    },
+    {
+      "id": "vip-viptrak:HT3",
+      "revision": 1,
+      "name": "Chicane taper · 6⅞ in",
+      "manufacturerSku": "HT.3",
+      "category": "Special track",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/HT3.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 174.625,
+          "laneCount": 2,
+          "laneSpacingMm": 77.7875,
+          "widthMm": 155.575,
+          "laneRoutes": [
+            [
+              [
+                0,
+                38.89375
+              ],
+              [
+                1,
+                57.787499999999994
+              ]
+            ],
+            [
+              [
+                0,
+                116.68124999999999
+              ],
+              [
+                1,
+                97.7875
+              ]
+            ]
+          ]
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 174.625 V 155.575 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            174.625,
+            155.575
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                38.89375
+              ],
+              "end": [
+                174.625,
+                57.7875
+              ],
+              "segments": [
+                {
+                  "type": "polyline",
+                  "samplingTargetMm": 0.02,
+                  "points": [
+                    [
+                      0,
+                      38.89375
+                    ],
+                    [
+                      10.914063,
+                      38.935661
+                    ],
+                    [
+                      16.371094,
+                      39.028358
+                    ],
+                    [
+                      21.828125,
+                      39.197037
+                    ],
+                    [
+                      27.285156,
+                      39.456124
+                    ],
+                    [
+                      32.742188,
+                      39.815179
+                    ],
+                    [
+                      38.199219,
+                      40.279305
+                    ],
+                    [
+                      43.65625,
+                      40.849548
+                    ],
+                    [
+                      49.113281,
+                      41.523308
+                    ],
+                    [
+                      54.570313,
+                      42.294739
+                    ],
+                    [
+                      60.027344,
+                      43.155159
+                    ],
+                    [
+                      65.484375,
+                      44.093452
+                    ],
+                    [
+                      70.941406,
+                      45.096477
+                    ],
+                    [
+                      76.398438,
+                      46.149469
+                    ],
+                    [
+                      87.3125,
+                      48.340625
+                    ],
+                    [
+                      98.226563,
+                      50.531781
+                    ],
+                    [
+                      103.683594,
+                      51.584773
+                    ],
+                    [
+                      109.140625,
+                      52.587798
+                    ],
+                    [
+                      114.597656,
+                      53.526091
+                    ],
+                    [
+                      120.054688,
+                      54.386511
+                    ],
+                    [
+                      125.511719,
+                      55.157942
+                    ],
+                    [
+                      130.96875,
+                      55.831702
+                    ],
+                    [
+                      136.425781,
+                      56.401945
+                    ],
+                    [
+                      141.882813,
+                      56.866071
+                    ],
+                    [
+                      147.339844,
+                      57.225126
+                    ],
+                    [
+                      152.796875,
+                      57.484213
+                    ],
+                    [
+                      158.253906,
+                      57.652892
+                    ],
+                    [
+                      163.710938,
+                      57.745589
+                    ],
+                    [
+                      174.625,
+                      57.7875
+                    ]
+                  ],
+                  "distancesMm": [
+                    0,
+                    10.9141434707397,
+                    16.371961722456223,
+                    21.831599067555437,
+                    27.294777026265002,
+                    32.76360859635829,
+                    38.24034122437995,
+                    43.72708565199912,
+                    49.22555269950982,
+                    54.736841481345245,
+                    60.26128805194044,
+                    65.79839750442646,
+                    71.34684291603375,
+                    76.90453941738105,
+                    88.03638176068523,
+                    99.16822508442569,
+                    104.72592060388561,
+                    110.2743660154929,
+                    115.81147546797892,
+                    121.33592302637098,
+                    126.84721081805107,
+                    132.34567786556175,
+                    137.8324222931809,
+                    143.30915591760524,
+                    148.77798648985612,
+                    154.24116444856568,
+                    159.7008017936649,
+                    165.1586210452372,
+                    176.07276351598426
+                  ],
+                  "headingsDeg": [
+                    0,
+                    0.6384696288480175,
+                    1.3421923922197507,
+                    2.2236868785909105,
+                    3.2289635428007752,
+                    4.308096187715589,
+                    5.415466120210474,
+                    6.51003960681915,
+                    7.555595995916292,
+                    8.520846376156673,
+                    9.379415903341865,
+                    10.109696190481973,
+                    10.694599982111557,
+                    11.121265286230399,
+                    11.467835477544396,
+                    11.121265286230399,
+                    10.694599982111557,
+                    10.109696190481973,
+                    9.379415903341865,
+                    8.520846376156673,
+                    7.555595995916292,
+                    6.51003960681915,
+                    5.415466120210474,
+                    4.308096187715589,
+                    3.2289635428007752,
+                    2.2236868785909105,
+                    1.3421923922197507,
+                    0.6384696288480175,
+                    0
+                  ],
+                  "curvaturesPerMm": [
+                    0,
+                    0.0019056144124278067,
+                    0.002564139936792999,
+                    0.003042666930766441,
+                    0.003353459096917461,
+                    0.0035097385465310137,
+                    0.0035260526351159364,
+                    0.003418217275004934,
+                    0.0032029020553456865,
+                    0.00289700608561586,
+                    0.00251699640040671,
+                    0.0020783560314035004,
+                    0.0015952372731685136,
+                    0.0010803584310278874,
+                    0,
+                    -0.0010803584310278874,
+                    -0.0015952372731685136,
+                    -0.0020783560314035004,
+                    -0.00251699640040671,
+                    -0.00289700608561586,
+                    -0.0032029020553456865,
+                    -0.003418217275004934,
+                    -0.0035260526351159364,
+                    -0.0035097385465310137,
+                    -0.003353459096917461,
+                    -0.003042666930766441,
+                    -0.002564139936792999,
+                    -0.0019056144124278067,
+                    0
+                  ],
+                  "referenceFractions": [
+                    0,
+                    0.0625,
+                    0.09375,
+                    0.125,
+                    0.15625,
+                    0.1875,
+                    0.21875,
+                    0.25,
+                    0.28125,
+                    0.3125,
+                    0.34375,
+                    0.375,
+                    0.40625,
+                    0.4375,
+                    0.5,
+                    0.5625,
+                    0.59375,
+                    0.625,
+                    0.65625,
+                    0.6875,
+                    0.71875,
+                    0.75,
+                    0.78125,
+                    0.8125,
+                    0.84375,
+                    0.875,
+                    0.90625,
+                    0.9375,
+                    1
+                  ],
+                  "lengthMm": 176.07276351598426
+                }
+              ],
+              "lengthMm": 176.07276351598426,
+              "d": "M 0 38.8937 L 10.9141 38.9357 L 16.3711 39.0284 L 21.8281 39.197 L 27.2852 39.4561 L 32.7422 39.8152 L 38.1992 40.2793 L 43.6563 40.8495 L 49.1133 41.5233 L 54.5703 42.2947 L 60.0273 43.1552 L 65.4844 44.0935 L 70.9414 45.0965 L 76.3984 46.1495 L 87.3125 48.3406 L 98.2266 50.5318 L 103.6836 51.5848 L 109.1406 52.5878 L 114.5977 53.5261 L 120.0547 54.3865 L 125.5117 55.1579 L 130.9688 55.8317 L 136.4258 56.4019 L 141.8828 56.8661 L 147.3398 57.2251 L 152.7969 57.4842 L 158.2539 57.6529 L 163.7109 57.7456 L 174.625 57.7875"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                116.68125
+              ],
+              "end": [
+                174.625,
+                97.7875
+              ],
+              "segments": [
+                {
+                  "type": "polyline",
+                  "samplingTargetMm": 0.02,
+                  "points": [
+                    [
+                      0,
+                      116.68125
+                    ],
+                    [
+                      10.914063,
+                      116.639339
+                    ],
+                    [
+                      16.371094,
+                      116.546642
+                    ],
+                    [
+                      21.828125,
+                      116.377963
+                    ],
+                    [
+                      27.285156,
+                      116.118876
+                    ],
+                    [
+                      32.742188,
+                      115.759821
+                    ],
+                    [
+                      38.199219,
+                      115.295695
+                    ],
+                    [
+                      43.65625,
+                      114.725452
+                    ],
+                    [
+                      49.113281,
+                      114.051692
+                    ],
+                    [
+                      54.570313,
+                      113.280261
+                    ],
+                    [
+                      60.027344,
+                      112.419841
+                    ],
+                    [
+                      65.484375,
+                      111.481548
+                    ],
+                    [
+                      70.941406,
+                      110.478523
+                    ],
+                    [
+                      76.398438,
+                      109.425531
+                    ],
+                    [
+                      87.3125,
+                      107.234375
+                    ],
+                    [
+                      98.226563,
+                      105.043219
+                    ],
+                    [
+                      103.683594,
+                      103.990227
+                    ],
+                    [
+                      109.140625,
+                      102.987202
+                    ],
+                    [
+                      114.597656,
+                      102.048909
+                    ],
+                    [
+                      120.054688,
+                      101.188489
+                    ],
+                    [
+                      125.511719,
+                      100.417058
+                    ],
+                    [
+                      130.96875,
+                      99.743298
+                    ],
+                    [
+                      136.425781,
+                      99.173055
+                    ],
+                    [
+                      141.882813,
+                      98.708929
+                    ],
+                    [
+                      147.339844,
+                      98.349874
+                    ],
+                    [
+                      152.796875,
+                      98.090787
+                    ],
+                    [
+                      158.253906,
+                      97.922108
+                    ],
+                    [
+                      163.710938,
+                      97.829411
+                    ],
+                    [
+                      174.625,
+                      97.7875
+                    ]
+                  ],
+                  "distancesMm": [
+                    0,
+                    10.9141434707397,
+                    16.371961722456223,
+                    21.831599067555437,
+                    27.294777026265002,
+                    32.76360859635829,
+                    38.24034122437995,
+                    43.72708565199912,
+                    49.22555269950982,
+                    54.736841481345245,
+                    60.26128805194044,
+                    65.79839750442646,
+                    71.34684291603375,
+                    76.90453941738105,
+                    88.03638176068523,
+                    99.16822508442569,
+                    104.72592060388561,
+                    110.2743660154929,
+                    115.81147546797892,
+                    121.33592302637098,
+                    126.84721081805107,
+                    132.34567786556175,
+                    137.8324222931809,
+                    143.30915591760524,
+                    148.77798648985612,
+                    154.24116444856568,
+                    159.7008017936649,
+                    165.1586210452372,
+                    176.07276351598426
+                  ],
+                  "headingsDeg": [
+                    0,
+                    -0.6384696288480175,
+                    -1.3421923922197507,
+                    -2.2236868785909105,
+                    -3.2289635428007752,
+                    -4.308096187715589,
+                    -5.415466120210474,
+                    -6.51003960681915,
+                    -7.555595995916292,
+                    -8.520846376156673,
+                    -9.379415903341865,
+                    -10.109696190481973,
+                    -10.694599982111557,
+                    -11.121265286230399,
+                    -11.467835477544396,
+                    -11.121265286230399,
+                    -10.694599982111557,
+                    -10.109696190481973,
+                    -9.379415903341865,
+                    -8.520846376156673,
+                    -7.555595995916292,
+                    -6.51003960681915,
+                    -5.415466120210474,
+                    -4.308096187715589,
+                    -3.2289635428007752,
+                    -2.2236868785909105,
+                    -1.3421923922197507,
+                    -0.6384696288480175,
+                    0
+                  ],
+                  "curvaturesPerMm": [
+                    0,
+                    -0.0019056144124278067,
+                    -0.002564139936792999,
+                    -0.003042666930766441,
+                    -0.003353459096917461,
+                    -0.0035097385465310137,
+                    -0.0035260526351159364,
+                    -0.003418217275004934,
+                    -0.0032029020553456865,
+                    -0.00289700608561586,
+                    -0.00251699640040671,
+                    -0.0020783560314035004,
+                    -0.0015952372731685136,
+                    -0.0010803584310278874,
+                    0,
+                    0.0010803584310278874,
+                    0.0015952372731685136,
+                    0.0020783560314035004,
+                    0.00251699640040671,
+                    0.00289700608561586,
+                    0.0032029020553456865,
+                    0.003418217275004934,
+                    0.0035260526351159364,
+                    0.0035097385465310137,
+                    0.003353459096917461,
+                    0.003042666930766441,
+                    0.002564139936792999,
+                    0.0019056144124278067,
+                    0
+                  ],
+                  "referenceFractions": [
+                    0,
+                    0.0625,
+                    0.09375,
+                    0.125,
+                    0.15625,
+                    0.1875,
+                    0.21875,
+                    0.25,
+                    0.28125,
+                    0.3125,
+                    0.34375,
+                    0.375,
+                    0.40625,
+                    0.4375,
+                    0.5,
+                    0.5625,
+                    0.59375,
+                    0.625,
+                    0.65625,
+                    0.6875,
+                    0.71875,
+                    0.75,
+                    0.78125,
+                    0.8125,
+                    0.84375,
+                    0.875,
+                    0.90625,
+                    0.9375,
+                    1
+                  ],
+                  "lengthMm": 176.07276351598426
+                }
+              ],
+              "lengthMm": 176.07276351598426,
+              "d": "M 0 116.6813 L 10.9141 116.6393 L 16.3711 116.5466 L 21.8281 116.378 L 27.2852 116.1189 L 32.7422 115.7598 L 38.1992 115.2957 L 43.6563 114.7255 L 49.1133 114.0517 L 54.5703 113.2803 L 60.0273 112.4198 L 65.4844 111.4815 L 70.9414 110.4785 L 76.3984 109.4255 L 87.3125 107.2344 L 98.2266 105.0432 L 103.6836 103.9902 L 109.1406 102.9872 L 114.5977 102.0489 L 120.0547 101.1885 L 125.5117 100.4171 L 130.9688 99.7433 L 136.4258 99.1731 L 141.8828 98.7089 L 147.3398 98.3499 L 152.7969 98.0908 L 158.2539 97.9221 L 163.7109 97.8294 L 174.625 97.7875"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                77.7875
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    38.89375
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    116.68125
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                174.625,
+                77.7875
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    174.625,
+                    57.7875
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    174.625,
+                    97.7875
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 174.625
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          174.625,
+          155.575
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    },
+    {
+      "id": "vip-viptrak:HT2",
+      "revision": 1,
+      "name": "Chicane centre · 13¾ in",
+      "manufacturerSku": "HT.2",
+      "category": "Special track",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/HT2.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 349.25,
+          "laneCount": 2,
+          "laneSpacingMm": 40,
+          "widthMm": 155.575
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 349.25 V 155.575 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            349.25,
+            155.575
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                57.787499999999994
+              ],
+              "end": [
+                349.25,
+                57.787499999999994
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    57.787499999999994
+                  ],
+                  "to": [
+                    349.25,
+                    57.787499999999994
+                  ]
+                }
+              ],
+              "lengthMm": 349.25,
+              "d": "M 0 57.787499999999994 H 349.25"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                97.7875
+              ],
+              "end": [
+                349.25,
+                97.7875
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    97.7875
+                  ],
+                  "to": [
+                    349.25,
+                    97.7875
+                  ]
+                }
+              ],
+              "lengthMm": 349.25,
+              "d": "M 0 97.7875 H 349.25"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                77.7875
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    57.787499999999994
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    97.7875
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                349.25,
+                77.7875
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    349.25,
+                    57.787499999999994
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    349.25,
+                    97.7875
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 349.25
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          349.25,
+          155.575
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    },
+    {
+      "id": "vip-viptrak:FR5",
+      "revision": 1,
+      "name": "Bridge support",
+      "manufacturerSku": "FR.5",
+      "category": "Accessories",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/FR5.svg",
+      "physicalTrackPieces": 0,
+      "physicalAccessoryPieces": 1,
+      "geometry": {
+        "template": "scenery",
+        "parameters": {
+          "type": "scenery",
+          "lengthMm": 155,
+          "widthMm": 40,
+          "detail": "support",
+          "tint": "#8d949b"
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 155 V 40 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            155,
+            40
+          ],
+          "lanePaths": [],
+          "connectors": [],
+          "centrelineLengthMm": 0
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          155,
+          40
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": false,
+        "nominalLaneLength": false,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    },
+    {
+      "id": "vip-viptrak:FR1",
+      "revision": 1,
+      "name": "Crash fencing · 14 in",
+      "manufacturerSku": "FR.1",
+      "category": "Accessories",
+      "kind": "piece",
+      "systems": [
+        "vip-viptrak"
+      ],
+      "asset": "assets/FR1.svg",
+      "physicalTrackPieces": 0,
+      "physicalAccessoryPieces": 1,
+      "geometry": {
+        "template": "scenery",
+        "parameters": {
+          "type": "scenery",
+          "lengthMm": 355.6,
+          "widthMm": 12,
+          "detail": "rail",
+          "tint": "#eeeae4"
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 355.6 V 12 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            355.6,
+            12
+          ],
+          "lanePaths": [],
+          "connectors": [],
+          "centrelineLengthMm": 0
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          355.6,
+          12
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": false,
+        "nominalLaneLength": false,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "vip-manual",
+          "vip-1968"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    }
+  ],
+  "products": [],
+  "outstanding": [
+    "The radius (11.4 in to the middle of the road) is worked out from the figure-eight set, which only closes with it; the oval then has its stated size.",
+    "Their radii are assumed to nest with the standard curve, one road width apart. No set confirms them, least of all the inner curves.",
+    "The 6⅛ in road and 3 1⁄16 in slot spacing are worked out from the mini straight and a catalogue photo.",
+    "Lengths fit the FR1900C set. The narrow slot spacing (40 mm) is an estimate."
+  ]
+}

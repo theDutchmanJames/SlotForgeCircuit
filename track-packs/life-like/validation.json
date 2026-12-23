@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "drawingCount": 14,
+  "nominalRoadModels": 4,
+  "referenceDrawings": 0,
+  "checks": [
+    "Unique piece IDs and existing SVG assets",
+    "Evidence references resolve",
+    "Re-derived nominal geometry matches stored geometry",
+    "Retail contents refer to existing pieces with positive whole quantities",
+    "Slotless references supply no slot model or reflection"
+  ],
+  "regressionCommand": "node --test app/additional-packs.test.cts",
+  "limitations": [
+    "1½ in, from owners who say Life-Like shares Tyco’s spacing.",
+    "Only one set could be checked: the 23 ft Daytona 500 comes out between 22 and 22.7 ft.",
+    "Lengths are published; the slot paths, banking and housings are drawn schematically."
+  ]
+}

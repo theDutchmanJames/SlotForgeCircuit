@@ -1,0 +1,942 @@
+{
+  "format": "slotforge.track-pack",
+  "formatVersion": "0.1-draft",
+  "id": "slotforge.eldon",
+  "version": "0.1.0-design",
+  "title": "Eldon 1/32 (estimated)",
+  "remark": "Every size is an estimate: measure yours",
+  "manufacturer": "Eldon",
+  "date": "2026-10-30",
+  "units": "mm",
+  "modelScale": "1:32",
+  "trackSystem": "slotted",
+  "status": "nominal-planning",
+  "runtime": {
+    "containsExecutableCode": false
+  },
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Eldon track from before 1966: possibly another system",
+      "Lane-change pieces: no size found"
+    ]
+  },
+  "defaults": {
+    "trackWidthMm": 152.4,
+    "laneSpacingMm": 76.2,
+    "status": "nominal",
+    "note": "Car scale is descriptive. Physical dimensions are millimetres. Centred slot offsets are a nominal model, not manufacturing tolerances."
+  },
+  "visualStyle": {
+    "basis": "Original schematic SVG interpretations of the cited product/catalogue illustrations; connector details are illustrative.",
+    "road": "#3a3b3d"
+  },
+  "sources": [
+    {
+      "id": "el-review",
+      "title": "Speed Inc.: 1968 Eldon International 500 race set review",
+      "url": "https://speedincslotcars.com/slot-car-history/slot-car-manufacturers-cars-race-sets-accessories/eldon-slot-cars/eldon-1-32nd-scale-race-sets/1968-eldon-international-500-race-set-retro-review/",
+      "note": "Factory layout, part numbers and the set’s 4 × 8½ ft size."
+    }
+  ],
+  "sourceIssues": [
+    {
+      "field": "All sizes",
+      "detail": "No published size was found. Everything is worked out from one factory layout, assuming a 6 in straight. The circuit closes and is 48 in wide as stated, but 96 in long instead of 102."
+    }
+  ],
+  "pieces": [
+    {
+      "id": "eldon:6-26-829",
+      "revision": 1,
+      "name": "Straight · 6 in",
+      "manufacturerSku": "6-26-829",
+      "category": "Straights",
+      "kind": "piece",
+      "systems": [
+        "eldon"
+      ],
+      "asset": "assets/6-26-829.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 152.4,
+          "laneCount": 2,
+          "laneSpacingMm": 76.2,
+          "widthMm": 152.4
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 152.4 V 152.4 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            152.4,
+            152.4
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                38.1
+              ],
+              "end": [
+                152.4,
+                38.1
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    38.1
+                  ],
+                  "to": [
+                    152.4,
+                    38.1
+                  ]
+                }
+              ],
+              "lengthMm": 152.4,
+              "d": "M 0 38.1 H 152.4"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                114.30000000000001
+              ],
+              "end": [
+                152.4,
+                114.30000000000001
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    114.30000000000001
+                  ],
+                  "to": [
+                    152.4,
+                    114.30000000000001
+                  ]
+                }
+              ],
+              "lengthMm": 152.4,
+              "d": "M 0 114.30000000000001 H 152.4"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                76.2
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    38.1
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    114.30000000000001
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                152.4,
+                76.2
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    152.4,
+                    38.1
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    152.4,
+                    114.30000000000001
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 152.4
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          152.4,
+          152.4
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "el-review"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    },
+    {
+      "id": "eldon:6-26-432",
+      "revision": 1,
+      "name": "Double straight · 12 in",
+      "manufacturerSku": "6-26-432",
+      "category": "Straights",
+      "kind": "piece",
+      "systems": [
+        "eldon"
+      ],
+      "asset": "assets/6-26-432.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 304.8,
+          "laneCount": 2,
+          "laneSpacingMm": 76.2,
+          "widthMm": 152.4
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 304.8 V 152.4 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            304.8,
+            152.4
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                38.1
+              ],
+              "end": [
+                304.8,
+                38.1
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    38.1
+                  ],
+                  "to": [
+                    304.8,
+                    38.1
+                  ]
+                }
+              ],
+              "lengthMm": 304.8,
+              "d": "M 0 38.1 H 304.8"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                114.30000000000001
+              ],
+              "end": [
+                304.8,
+                114.30000000000001
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    114.30000000000001
+                  ],
+                  "to": [
+                    304.8,
+                    114.30000000000001
+                  ]
+                }
+              ],
+              "lengthMm": 304.8,
+              "d": "M 0 114.30000000000001 H 304.8"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                76.2
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    38.1
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    114.30000000000001
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                304.8,
+                76.2
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    304.8,
+                    38.1
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    304.8,
+                    114.30000000000001
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 304.8
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          304.8,
+          152.4
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "el-review"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    },
+    {
+      "id": "eldon:6-26-565",
+      "revision": 1,
+      "name": "Curve · 45°",
+      "manufacturerSku": "6-26-565",
+      "category": "Curves",
+      "kind": "piece",
+      "systems": [
+        "eldon"
+      ],
+      "asset": "assets/6-26-565.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "curve",
+        "parameters": {
+          "type": "curve",
+          "innerRadiusMm": 152.4,
+          "angleDeg": 45,
+          "laneCount": 2,
+          "laneSpacingMm": 76.2,
+          "widthMm": 152.4
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 -304.8 A 304.8 304.8 0 0 1 215.526147 -215.526147 L 107.763073 -107.763073 A 152.4 152.4 0 0 0 0 -152.4 Z",
+          "boundsMm": [
+            0,
+            -304.8,
+            215.526147,
+            197.036927
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                -190.5
+              ],
+              "end": [
+                134.703842,
+                -134.703842
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 190.5,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 149.6183501272139,
+              "d": "M 0 -190.5 A 190.5 190.5 0 0 1 134.703842,-134.703842"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                -266.7
+              ],
+              "end": [
+                188.585379,
+                -188.585379
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 266.70000000000005,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 209.4656901780995,
+              "d": "M 0 -266.70000000000005 A 266.70000000000005 266.70000000000005 0 0 1 188.585379,-188.585379"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                -228.6
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    -190.5
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    -266.7
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                161.64461,
+                -161.64461
+              ],
+              "outwardAngleDeg": 45,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    134.703842,
+                    -134.703842
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    188.585379,
+                    -188.585379
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 179.5420201526567
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          -304.8,
+          215.526147,
+          197.036927
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "el-review"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    },
+    {
+      "id": "eldon:6-26-813",
+      "revision": 1,
+      "name": "Banked curve · 45°",
+      "manufacturerSku": "6-26-813",
+      "category": "Curves",
+      "kind": "piece",
+      "systems": [
+        "eldon"
+      ],
+      "asset": "assets/6-26-813.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "curve",
+        "parameters": {
+          "type": "curve",
+          "innerRadiusMm": 304.8,
+          "angleDeg": 45,
+          "laneCount": 2,
+          "laneSpacingMm": 76.2,
+          "widthMm": 152.4,
+          "detail": "banked"
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 -457.20000000000005 A 457.20000000000005 457.20000000000005 0 0 1 323.28922 -323.28922 L 215.526147 -215.526147 A 304.8 304.8 0 0 0 0 -304.8 Z",
+          "boundsMm": [
+            0,
+            -457.20000000000005,
+            323.28922,
+            241.67385300000004
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                -342.9
+              ],
+              "end": [
+                242.466915,
+                -242.466915
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 342.90000000000003,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 269.31303022898504,
+              "d": "M 0 -342.90000000000003 A 342.90000000000003 342.90000000000003 0 0 1 242.466915,-242.466915"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                -419.1
+              ],
+              "end": [
+                296.348452,
+                -296.348452
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 419.1,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 329.1603702798706,
+              "d": "M 0 -419.1 A 419.1 419.1 0 0 1 296.348452,-296.348452"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                -381
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    -342.9
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    -419.1
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                269.407684,
+                -269.407684
+              ],
+              "outwardAngleDeg": 45,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    242.466915,
+                    -242.466915
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    296.348452,
+                    -296.348452
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 299.2367002544278
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          -457.20000000000005,
+          323.28922,
+          241.67385300000004
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "el-review"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    },
+    {
+      "id": "eldon:6-26-627",
+      "revision": 1,
+      "name": "Lap counter and power · 6 in",
+      "manufacturerSku": "6-26-627",
+      "category": "Special track",
+      "kind": "piece",
+      "systems": [
+        "eldon"
+      ],
+      "asset": "assets/6-26-627.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 152.4,
+          "laneCount": 2,
+          "laneSpacingMm": 76.2,
+          "widthMm": 152.4,
+          "detail": "finish",
+          "box": [
+            44,
+            155.4,
+            64,
+            26
+          ],
+          "label": "POWER"
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 152.4 V 152.4 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            152.4,
+            181.4
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                38.1
+              ],
+              "end": [
+                152.4,
+                38.1
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    38.1
+                  ],
+                  "to": [
+                    152.4,
+                    38.1
+                  ]
+                }
+              ],
+              "lengthMm": 152.4,
+              "d": "M 0 38.1 H 152.4"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                114.30000000000001
+              ],
+              "end": [
+                152.4,
+                114.30000000000001
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    114.30000000000001
+                  ],
+                  "to": [
+                    152.4,
+                    114.30000000000001
+                  ]
+                }
+              ],
+              "lengthMm": 152.4,
+              "d": "M 0 114.30000000000001 H 152.4"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                76.2
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    38.1
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    114.30000000000001
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                152.4,
+                76.2
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    152.4,
+                    38.1
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    152.4,
+                    114.30000000000001
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 152.4
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          152.4,
+          181.4
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "el-review"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    }
+  ],
+  "products": [],
+  "outstanding": [
+    "No published size was found. Everything is worked out from one factory layout, assuming a 6 in straight. The circuit closes and is 48 in wide as stated, but 96 in long instead of 102."
+  ]
+}

@@ -1,0 +1,1004 @@
+{
+  "format": "slotforge.track-pack",
+  "formatVersion": "0.1-draft",
+  "id": "slotforge.micro-scalextric-9v",
+  "version": "0.1.0-design",
+  "title": "Micro Scalextric 9 V (from 2019)",
+  "remark": "Curve radius and width worked out",
+  "manufacturer": "Scalextric",
+  "date": "2026-10-30",
+  "units": "mm",
+  "modelScale": "1:64",
+  "trackSystem": "slotted",
+  "status": "nominal-planning",
+  "runtime": {
+    "containsExecutableCode": false
+  },
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Loop pieces: they stand upright"
+    ]
+  },
+  "defaults": {
+    "trackWidthMm": 75,
+    "laneSpacingMm": 37.5,
+    "status": "nominal",
+    "note": "Car scale is descriptive. Physical dimensions are millimetres. Centred slot offsets are a nominal model, not manufacturing tolerances."
+  },
+  "visualStyle": {
+    "basis": "Original schematic SVG interpretations of the cited product/catalogue illustrations; connector details are illustrative.",
+    "road": "#24272b"
+  },
+  "sources": [
+    {
+      "id": "mn-extension",
+      "title": "Scalextric: track extension pack G8045",
+      "url": "https://uk.scalextric.com/products/micro-scalextric-track-extension-pack-straights-curves-g8045",
+      "note": "Six 150 mm straights and four Radius 2 curves, 1.48 m in all."
+    },
+    {
+      "id": "mn-stunt",
+      "title": "Scalextric: stunt extension pack G8046",
+      "url": "https://uk.scalextric.com/products/micro-scalextric-track-stunt-extension-pack-stunt-loop-g8046",
+      "note": "The 75 mm straight."
+    },
+    {
+      "id": "mn-power",
+      "title": "Scalextric: mains powered track piece G8043",
+      "url": "https://uk.scalextric.com/products/micro-scalextric-mains-powered-track-piece-uk-g8043",
+      "note": "Power base, 150 mm."
+    },
+    {
+      "id": "mn-2019",
+      "title": "Scalextric catalogue 2019, pp. 6–13",
+      "url": "https://slotracer.online/library/scalextric/scalextric-catalogue-2019.php",
+      "note": "States that this track does not fit the 1998–2018 track."
+    }
+  ],
+  "sourceIssues": [
+    {
+      "field": "Curve radius",
+      "detail": "187.5 mm to the middle of the road, worked out from the length of extension pack G8045. A figure-eight set closes with it."
+    },
+    {
+      "field": "Width and slot spacing",
+      "detail": "75 and 37.5 mm are estimated from product photos."
+    },
+    {
+      "field": "Lap counter",
+      "detail": "Its length (75 mm) is a guess from the total length of pack G8048."
+    }
+  ],
+  "pieces": [
+    {
+      "id": "micro-scalextric-9v:150",
+      "revision": 1,
+      "name": "Straight · 150 mm",
+      "manufacturerSku": "Micro 9V 150",
+      "category": "Straights",
+      "kind": "piece",
+      "systems": [
+        "micro-scalextric-9v"
+      ],
+      "asset": "assets/150.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 150,
+          "laneCount": 2,
+          "laneSpacingMm": 37.5,
+          "widthMm": 75
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 150 V 75 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            150,
+            75
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                18.75
+              ],
+              "end": [
+                150,
+                18.75
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    18.75
+                  ],
+                  "to": [
+                    150,
+                    18.75
+                  ]
+                }
+              ],
+              "lengthMm": 150,
+              "d": "M 0 18.75 H 150"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                56.25
+              ],
+              "end": [
+                150,
+                56.25
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    56.25
+                  ],
+                  "to": [
+                    150,
+                    56.25
+                  ]
+                }
+              ],
+              "lengthMm": 150,
+              "d": "M 0 56.25 H 150"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                37.5
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    18.75
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    56.25
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                150,
+                37.5
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    150,
+                    18.75
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    150,
+                    56.25
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 150
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          150,
+          75
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "mn-extension",
+          "mn-stunt",
+          "mn-power",
+          "mn-2019"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published length."
+      ]
+    },
+    {
+      "id": "micro-scalextric-9v:75",
+      "revision": 1,
+      "name": "Short straight · 75 mm",
+      "manufacturerSku": "Micro 9V 75",
+      "category": "Straights",
+      "kind": "piece",
+      "systems": [
+        "micro-scalextric-9v"
+      ],
+      "asset": "assets/75.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 75,
+          "laneCount": 2,
+          "laneSpacingMm": 37.5,
+          "widthMm": 75
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 75 V 75 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            75,
+            75
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                18.75
+              ],
+              "end": [
+                75,
+                18.75
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    18.75
+                  ],
+                  "to": [
+                    75,
+                    18.75
+                  ]
+                }
+              ],
+              "lengthMm": 75,
+              "d": "M 0 18.75 H 75"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                56.25
+              ],
+              "end": [
+                75,
+                56.25
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    56.25
+                  ],
+                  "to": [
+                    75,
+                    56.25
+                  ]
+                }
+              ],
+              "lengthMm": 75,
+              "d": "M 0 56.25 H 75"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                37.5
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    18.75
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    56.25
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                75,
+                37.5
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    75,
+                    18.75
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    75,
+                    56.25
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 75
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          75,
+          75
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "mn-extension",
+          "mn-stunt",
+          "mn-power",
+          "mn-2019"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Published length."
+      ]
+    },
+    {
+      "id": "micro-scalextric-9v:R2-45",
+      "revision": 1,
+      "name": "Radius 2 curve · 45°",
+      "manufacturerSku": "Micro 9V R2",
+      "category": "Curves",
+      "kind": "piece",
+      "systems": [
+        "micro-scalextric-9v"
+      ],
+      "asset": "assets/R2-45.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "curve",
+        "parameters": {
+          "type": "curve",
+          "innerRadiusMm": 150,
+          "angleDeg": 45,
+          "laneCount": 2,
+          "laneSpacingMm": 37.5,
+          "widthMm": 75
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 -225 A 225 225 0 0 1 159.099026 -159.099026 L 106.066017 -106.066017 A 150 150 0 0 0 0 -150 Z",
+          "boundsMm": [
+            0,
+            -225,
+            159.099026,
+            118.933983
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                -168.75
+              ],
+              "end": [
+                119.324269,
+                -119.324269
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 168.75,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 132.5359400733194,
+              "d": "M 0 -168.75 A 168.75 168.75 0 0 1 119.324269,-119.324269"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                -206.25
+              ],
+              "end": [
+                145.840774,
+                -145.840774
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 206.25,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 161.98837120072372,
+              "d": "M 0 -206.25 A 206.25 206.25 0 0 1 145.840774,-145.840774"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                -187.5
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    -168.75
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    -206.25
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                132.582521,
+                -132.582521
+              ],
+              "outwardAngleDeg": 45,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    119.324269,
+                    -119.324269
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    145.840774,
+                    -145.840774
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 147.26215563702155
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          -225,
+          159.099026,
+          118.933983
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "mn-extension",
+          "mn-stunt",
+          "mn-power",
+          "mn-2019"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Radius worked out."
+      ]
+    },
+    {
+      "id": "micro-scalextric-9v:G8043",
+      "revision": 1,
+      "name": "Power base · 150 mm",
+      "manufacturerSku": "G8043",
+      "category": "Special track",
+      "kind": "piece",
+      "systems": [
+        "micro-scalextric-9v"
+      ],
+      "asset": "assets/G8043.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 150,
+          "laneCount": 2,
+          "laneSpacingMm": 37.5,
+          "widthMm": 75,
+          "box": [
+            35,
+            78,
+            80,
+            26
+          ],
+          "label": "POWER"
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 150 V 75 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            150,
+            104
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                18.75
+              ],
+              "end": [
+                150,
+                18.75
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    18.75
+                  ],
+                  "to": [
+                    150,
+                    18.75
+                  ]
+                }
+              ],
+              "lengthMm": 150,
+              "d": "M 0 18.75 H 150"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                56.25
+              ],
+              "end": [
+                150,
+                56.25
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    56.25
+                  ],
+                  "to": [
+                    150,
+                    56.25
+                  ]
+                }
+              ],
+              "lengthMm": 150,
+              "d": "M 0 56.25 H 150"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                37.5
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    18.75
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    56.25
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                150,
+                37.5
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    150,
+                    18.75
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    150,
+                    56.25
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 150
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          150,
+          104
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "mn-extension",
+          "mn-stunt",
+          "mn-power",
+          "mn-2019"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    },
+    {
+      "id": "micro-scalextric-9v:G8048",
+      "revision": 1,
+      "name": "Lap counter · 75 mm",
+      "manufacturerSku": "G8048",
+      "category": "Special track",
+      "kind": "piece",
+      "systems": [
+        "micro-scalextric-9v"
+      ],
+      "asset": "assets/G8048.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "straight",
+        "parameters": {
+          "type": "straight",
+          "lengthMm": 75,
+          "laneCount": 2,
+          "laneSpacingMm": 37.5,
+          "widthMm": 75,
+          "box": [
+            5,
+            78,
+            65,
+            26
+          ],
+          "label": "LAPS"
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 0 H 75 V 75 H 0 Z",
+          "boundsMm": [
+            0,
+            0,
+            75,
+            104
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                18.75
+              ],
+              "end": [
+                75,
+                18.75
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    18.75
+                  ],
+                  "to": [
+                    75,
+                    18.75
+                  ]
+                }
+              ],
+              "lengthMm": 75,
+              "d": "M 0 18.75 H 75"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                56.25
+              ],
+              "end": [
+                75,
+                56.25
+              ],
+              "segments": [
+                {
+                  "type": "line",
+                  "from": [
+                    0,
+                    56.25
+                  ],
+                  "to": [
+                    75,
+                    56.25
+                  ]
+                }
+              ],
+              "lengthMm": 75,
+              "d": "M 0 56.25 H 75"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                37.5
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    18.75
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    56.25
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                75,
+                37.5
+              ],
+              "outwardAngleDeg": 0,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    75,
+                    18.75
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    75,
+                    56.25
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 75
+        },
+        "status": "approximate",
+        "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      },
+      "preview": {
+        "status": "approximate-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          0,
+          75,
+          104
+        ],
+        "units": "illustrative-coordinate-units"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "mn-extension",
+          "mn-stunt",
+          "mn-power",
+          "mn-2019"
+        ],
+        "identity": "published",
+        "geometry": "approximate",
+        "missing": [
+          "Validated footprint / slot connectivity; reference artwork supplies no calculated route"
+        ]
+      },
+      "notes": [
+        "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
+      ]
+    }
+  ],
+  "products": [
+    {
+      "sku": "G8043",
+      "name": "Power base · 150 mm",
+      "contents": [
+        {
+          "pieceId": "micro-scalextric-9v:G8043",
+          "quantity": 1
+        }
+      ],
+      "sourceIds": [
+        "mn-extension",
+        "mn-stunt",
+        "mn-power",
+        "mn-2019"
+      ]
+    }
+  ],
+  "outstanding": [
+    "187.5 mm to the middle of the road, worked out from the length of extension pack G8045. A figure-eight set closes with it.",
+    "75 and 37.5 mm are estimated from product photos.",
+    "Its length (75 mm) is a guess from the total length of pack G8048."
+  ]
+}

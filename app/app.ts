@@ -198,6 +198,7 @@ interface SelectDrag {
   // Lane colours (your own, or the defaults) and whether the lanes are drawn on the track.
   let laneColours = LaneColours.read(storedJSON('slotforge.lane-colours.v1')),
     showLanes = localStorage.getItem('slotforge.show-lanes.v1') === 'true',
+    showToBuy = localStorage.getItem('slotforge.show-to-buy.v1') === 'true',
     laneLayerKey: unknown[] = [];
   let trackSheetTab = 'overview',
     trackSheetDirty = true,
@@ -1024,6 +1025,41 @@ interface SelectDrag {
           .join('')
       : '';
   }
+  /** The pieces you still have to buy, coloured on the track while Show to buy is on. */
+  function renderBuyLayer() {
+    const ids = showToBuy ? DesignTools.toBuy(items, defs, ownedPieces()) : new Set<string>(),
+      button = $('show-to-buy');
+    button.hidden = !items.length;
+    button.setAttribute('aria-pressed', String(showToBuy));
+    button.textContent = showToBuy ? 'To buy: ' + ids.size : 'Show to buy';
+    $('buy-layer').innerHTML = items
+      .filter(p => ids.has(p.id))
+      .map(
+        p =>
+          `<path d="${defOf(p).geometry.outlineSvgPath}" transform="${transform(p)}" class="to-buy${selectedIds.has(p.id) ? ' selected' : ''}" vector-effect="non-scaling-stroke"/>`
+      )
+      .join('');
+  }
+  function setShowToBuy(on: boolean) {
+    showToBuy = on;
+    try {
+      localStorage.setItem('slotforge.show-to-buy.v1', String(on));
+    } catch {}
+    renderBuyLayer();
+  }
+  /** Counts the selected pieces as yours, and colours what the track needs beyond them. */
+  function ownSelection() {
+    const group = selection();
+    if (!group.length) return;
+    const raise = Object.entries(DesignTools.markOwned(group, defs, ownedPieces()));
+    if (raise.length) setOwned(Object.fromEntries(raise));
+    setShowToBuy(true);
+    say(
+      raise.length
+        ? 'Counted as yours. Pieces you still have to buy are coloured; change the numbers in Track sheet, Parts.'
+        : 'You already own these.'
+    );
+  }
   function setLaneColour(i: number, colour: string) {
     laneColours = LaneColours.set(laneColours, i, colour);
     try {
@@ -1039,6 +1075,7 @@ interface SelectDrag {
   }
   function renderCanvas(guide: SnapGuide | null = null) {
     updatePieceColours();
+    renderBuyLayer();
     renderLaneLayer();
     updatePiecesLeft();
     renderSnapGuide(guide);
@@ -1327,7 +1364,7 @@ interface SelectDrag {
     $('layer-order').disabled = !group.length || group.length === items.length;
     $('selection-empty').hidden = !!p;
     $('selection').hidden = !p;
-    for (const id of ['rotate', 'mirror', 'duplicate', 'delete'] as const) $(id).disabled = !p;
+    for (const id of ['rotate', 'mirror', 'duplicate', 'own-selection', 'delete'] as const) $(id).disabled = !p;
     if (p) {
       const d = defOf(p);
       $('selection-name').textContent = d.name;
@@ -1654,7 +1691,7 @@ interface SelectDrag {
         own.value = String(row.owned);
         own.className = 'ts-own';
         own.setAttribute('aria-label', 'How many ' + row.name + ' you own');
-        own.onchange = () => setOwned(row.key, Number(own.value));
+        own.onchange = () => setOwned({ [row.key]: Number(own.value) });
         state.className = row.missing ? 'ts-buy' : 'ts-have';
         state.textContent = row.missing ? 'buy ' + row.missing : '✓';
         line.append(name, need, own, state);
@@ -1686,17 +1723,19 @@ interface SelectDrag {
   function ownedPieces(): Record<string, number> {
     return { ...(planning.owned || {}), ...(customLibrary.stock || {}) };
   }
-  /** Sets your stock of one piece (kept to 0–100,000, so a mistyped number is not an error). */
-  function setOwned(key: string, count: number) {
-    customLibrary = CP.setStock(customLibrary, key, count);
-    if (planning.owned && key in planning.owned) {
+  /** Sets your stock of these pieces (kept to 0–100,000, so a mistyped number is not an error). */
+  function setOwned(counts: Record<string, number>) {
+    const keys = Object.keys(counts);
+    for (const key of keys) customLibrary = CP.setStock(customLibrary, key, counts[key]);
+    if (planning.owned && keys.some(key => key in planning.owned!)) {
       const owned = { ...planning.owned };
-      delete owned[key];
+      for (const key of keys) delete owned[key];
       planning = F.Planning.validate({ ...planning, owned });
       persist();
     }
     persistCustom();
     renderTrackSheet();
+    renderBuyLayer();
   }
 
   // ---------------------------------------------------------------- Piece list: the pack card, options and folder tabs
@@ -1901,9 +1940,11 @@ interface SelectDrag {
         ? '90 mm slot spacing assumed'
         : p.id === 'slotforge.polistil'
           ? 'Curve radii worked out from track plans'
-          : p.id === 'slotforge.afx-racing'
-            ? 'Modern Tomy connectors'
-            : '',
+          : p.id === 'slotforge.scx-compact'
+            ? 'Curve radii worked out from catalogue layouts'
+            : p.id === 'slotforge.afx-racing'
+              ? 'Modern Tomy connectors'
+              : '',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -3718,6 +3759,8 @@ interface SelectDrag {
   $('rotate').onclick = e => rotate(e.shiftKey ? -1 : 1);
   $('mirror').onclick = mirror;
   $('duplicate').onclick = duplicate;
+  $('own-selection').onclick = ownSelection;
+  $('show-to-buy').onclick = () => setShowToBuy(!showToBuy);
   $('delete').onclick = remove;
   $('snap').onclick = () => {
     snapEnabled = !snapEnabled;
@@ -4576,7 +4619,7 @@ interface SelectDrag {
     count.value = String(ownedPieces()[stockKey] || 0);
     count.setAttribute('aria-label', 'How many ' + d.name + ' you own');
     count.onchange = () => {
-      setOwned(stockKey, Number(count.value));
+      setOwned({ [stockKey]: Number(count.value) });
       document.getElementById('wb-stock-count')?.focus({ preventScroll: true });
     };
     stock.append(wbEl('span', '', 'You own'), count, wbEl('small', '', 'Every track’s parts list counts these.'));
@@ -7084,7 +7127,7 @@ interface SelectDrag {
     }),
     world,
     owned: ownedPieces,
-    setOwned,
+    setOwned: (key, count) => setOwned({ [key]: count }),
     focus: focusIssue,
     message: say,
     render: renderCanvas,

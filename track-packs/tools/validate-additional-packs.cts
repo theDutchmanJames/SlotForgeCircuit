@@ -3,7 +3,14 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
   G: typeof import('./geometry.ts') = require('./geometry.ts');
-for (const dir of ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-auto-rallye', 'polistil']) {
+for (const dir of [
+  'afx-racing',
+  'carrera-go',
+  'carrera-hybrid',
+  'fleischmann-auto-rallye',
+  'polistil',
+  'scx-compact',
+]) {
   const root = path.resolve(__dirname, '..', dir),
     p: TrackPack = JSON.parse(fs.readFileSync(path.join(root, 'pack.json'))),
     ids = new Set();

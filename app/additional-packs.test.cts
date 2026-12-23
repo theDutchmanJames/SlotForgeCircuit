@@ -9,13 +9,13 @@ const test: typeof import('node:test') = require('node:test'),
 /** A pack.json file as read from disk: checked by these tests, so its fields are loose. */
 // any: pack.json read from disk
 type PackFile = Record<string, any> & { pieces: Record<string, any>[]; sources: { id: string }[] };
-const dirs = ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-auto-rallye', 'polistil'],
+const dirs = ['afx-racing', 'carrera-go', 'carrera-hybrid', 'fleischmann-auto-rallye', 'polistil', 'scx-compact'],
   // JSON.parse reads the Buffer as text
   packs: PackFile[] = dirs.map(dir =>
     JSON.parse(fs.readFileSync(path.join(__dirname, '../track-packs', dir, 'pack.json')) as unknown as string)
   );
 const def = (pack: PackFile, code: string) => {
-  const d = pack.pieces.find(p => p.id === pack.id.slice(10) + ':' + code);
+  const d = pack.pieces.find(p => p.id.slice(p.id.indexOf(':') + 1) === code);
   return F.validateDefinition({
     id: d!.id,
     name: d!.name,
@@ -42,11 +42,11 @@ function near(a: unknown, b: unknown, at = ''): void {
   }
   assert.equal(a, b, at);
 }
-test('New pack catalogue bundles five distinct systems, scales, sources and loadable artwork', () => {
+test('New pack catalogue bundles six distinct systems, scales, sources and loadable artwork', () => {
   // any: the vm sandbox fills this in
   const window: Record<string, any> = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'catalogue.js'), 'utf8'), { window });
-  assert.equal(window.TRACK_PACKS.length, 11);
+  assert.equal(window.TRACK_PACKS.length, 12);
   for (const [i, p] of packs.entries()) {
     assert.equal(p.units, 'mm');
     assert.ok(p.modelScale);
@@ -109,7 +109,7 @@ test('Each new slotted system closes, measures and exports without scaling physi
   for (const [pack, straight, curve] of [
     [packs[0], '70600', '70611'],
     [packs[1], '61602', '61611'],
-    [packs[3], '3100', '3110'],
+    [packs[3], '3100', '3111'],
   ] as [PackFile, string, string][]) {
     const s = def(pack, straight),
       c = def(pack, curve),
@@ -184,6 +184,127 @@ test('Polistil: a figure eight closes, a published layout has its real lap lengt
     [A14, A44],
   ])
     assert.ok(Math.abs(inner(b) - inner(a) - 175) < 1e-6);
+});
+test('SCX Compact: catalogue sets close, with their stated size and track length', () => {
+  const pack = packs[5],
+    codes = ['342', '228', 'connection', 'R1-90', 'R2-45'],
+    [S342, S228, C114, R1, R2] = codes.map(code => def(pack, code)),
+    defs = Object.fromEntries([S342, S228, C114, R1, R2].map(d => [d.id, d]));
+  const lay = (steps: [SF.PieceDefinition, number, 'L'?][]) => {
+    const items: SF.PlacedPiece[] = [];
+    let out = 1;
+    for (const [d, count, left] of steps)
+      for (let i = 0; i < count; i++) {
+        let p = F.pose(d);
+        const end = left ? 1 : 0;
+        if (items.length) p = F.join(p, d, end, F.ports(items.at(-1)!, defs)[out]);
+        out = 1 - end;
+        items.push(p);
+      }
+    const net = F.routes(items, defs);
+    const [, , width, height] = F.bounds(items, defs);
+    return {
+      closed: net.closed,
+      size: [width, height].map(Math.round),
+      mean: net.routes.reduce((n, r) => n + r.lengthMm, 0) / net.routes.length,
+    };
+  };
+  // Kids Race (C10466): six 90° curves, one 342, one 228 and the connection track; 2.30 m.
+  const kids = lay([
+    [S342, 1],
+    [R1, 3],
+    [S228, 1],
+    [C114, 1],
+    [R1, 3, 'L'],
+  ]);
+  assert.equal(kids.closed, true, 'Kids Race');
+  assert.ok(Math.abs(kids.mean - 2300) <= 10, String(kids.mean));
+  // Speed Masters (C10304): six 90° curves, five 342, one 228 and the connection track; 3.66 m.
+  const masters = lay([
+    [S342, 2],
+    [R1, 1, 'L'],
+    [S342, 1],
+    [R1, 2, 'L'],
+    [S342, 1],
+    [S228, 1],
+    [C114, 1],
+    [R1, 1],
+    [S342, 1],
+    [R1, 2],
+  ]);
+  assert.equal(masters.closed, true, 'Speed Masters');
+  assert.ok(Math.abs(masters.mean - 3660) <= 10, String(masters.mean));
+  // 114 × 114 cm, as the catalogue says.
+  assert.deepEqual(masters.size, [1140, 1140]);
+  // R2 starts where R1's outer edge ends, and a ring of eight closes.
+  assert.equal(R2.parameters.innerRadiusMm! - R1.parameters.innerRadiusMm!, 114);
+  assert.equal(lay([[R2, 8]]).closed, true);
+});
+/** Lays pieces end to end ('L' turns a curve left) and measures the lap and the size of the track. */
+function laid(steps: [SF.PieceDefinition, number, 'L'?][]) {
+  const defs = Object.fromEntries(steps.map(([d]) => [d.id, d])),
+    items: SF.PlacedPiece[] = [];
+  let out = 1;
+  for (const [d, count, left] of steps)
+    for (let i = 0; i < count; i++) {
+      let p = F.pose(d);
+      const end = left ? 1 : 0;
+      if (items.length) p = F.join(p, d, end, F.ports(items.at(-1)!, defs)[out]);
+      out = 1 - end;
+      items.push(p);
+    }
+  const net = F.routes(items, defs),
+    [, , width, height] = F.bounds(items, defs);
+  return {
+    closed: net.closed,
+    size: [width, height].map(Math.round),
+    mean: net.routes.reduce((n, r) => n + r.lengthMm, 0) / net.routes.length,
+  };
+}
+const readPack = (dir: string): PackFile =>
+  JSON.parse(fs.readFileSync(path.join(__dirname, '../track-packs', dir, 'pack.json'), 'utf8'));
+test('Fleischmann: 3110 is a quarter turn, and banked 3151 fits where 3111 does', () => {
+  const [S, C1, C2, B1, B2] = ['3100', '3110', '3111', '3151', '3152'].map(code => def(packs[3], code));
+  // Set 3000 has four 3110 curves and closes an oval with them.
+  assert.equal(
+    laid([
+      [S, 1],
+      [C1, 2],
+      [S, 1],
+      [C1, 2],
+    ]).closed,
+    true
+  );
+  assert.equal(B1.parameters.innerRadiusMm, C2.parameters.innerRadiusMm);
+  assert.equal(B2.parameters.innerRadiusMm! - B1.parameters.innerRadiusMm!, 180);
+});
+test('SCX 1:32: the catalogue oval has its stated length and size', () => {
+  const pack = readPack('scx'),
+    [S360, R2] = ['U10297X200', 'U10296X200'].map(code => def(pack, code)),
+    oval = laid([
+      [S360, 2],
+      [R2, 4],
+      [S360, 2],
+      [R2, 4],
+    ]);
+  assert.equal(oval.closed, true);
+  // Sprint: 3.32 m a lap, 148 cm long.
+  assert.ok(Math.abs(oval.mean - 3320) <= 10, String(oval.mean));
+  assert.equal(oval.size[0], 1480);
+});
+test('Scalextric: the side-swipe pair meets its hairpin slot for slot', () => {
+  const pack = readPack('scalextric-sport-digital'),
+    [into, bend, out, S] = ['C8246-in', 'C8201', 'C8246-out', 'C8205'].map(code => def(pack, code)),
+    gaps = (d: SF.PieceDefinition, end: number) => {
+      const c = d.geometry.connectors[end];
+      return c.lanes!.map(l => Math.hypot(...l.position.map((v, i) => v - c.position[i]))).sort((a, b) => a - b);
+    };
+  for (const [a, b] of [
+    [gaps(into, 1), gaps(bend, 0)],
+    [gaps(bend, 1), gaps(out, 0)],
+    [gaps(out, 1), gaps(S, 0)],
+  ])
+    a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-6, a + ' / ' + b));
 });
 test('Different scale and brand connectors never snap together even if poses coincide', () => {
   const a = def(packs[0], '70600'),

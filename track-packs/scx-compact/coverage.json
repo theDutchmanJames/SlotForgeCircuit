@@ -1,0 +1,28 @@
+{
+  "scope": {
+    "basis": "Initial documented selection of road pieces and track-mounted accessories.",
+    "availability": "Historical and current products are mixed; catalogue inclusion does not imply current availability.",
+    "excluded": [
+      "Bridge supports and barriers that come only in sets",
+      "Older curves sold as \"interior\" 45°: no size found"
+    ]
+  },
+  "drawingCount": 11,
+  "productCount": 6,
+  "roadGeometryCount": 9,
+  "borderGeometryCount": 0,
+  "coveredProductSkus": [
+    "C10276X100",
+    "C10275X200",
+    "C10472X200",
+    "C10471X200",
+    "C10380X100",
+    "C10520X200"
+  ],
+  "unresolved": [
+    "Worked out, not published: 171 mm (90° curve) and 285 mm (45° curve) to the middle of the road. With them, five catalogue sets come within 4 cm of their stated track length.",
+    "The 114 mm width and 57 mm slot spacing are a hobbyist measurement; the catalogue layout sizes agree with the width.",
+    "Drawn as R1, 45°: the catalogue picture shows four pieces making a half circle, while a shop lists them as 22.5°.",
+    "The lap counter track is assumed to be 114 mm long. The looping and ramps are drawn as trackside items: their heights, and the extra distance through the loop, are not counted."
+  ]
+}

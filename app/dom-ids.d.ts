@@ -87,6 +87,7 @@ declare namespace SF {
     'builder-cad': SF.Tag<'button'>;
     'builder-pdf': SF.Tag<'button'>;
     'builder-view': SF.Tag<'main'>;
+    'buy-layer': SF.Tag<'g'>;
     'canvas': SF.Tag<'svg'>;
     'canvas-empty': SF.Tag<'div'>;
     'cars': SF.Tag<'g'>;
@@ -229,6 +230,7 @@ declare namespace SF {
     'open-in-tab': SF.Tag<'button'>;
     'open-template': SF.Tag<'button'>;
     'overlap-layer': SF.Tag<'g'>;
+    'own-selection': SF.Tag<'button'>;
     'pack': SF.Tag<'select'>;
     'pack-card': SF.Tag<'button'>;
     'pack-card-facts': SF.Tag<'small'>;
@@ -394,6 +396,7 @@ declare namespace SF {
     'shop-save': SF.Tag<'button'>;
     'shop-sources': SF.Tag<'div'>;
     'shop-stage': SF.Tag<'section'>;
+    'show-to-buy': SF.Tag<'button'>;
     'sliders': SF.Tag<'div'>;
     'smallest-room': SF.Tag<'dd'>;
     'snap': SF.Tag<'button'>;

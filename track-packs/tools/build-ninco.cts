@@ -327,9 +327,9 @@ for (const [id, name] of [
   add(id, name, 'Power and timing', base(), {
     qty: 1,
     notes: [
-      '200 mm road length follows the catalogue layout column; full device footprint and socket placement remain illustrative.',
+      '400 mm road length follows the catalogue drawing; full device footprint and socket placement remain illustrative.',
     ],
-    dimensions: { roadLengthMm: 200 },
+    dimensions: { roadLengthMm: 400 },
   });
 for (const [id, name, digital] of [
   ['10413', 'Analogue Wi-Co connection kit', false],

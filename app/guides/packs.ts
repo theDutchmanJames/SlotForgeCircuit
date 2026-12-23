@@ -34,6 +34,7 @@ export default [
       <li>Do the same for the other pieces you have.</li>
     </ol>
     <p>The piece list in the builder then shows how many you have left, and the <b>Parts</b> tab what you still need to buy.</p>
+    <p>Quicker: lay the track you have, select it all and choose <b>I own these</b> in the edit bar. Then <b>Show to buy</b>, above the track, colours every piece you add beyond them.</p>
     <p class="hg-tip"><b>Tip:</b> you do not have to copy a piece, or make a pack, to count it. Use the built-in pack as your inventory.</p>`,
   },
   {

@@ -218,6 +218,8 @@ export default [
     body: `<ul class="hg-list">
       <li>The <b>Parts</b> tab of the Track sheet compares what the track needs with what you own.</li>
       <li>Type a number under <b>Own</b>. It counts for every track.</li>
+      <li><b>I own these</b>, in the edit bar, counts the selected pieces as yours. It raises your numbers where needed and never lowers them.</li>
+      <li><b>Show to buy</b>, above the track, colours the pieces you still have to buy. Click it again to turn it off.</li>
       <li><b>Copy shopping list</b> or <b>Save as CSV</b> gives you the list to take along.</li>
       <li>In the <b>Parts list</b> panel, click a line to find those pieces on the track.</li>
     </ul>`,

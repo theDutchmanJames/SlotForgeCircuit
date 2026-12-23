@@ -44,6 +44,19 @@ test('planning validation rejects malformed metadata and unsafe reference URLs',
   raw.pieces[0].locked = 'yes';
   assert.throws(() => I.prepare(raw), /lock/);
 });
+test('pieces beyond what you own are to buy, and marking pieces as owned never lowers a count', () => {
+  const { pieces, definitions } = F.validateLayout(fixture()),
+    [first] = T.inventory(pieces, definitions),
+    mine = pieces.filter(p => first.pieceIds.includes(p.id));
+  assert.ok(first.used > 1);
+  assert.equal(T.toBuy(pieces, definitions).size, pieces.length);
+  // One owned: the first one placed is yours, the later ones are to buy.
+  const some = T.toBuy(mine, definitions, { [first.key]: 1 });
+  assert.deepEqual([...some], first.pieceIds.slice(1));
+  assert.deepEqual(T.markOwned(mine, definitions), { [first.key]: first.used });
+  assert.deepEqual(T.markOwned(mine, definitions, { [first.key]: first.used + 5 }), {});
+  assert.equal(T.toBuy(pieces, definitions, T.markOwned(pieces, definitions)).size, 0);
+});
 test('inventory counts manufacturer SKU variants and produces missing-only CSV', () => {
   const raw = fixture(),
     model = F.validateLayout(raw),

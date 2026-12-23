@@ -11,8 +11,8 @@ const root = path.resolve(__dirname, '../scx'),
 fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
 const P = G.path,
   E = G.attrs,
-  W = 170,
-  S = 85,
+  W = 160,
+  S = 80,
   shared = ['scx-classic-original-analogue', 'scx-advance'];
 const rect = (x: number, y: number, w: number, h: number, c: string, stroke = 'none', rx = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${c}" stroke="${stroke}"/>`;
@@ -27,14 +27,14 @@ const pt = (r: number, a: number) => G.pt(r, (a * Math.PI) / 180),
 const sp = (L = 360, n = 2) => ({
   type: 'straight',
   lengthMm: L,
-  widthMm: n === 1 ? 85 : W,
+  widthMm: n === 1 ? S : W,
   laneCount: n,
   laneSpacingMm: S,
 });
 const cp = (r = 2, a = 45, n = 2) => ({
   type: 'curve',
-  innerRadiusMm: 55 + (r - 1) * W + (n === 1 ? 85 : 0),
-  widthMm: n === 1 ? 85 : W,
+  innerRadiusMm: 60 + (r - 1) * W + (n === 1 ? S : 0),
+  widthMm: n === 1 ? S : W,
   angleDeg: a,
   laneCount: n,
   laneSpacingMm: S,
@@ -677,7 +677,7 @@ const pack = {
     laneSpacingMm: null as null,
     slotOffsetsMm: null as null,
     status: 'unverified',
-    note: 'No modern SCX cross-section established. Drawing helper uses arbitrary 170/85 coordinate proportions; these are not SCX measurements.',
+    note: 'SCX publishes no road width or slot spacing. The pieces use 160 and 80 mm, measured from the 2026 catalogue photo of the 360 mm straight; the lengths and sizes of the catalogue sets agree.',
   },
   sources,
   pieces,
@@ -759,7 +759,7 @@ publish({
   defs,
   introduction: [
     'Modern SCX has blue-grey road, silver rails and open-loop connectors. This pack includes the shared Universal pieces, analogue power track, Advance devices, borders and elevation hardware.',
-    'Published straight lengths and supported curve angles are recorded. Width, lane spacing and radii follow an approximate 170 mm grid taken from the drawings, so every piece places, snaps and measures; they are not verified measurements.',
+    'Published straight lengths and supported curve angles are recorded. The 160 mm width and 80 mm slot spacing are measured from the catalogue photo of the 360 mm straight. The R2 radius fits the sizes and lengths of the catalogue sets; R1, R3 and R4 follow from it, one road width apart.',
     'The community measurements you supplied are preserved separately. They distinguish 80 mm closing and 90 mm quarter straights, but the conflicting current SKU labels remain unresolved. R4 border appearance is provisional.',
   ],
   featured: [

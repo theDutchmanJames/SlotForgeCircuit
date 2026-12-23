@@ -2259,6 +2259,38 @@ test('Live preview drives one car per lane', async h => {
   );
 });
 
+test('I own these counts the selection, and Show to buy colours what is added beyond it', async h => {
+  await h.reload();
+  await h.click('#empty-demo');
+  await h.waitFor(`return document.querySelectorAll('#roads .piece').length > 4;`, 'the example track');
+  const count = () => h.js(`return document.querySelectorAll('#buy-layer .to-buy').length;`),
+    pieces = await h.js(`return document.querySelectorAll('#roads .piece').length;`);
+  assert((await count()) === 0, 'pieces were coloured before Show to buy was on');
+  // Other tests may have left owned pieces behind: start from none.
+  await h.click('#ts-tab-parts');
+  await h.js(
+    `for (let i = 0; i < document.querySelectorAll('#ts-parts-table .ts-own').length; i++) { const f = document.querySelectorAll('#ts-parts-table .ts-own')[i]; f.value = '0'; f.dispatchEvent(new Event('change')); }`
+  );
+  await h.click('#ts-tab-overview');
+  await h.click('#show-to-buy');
+  assert((await count()) === pieces, 'with nothing owned every piece is to buy');
+  await h.js(`document.getElementById('canvas').focus();`);
+  await h.key('a', ['control']);
+  await h.click('#own-selection');
+  await h.waitFor(`return !document.querySelector('#buy-layer .to-buy');`, 'the selection to count as owned');
+  await h.key('d', ['control']);
+  await h.waitFor(
+    `return document.querySelectorAll('#buy-layer .to-buy').length === ${pieces};`,
+    'the copies to be coloured'
+  );
+  assert(
+    (await h.js(`return document.getElementById('show-to-buy').textContent;`)) === 'To buy: ' + pieces,
+    'the button did not count the pieces to buy'
+  );
+  await h.click('#show-to-buy');
+  assert((await count()) === 0, 'Show to buy did not turn off');
+});
+
 async function run(win: BrowserWindow, context: UiContext = {}): Promise<UiReport> {
   const h: Harness = harness(win);
   h.context = context; // { app, where, origin, trackFiles } from the desktop shell

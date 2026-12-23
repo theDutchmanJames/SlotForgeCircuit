@@ -61,8 +61,8 @@ function road(
     }
     if (!afx) {
       for (const y of [3, w - 3]) body += P(line(y), 'none', '#ddded7', 1.2);
-      // Polistil track has no centre line.
-      if (brand !== 'polistil')
+      // Polistil and SCX Compact track have no centre line.
+      if (!['polistil', 'scx-compact'].includes(brand))
         body += P(
           line(w / 2),
           'none',
@@ -456,10 +456,13 @@ afx.add(
     ],
   }
 );
-afx.add('70617', 'Chicane set', 'Special track', road(ap(228.6), 'afx', { squeeze: true }), {
-  roadCount: null,
-  notes: ['Schematic identification; left/right chicane profiles and included curbs are not fully dimensioned.'],
-});
+for (const side of ['left', 'right'])
+  afx.add('70617-' + side, 'Chicane · ' + side, 'Special track', road(ap(228.6), 'afx', { squeeze: true }), {
+    sku: '70617',
+    notes: [
+      'One of the set’s two S-bends, left and right. Length and sideways step are estimated from the product photo.',
+    ],
+  });
 afx.finish();
 
 const go = make({
@@ -566,13 +569,13 @@ for (const [code, name, L, opts] of [
   ['61610', 'Narrow section', 228, { squeeze: true }],
   ['61616', 'Junction', 342, {}],
   ['61618', 'Mechanical switch', 342, { cross: true }],
-  ['61530', 'GO!!! connecting straight', 342, { start: true }],
+  ['61530', 'GO!!! connecting straight', 114, { start: true }],
   ['61647', 'Chicane', 228, { squeeze: true }],
 ] as [string, string, number, RoadOptions][]) {
   const v = road(gp(L), 'go', opts);
   if (code === '61616') v.body += rect(L / 2 - 57, -60, 114, 234, '#303236', '#8a8e90');
   if (code === '61530') {
-    v.body += rect(70, 114, 90, 35, '#292f34', '#8a8e90');
+    v.body += rect(8, 114, 98, 35, '#292f34', '#8a8e90');
     v.bounds[3] += 35;
   }
   go.add(code, name, 'Special track', v, {
@@ -663,7 +666,7 @@ const fl = make({
     },
   ],
   intro: [
-    'Historic black road with broad silver conductors, white edge lines and centre dashes. The manufacturer’s diagram provides three nested 45-degree flat-curve families: 3110, 3111 and 3112.',
+    'Historic black road with broad silver conductors, white edge lines and centre dashes. The manufacturer’s diagram provides three nested flat-curve families: 3110 (90 degrees), 3111 and 3112 (45 degrees).',
     '180 mm road width is published. Slot spacing is a clearly labelled 90 mm nominal assumption; do not treat calculated lane lengths as measured values. This is a separate connector family.',
   ],
   excluded: ['Later Monte Carlo additions', '1:24 cars and electrical spares', 'Unmeasured aftermarket borders'],
@@ -682,31 +685,30 @@ for (const [code, L] of [
     notes: ['Road dimensions from printed catalogue page 43; slot spacing / edge offsets are nominal assumptions.'],
   });
 }
-for (const [code, r, ri] of [
-  ['3110', 1, 95],
-  ['3111', 2, 275],
-  ['3112', 3, 455],
-] as [string, number, number][]) {
-  const p = { type: 'curve', innerRadiusMm: ri, widthMm: 180, angleDeg: 45, laneCount: 2, laneSpacingMm: 90 };
-  fl.add(code, `R${r} flat curve · 45°`, 'Curves', road(p, 'fleischmann'), {
+for (const [code, r, ri, a] of [
+  ['3110', 1, 95, 90],
+  ['3111', 2, 275, 45],
+  ['3112', 3, 455, 45],
+] as [string, number, number, number][]) {
+  const p = { type: 'curve', innerRadiusMm: ri, widthMm: 180, angleDeg: a, laneCount: 2, laneSpacingMm: 90 };
+  fl.add(code, `R${r} flat curve · ${a}°`, 'Curves', road(p, 'fleischmann'), {
     params: p,
     qty: 1,
-    dimensions: { innerRadiusMm: ri, outerRadiusMm: ri + 180, angleDeg: 45 },
+    dimensions: { innerRadiusMm: ri, outerRadiusMm: ri + 180, angleDeg: a },
     notes: [
-      'Manufacturer quarter-turn diagram shows two 45-degree sections per quarter circle. Road edges nest without gaps. Slot centres remain nominal.',
+      'In the manufacturer’s quarter-turn diagram, 3111 and 3112 have a joint at 45 degrees; 3110 is one piece of 90 degrees. Road edges nest without gaps. Slot centres remain nominal.',
     ],
   });
 }
 for (const [code, name, L, opts] of [
   ['3115', 'Connecting straight', 370, {}],
-  ['3121', 'Chicane section', 185, { squeeze: true }],
-  ['3122', 'Dead-strip straight', 185, {}],
+  ['3121', 'Narrowing section', 185, { squeeze: true }],
+  ['3122', 'Narrow-lane straight', 185, {}],
 ] as [string, string, number, RoadOptions][]) {
   const v = road(fp(L), 'fleischmann', opts);
   if (code === '3115') {
     v.body += rect(145, 72, 60, 36, '#41484c', '#838c92');
   }
-  if (code === '3122') v.body += rect(75, 0, 8, 180, '#383d40');
   fl.add(code, name, 'Special track', v, {
     dimensions: { roadLengthMm: L, roadWidthMm: 180 },
     notes: [
@@ -730,10 +732,10 @@ for (const [code, r] of [
 ] as [string, number][])
   fl.add(
     code,
-    `Banked curve · family ${r} · 30°`,
+    `Banked curve · R${r + 1} · 30°`,
     'Banked curves',
     road(
-      { type: 'curve', innerRadiusMm: r * 180, widthMm: 180, angleDeg: 30, laneCount: 2, laneSpacingMm: 90 },
+      { type: 'curve', innerRadiusMm: 95 + r * 180, widthMm: 180, angleDeg: 30, laneCount: 2, laneSpacingMm: 90 },
       'fleischmann',
       { bank: true }
     ),
@@ -1087,6 +1089,180 @@ po.add('A10', 'Bridge pylon', 'Accessories', hardware('bridge', 'polistil'), {
 });
 po.finish();
 
+// SCX Compact 1:43: 114 mm road, two slots 57 mm apart. The radii come from the layout sizes, piece counts and track
+// lengths of five sets in the 2021 and 2026 SCX catalogues, which they reproduce to within 4 cm (three to within 1 cm).
+const XCW = 114,
+  XCS = 57;
+const xc = make({
+  dir: 'scx-compact',
+  id: 'scx-compact',
+  title: 'SCX Compact',
+  manufacturer: 'SCX',
+  scale: '1:43',
+  width: XCW,
+  spacing: XCS,
+  color: '#2a2c2e',
+  sources: [
+    {
+      id: 'xc-2021',
+      title: 'SCX manufacturer catalogue 2021, pp. 5–8 and 20–21',
+      url: 'https://www.gaugemasterretail.com/media/downloads/SCXCatalogue2021_11_15.pdf',
+      note: '342 and 228 mm straights and the standard 90° curve (C10276X100). Piece counts, layout sizes and track lengths of Speed Masters (114 × 114 cm, 3.66 m) and Crazy Rally (6.6 m).',
+    },
+    {
+      id: 'xc-2026',
+      title: 'SCX manufacturer catalogue 2026, printed pp. 64–68 and 76–79',
+      url: 'https://www.gaugemasterretail.com/media/downloads/SCX_Catalogue_2026.pdf',
+      note: '114 mm straight, 45° curve and connection track in set contents; Kids Race (94 × 45.6 cm, 2.30 m); item numbers and pictures of the special pieces.',
+    },
+    {
+      id: 'xc-forum',
+      title: 'Slot Car Illustrated forum: routed track dimensions, 1/43',
+      url: 'https://www.slotcarillustrated.com/forum/scale-racing/-1-43-scale-slot-cars/63113-routed-track-dimensions',
+      note: 'Hobbyist measurement: SCX Compact road 114 mm wide, lanes 57 mm apart.',
+    },
+    {
+      id: 'xc-shop',
+      title: 'Amanda’s Hobbies: SCX Compact 1:43 track',
+      url: 'https://amandas-hobbies.com/collections/scx-compact-1-43-track',
+      note: 'C10472 lane change is as long as the standard straight; C10471 is the R1 banked curve, four sections.',
+    },
+  ],
+  issues: [
+    {
+      field: 'Curve radii',
+      detail:
+        'Worked out, not published: 171 mm (90° curve) and 285 mm (45° curve) to the middle of the road. With them, five catalogue sets come within 4 cm of their stated track length.',
+    },
+    {
+      field: 'Width and slot spacing',
+      detail:
+        'The 114 mm width and 57 mm slot spacing are a hobbyist measurement; the catalogue layout sizes agree with the width.',
+    },
+    {
+      field: 'Banked curve',
+      detail:
+        'Drawn as R1, 45°: the catalogue picture shows four pieces making a half circle, while a shop lists them as 22.5°.',
+    },
+    {
+      field: 'Special pieces',
+      detail:
+        'The lap counter track is assumed to be 114 mm long. The looping and ramps are drawn as trackside items: their heights, and the extra distance through the loop, are not counted.',
+    },
+  ],
+  intro: [
+    'The small SCX system for 1:43 cars: straights of 342, 228 and 114 mm and two curve sizes that nest. Compact track does not connect to the larger SCX track or to Carrera GO!!!.',
+    'Straight lengths are published. Curve radii are worked out from the layouts in the SCX catalogues; width and slot spacing are hobbyist measurements.',
+  ],
+  excluded: [
+    'Bridge supports and barriers that come only in sets',
+    'Older curves sold as "interior" 45°: no size found',
+  ],
+});
+const xp = (L: number) => ({ type: 'straight', lengthMm: L, widthMm: XCW, laneCount: 2, laneSpacingMm: XCS });
+for (const [code, L, sku, source] of [
+  ['342', 342, 'Compact 342', 'xc-2021'],
+  ['228', 228, 'Compact 228', 'xc-2021'],
+  ['114', 114, 'Compact 114', 'xc-2026'],
+] as [string, number, string, string][]) {
+  const p = xp(L);
+  xc.add(code, `Straight · ${L} mm`, 'Straights', road(p, 'scx-compact'), {
+    params: p,
+    sku,
+    sources: [source, 'xc-forum'],
+    dimensions: { lengthMm: L },
+    notes: ['Published length. Width and slot spacing are hobbyist measurements.'],
+  });
+}
+for (const [code, r, angle, sku] of [
+  ['R1-90', 1, 90, 'Compact 90°'],
+  ['R2-45', 2, 45, 'Compact 45°'],
+] as [string, number, number, string][]) {
+  const p = {
+    type: 'curve',
+    innerRadiusMm: r * XCW,
+    widthMm: XCW,
+    angleDeg: angle,
+    laneCount: 2,
+    laneSpacingMm: XCS,
+  };
+  xc.add(code, `R${r} curve · ${angle}°`, 'Curves', road(p, 'scx-compact'), {
+    params: p,
+    sku,
+    sources: ['xc-2021', 'xc-2026'],
+    dimensions: { angleDeg: angle, estimatedInnerRadiusMm: r * XCW },
+    notes: [`Angle published. Radius worked out from catalogue layouts: inner edge ${r * XCW} mm; R1 and R2 nest.`],
+  });
+}
+xc.pack.products.push({
+  sku: 'C10276X100',
+  name: 'Compact expansion track set',
+  contents: [
+    { pieceId: 'scx-compact:R1-90', quantity: 4 },
+    { pieceId: 'scx-compact:342', quantity: 2 },
+    { pieceId: 'scx-compact:228', quantity: 2 },
+  ],
+  sourceIds: ['xc-2021'],
+});
+for (const [code, sku, name, L, qty, opts, note] of [
+  [
+    'connection',
+    'Compact connection',
+    'Connection track · 114 mm',
+    114,
+    null,
+    {},
+    'Length worked out from the Kids Race set.',
+  ],
+  ['C10275', 'C10275X200', 'Lap counter track · 114 mm', 114, 1, { start: true }, 'Length assumed from the box size.'],
+  [
+    'C10472',
+    'C10472X200',
+    'Lane change · 342 mm',
+    342,
+    2,
+    { cross: true },
+    'As long as the standard straight; the slots cross once.',
+  ],
+] as [string, string, string, number, number | null, RoadOptions, string][])
+  xc.add(code, name, 'Special track', road(xp(L), 'scx-compact', opts), {
+    sku,
+    qty,
+    sources: ['xc-2026', 'xc-shop'],
+    notes: [note],
+  });
+xc.add(
+  'C10471',
+  'Banked R1 curve · 45°',
+  'Curves',
+  road(
+    { type: 'curve', innerRadiusMm: XCW, widthMm: XCW, angleDeg: 45, laneCount: 2, laneSpacingMm: XCS },
+    'scx-compact',
+    { bank: true }
+  ),
+  {
+    sku: 'C10471X200',
+    qty: 4,
+    sources: ['xc-2026', 'xc-shop'],
+    notes: ['Banked; angle read from the catalogue picture.'],
+  }
+);
+xc.add('C10380', 'Double looping set', 'Accessories', hardware('bridge', 'scx-compact'), {
+  sku: 'C10380X100',
+  qty: 1,
+  roadCount: 0,
+  sources: ['xc-2021', 'xc-2026'],
+  notes: ['Eight single-lane pieces that make two loops. Footprint approximated.'],
+});
+xc.add('C10520', 'Ramps', 'Accessories', hardware('guardrail', 'scx-compact'), {
+  sku: 'C10520X200',
+  qty: 1,
+  roadCount: 0,
+  sources: ['xc-2026'],
+  notes: ['Jump ramps that lie on the track. Footprint approximated.'],
+});
+xc.finish();
+
 /** track-packs/catalogue.json: the built-in packs. */
 interface CatalogueIndex {
   packs: { id: string; name: string; status: string; path: string; gallery: string }[];
@@ -1102,6 +1278,7 @@ for (const [dir, name] of [
   ['carrera-hybrid', 'Carrera Hybrid'],
   ['fleischmann-auto-rallye', 'Fleischmann Auto-Rallye'],
   ['polistil', 'Polistil 1/32'],
+  ['scx-compact', 'SCX Compact'],
 ]) {
   const p: TrackPack = JSON.parse(fs.readFileSync(path.join(base, dir, 'pack.json'))),
     ref = { id: p.id, name, status: p.status, path: dir + '/pack.json', gallery: dir + '/index.html' };

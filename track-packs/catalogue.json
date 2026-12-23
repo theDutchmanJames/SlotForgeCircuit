@@ -79,6 +79,13 @@
       "status": "nominal-planning",
       "path": "polistil/pack.json",
       "gallery": "polistil/index.html"
+    },
+    {
+      "id": "slotforge.scx-compact",
+      "name": "SCX Compact",
+      "status": "nominal-planning",
+      "path": "scx-compact/pack.json",
+      "gallery": "scx-compact/index.html"
     }
   ],
   "remainingRequestedPacks": []

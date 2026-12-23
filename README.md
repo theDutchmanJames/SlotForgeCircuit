@@ -90,11 +90,13 @@ Circuit includes ten manufacturer packs, alongside its routed wood tools and cus
 | Policar                           | 1:32        | Every piece, including adapters to Ninco and Fleischmann       |
 | ScaleAuto Pro Track               | 1:32        | Every piece, including the adapter to Carrera                  |
 | Ninco Classic / N-Digital         | 1:32        | Every piece: roads, striped borders, special track, barriers   |
-| SCX Universal / Classic / Advance | 1:32        | Every piece, on an approximate 170 mm road grid                |
+| SCX Universal / Classic / Advance | 1:32        | Every piece, on a 160 mm grid measured from the catalogue      |
 | AFX Racing / Tomy                 | HO / 1:64   | Every piece, banked curves and special track included          |
 | Carrera GO!!!                     | 1:43        | Every piece, crossing and lane changer included                |
 | Carrera Hybrid                    | 1:50        | Every slotless piece; cars follow the middle of the road       |
 | Fleischmann Auto-Rallye           | 1:32        | Every piece, crossing and banked curves included               |
+| Polistil 1/32                     | 1:32        | A series; curve radii worked out from track plans              |
+| SCX Compact                       | 1:43        | Main pieces; curve radii worked out from catalogue layouts     |
 
 The **Track Packs** page brings built-in catalogues and your own packs together. Search by name or scale, filter by **Built-in** or **My packs**, browse pieces, and choose **Use in builder** without replacing your current layout.
 

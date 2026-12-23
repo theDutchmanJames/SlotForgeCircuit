@@ -1,7 +1,7 @@
 Fleischmann Auto-Rallye
 Model scale: 1:32; slotted; physical units: mm.
 
-Historic black road with broad silver conductors, white edge lines and centre dashes. The manufacturer’s diagram provides three nested 45-degree flat-curve families: 3110, 3111 and 3112.
+Historic black road with broad silver conductors, white edge lines and centre dashes. The manufacturer’s diagram provides three nested flat-curve families: 3110 (90 degrees), 3111 and 3112 (45 degrees).
 
 180 mm road width is published. Slot spacing is a clearly labelled 90 mm nominal assumption; do not treat calculated lane lengths as measured values. This is a separate connector family.
 

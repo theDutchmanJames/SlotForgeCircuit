@@ -5459,25 +5459,25 @@
         "template": "straight",
         "parameters": {
           "type": "straight",
-          "lengthMm": 342,
+          "lengthMm": 114,
           "laneCount": 2,
           "laneSpacingMm": 60,
           "widthMm": 114,
           "detail": "finish",
           "box": [
-            40,
+            8,
             117,
-            110,
+            98,
             30
           ],
           "label": "POWER"
         },
         "derived": {
-          "outlineSvgPath": "M 0 0 H 342 V 114 H 0 Z",
+          "outlineSvgPath": "M 0 0 H 114 V 114 H 0 Z",
           "boundsMm": [
             0,
             0,
-            342,
+            114,
             147
           ],
           "lanePaths": [
@@ -5488,7 +5488,7 @@
                 27
               ],
               "end": [
-                342,
+                114,
                 27
               ],
               "segments": [
@@ -5499,13 +5499,13 @@
                     27
                   ],
                   "to": [
-                    342,
+                    114,
                     27
                   ]
                 }
               ],
-              "lengthMm": 342,
-              "d": "M 0 27 H 342"
+              "lengthMm": 114,
+              "d": "M 0 27 H 114"
             },
             {
               "id": "lane-2",
@@ -5514,7 +5514,7 @@
                 87
               ],
               "end": [
-                342,
+                114,
                 87
               ],
               "segments": [
@@ -5525,13 +5525,13 @@
                     87
                   ],
                   "to": [
-                    342,
+                    114,
                     87
                   ]
                 }
               ],
-              "lengthMm": 342,
-              "d": "M 0 87 H 342"
+              "lengthMm": 114,
+              "d": "M 0 87 H 114"
             }
           ],
           "connectors": [
@@ -5562,7 +5562,7 @@
             {
               "id": "b",
               "position": [
-                342,
+                114,
                 57
               ],
               "outwardAngleDeg": 0,
@@ -5570,21 +5570,21 @@
                 {
                   "pathId": "lane-1",
                   "position": [
-                    342,
+                    114,
                     27
                   ]
                 },
                 {
                   "pathId": "lane-2",
                   "position": [
-                    342,
+                    114,
                     87
                   ]
                 }
               ]
             }
           ],
-          "centrelineLengthMm": 342
+          "centrelineLengthMm": 114
         },
         "status": "approximate",
         "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."
@@ -5595,7 +5595,7 @@
         "bounds": [
           0,
           0,
-          342,
+          114,
           147
         ],
         "units": "illustrative-coordinate-units"

@@ -363,7 +363,8 @@ const carrera: Record<string, P> = {
   '20604-entry': border(345, 100, { taper: 'in', narrowMm: 30 }),
   '20604-middle': border(345, 100),
   '20604-exit': border(345, 100, { taper: 'out', narrowMm: 30 }),
-  '30356': pitKit(1380, CW, CS, 100),
+  // Entry, a standard straight and exit: three times 345 mm.
+  '30356': pitKit(1035, CW, CS, 100),
   // Hairpin kit: in, a tight turn with the slots drawn together, and out again.
   '20613': road(
     [[258.75], [200, 180], [258.75]],
@@ -402,8 +403,27 @@ const afx: Record<string, P> = {
   '70636': straight(381, AW, AS, box(90, 79, 200, 30, 'TERMINAL')),
   '70622': curve(152.4, 45, AW, AS, { detail: 'banked' }),
   '70625': curve(228.6, 45, AW, AS, { detail: 'banked' }),
-  '70614': curve(12, 180, AW, AS),
-  '70617': pinch(straight(228.6, AW, AS, { detail: 'kerbs' }), 16),
+  // One solid piece: both ends side by side, the road swinging out a little before the turn.
+  '70614': road([[30], [77.012, -25], [50, 230], [77.012, -25], [30]], AW, { laneCount: 2, laneSpacingMm: AS }),
+  // S-bends whose ends lie one road width apart sideways; the size is estimated from the product photo.
+  '70617-left': road(
+    [
+      [190.5, -36.8699],
+      [190.5, 36.8699],
+    ],
+    AW,
+    { laneCount: 2, laneSpacingMm: AS },
+    { detail: 'kerbs' }
+  ),
+  '70617-right': road(
+    [
+      [190.5, 36.8699],
+      [190.5, -36.8699],
+    ],
+    AW,
+    { laneCount: 2, laneSpacingMm: AS },
+    { detail: 'kerbs' }
+  ),
 };
 // Carrera GO!!!: 114 mm road, 60 mm slot spacing.
 const GW = 114,
@@ -413,7 +433,7 @@ const go: Record<string, P> = {
   '61610': pinch(straight(228, GW, GS), 24),
   '61616': crossing(342, GW, GS),
   '61618': changer(342, GW, GS, 'both', { detail: undefined }),
-  '61530': straight(342, GW, GS, { detail: 'finish', ...box(40, 117, 110, 30, 'POWER') }),
+  '61530': straight(114, GW, GS, { detail: 'finish', ...box(8, 117, 98, 30, 'POWER') }),
   '61647': pinch(straight(228, GW, GS, { detail: 'kerbs' }), 24),
   '61645': curve(342, 45, GW, GS),
   '61612': curve(114, 45, GW, GS, { detail: 'banked' }),
@@ -444,11 +464,12 @@ const FW = 180,
   FS = 90;
 const fleischmann: Record<string, P> = {
   '3115': straight(370, FW, FS, box(120, 183, 130, 28, 'POWER')),
-  '3121': pinch(straight(185, FW, FS, { detail: 'kerbs' }), 40),
-  '3122': straight(185, FW, FS, { detail: 'gap' }),
+  // 3121 brings the slots together, 3122 keeps them there; 60 mm is scaled from the catalogue drawing.
+  '3121': narrowing(185, FW, FS, 60),
+  '3122': straight(185, FW, 60),
   '3120': crossing(180, FW, FS),
-  '3151': curve(180, 30, FW, FS, { detail: 'banked' }),
-  '3152': curve(360, 30, FW, FS, { detail: 'banked' }),
+  '3151': curve(275, 30, FW, FS, { detail: 'banked' }),
+  '3152': curve(455, 30, FW, FS, { detail: 'banked' }),
   '3400': item(240, 12, 'rail', { tint: WHITE }),
   '3401': item(220, 40, 'support', { tint: GREY }),
   '3150': item(80, 40, 'support', { tint: GREY }),
@@ -471,10 +492,11 @@ const ninco: Record<string, P> = {
   '10223': curveBorder(961.37, 11.25, 50, 'outer', stripes),
   '10216-in': border(100, 50, { taper: 'in', ...stripes }),
   '10216-out': border(100, 50, { taper: 'out', ...stripes }),
-  '10110': pinch(straight(200, NW, NS, { detail: 'chevrons' }), 40),
+  // One usual end and one narrow end; 78 mm is scaled from the catalogue drawing.
+  '10110': narrowing(200, NW, NS, 78, false, { detail: 'chevrons' }),
   '10111': crossover(400, NW, NS, { detail: 'chevrons' }),
-  '10118': straight(200, NW, NS, box(60, 183, 80, 30, 'POWER')),
-  '10416': straight(200, NW, NS, box(60, 183, 80, 30, 'POWER')),
+  '10118': straight(400, NW, NS, box(160, 183, 80, 30, 'POWER')),
+  '10416': straight(400, NW, NS, box(160, 183, 80, 30, 'POWER')),
   '10413': straight(200, NW, NS, box(60, 183, 80, 30, 'WI-CO')),
   '40210': straight(200, NW, NS, box(60, 183, 80, 30, 'WI-CO')),
   '40207': changer(400, NW, NS, 'both'),
@@ -492,8 +514,8 @@ const ninco: Record<string, P> = {
     },
     { detail: 'sensors' }
   ),
-  '40204': pair(400, NW, NS, { detail: 'sensors' }),
-  '40203': pit(400, NW, NS, 90),
+  '40204': pair(800, NW, NS, { detail: 'sensors' }),
+  '40203': pitKit(1200, NW, NS, 90),
   '40206': straight(200, NW, NS, { detail: 'sensors' }),
   '40205': straight(400, NW, NS, box(150, 183, 100, 40, 'TOWER')),
   'barrier-red': item(220, 12, 'rail', { tint: RED }),
@@ -563,6 +585,23 @@ const scaleauto: Record<string, P> = {
 const XW = 156,
   XS = 78,
   barrier = { detail: 'barrier' };
+/** A 350 mm straight with one slot straight at `still` and the other running from `from` to `to`. */
+const sideSwipe = (still: number, from: number, to: number): P => ({
+  type: 'straight',
+  lengthMm: 350,
+  widthMm: XW,
+  laneOffsetsMm: [still, from],
+  laneRoutes: [
+    [
+      [0, still],
+      [1, still],
+    ],
+    [
+      [0, from],
+      [1, to],
+    ],
+  ],
+});
 const scalextric: Record<string, P> = {
   C8223: border(175, 60, barrier),
   'C8233-lead-in': border(350, 63, { taper: 'in' }),
@@ -578,10 +617,10 @@ const scalextric: Record<string, P> = {
   C8238: curveBorder(682, 22.5, 60, 'outer', barrier),
   C8279: curveBorder(1, 180, 57, 'inner'),
   C7017: { type: 'curve', innerRadiusMm: 370, angleDeg: 22.5, widthMm: 78, laneCount: 1 },
-  // The side-swipe system: transitions narrow the slots to 40 mm; its hairpin keeps them there.
-  C8201: { type: 'curve', innerRadiusMm: 58, angleDeg: 90, widthMm: XW, laneOffsetsMm: [58, 98], detail: 'kerbs' },
-  'C8246-in': narrowing(350, XW, XS, 40),
-  'C8246-out': narrowing(350, XW, XS, 40, true),
+  // The side-swipe system: the outer slot runs straight on, the inner one moves towards it; the hairpin keeps them there.
+  C8201: { type: 'curve', innerRadiusMm: 58, angleDeg: 90, widthMm: XW, laneOffsetsMm: [70.5, 117], detail: 'kerbs' },
+  'C8246-in': sideSwipe(39, 117, 85.5),
+  'C8246-out': sideSwipe(39, 85.5, 117),
   C8203: curve(214, 90, XW, XS, {
     laneRoutes: [
       [
@@ -596,51 +635,54 @@ const scalextric: Record<string, P> = {
   }),
   C8222: straight(175, XW, XS),
   C7036: changer(525, XW, XS, 'both'),
-  C7014: pitKit(730, XW, XS, 78, -1),
-  C7015: pitKit(730, XW, XS, 78),
+  // Entry and exit, 525 mm each.
+  C7014: pitKit(1050, XW, XS, 78, -1),
+  C7015: pitKit(1050, XW, XS, 78),
   C8296: curve(214, 45, XW, XS, { detail: 'banked' }),
   C8297: curve(370, 45, XW, XS, { detail: 'banked' }),
-  C8295: straight(233, XW, XS, { detail: 'rise' }),
+  // Two 233 mm straights, one passing over the other.
+  C8295: crossing(233, XW, XS, { detail: undefined }),
   C8210: crossing(408, XW, XS),
   C8211: straight(175, XW, XS, { detail: 'jump' }),
 };
-// SCX: 170 mm road, 85 mm slot spacing, curves in 170 mm steps from a 55 mm inner radius.
-const KW = 170,
-  KS = 85;
+// SCX: 160 mm road, 80 mm slot spacing, curves in 160 mm steps from a 60 mm inner radius. Measured from the
+// catalogue photo of the 360 mm straight; the sizes and lengths of the catalogue sets agree.
+const KW = 160,
+  KS = 80;
 const scx: Record<string, P> = {
   U10297X200: straight(360, KW, KS),
   U10298X200: straight(180, KW, KS),
   U10323X200: straight(80, KW, KS),
-  U10399X200: { type: 'straight', lengthMm: 360, widthMm: 85, laneCount: 1 },
-  U10301X200: curve(55, 45, KW, KS),
-  U10296X200: curve(225, 45, KW, KS),
-  U10322X200: curve(395, 22.5, KW, KS),
-  U10401X100: curve(565, 22.5, KW, KS),
-  U10400X200: { type: 'curve', innerRadiusMm: 140, angleDeg: 45, widthMm: 85, laneCount: 1 },
+  U10399X200: { type: 'straight', lengthMm: 360, widthMm: 80, laneCount: 1 },
+  U10301X200: curve(60, 45, KW, KS),
+  U10296X200: curve(220, 45, KW, KS),
+  U10322X200: curve(380, 22.5, KW, KS),
+  U10401X100: curve(540, 22.5, KW, KS),
+  U10400X200: { type: 'curve', innerRadiusMm: 140, angleDeg: 45, widthMm: 80, laneCount: 1 },
   U10475X200: crossover(360, KW, KS),
   U10364X200: straight(180, KW, KS),
-  U10360X400: straight(360, KW, KS, { detail: 'finish', ...box(140, 173, 80, 38, 'POWER') }),
-  U10327X200: curveBorder(225, 45, 48, 'outer', barrier),
-  U10326X200: curveBorder(395, 45, 48, 'outer', barrier),
-  U10473X200: curveBorder(565, 22.5, 48, 'outer', barrier),
-  U10474X200: curveBorder(735, 22.5, 48, 'outer', barrier),
+  U10360X400: straight(360, KW, KS, { detail: 'finish', ...box(140, 163, 80, 38, 'POWER') }),
+  U10327X200: curveBorder(220, 45, 48, 'outer', barrier),
+  U10326X200: curveBorder(380, 45, 48, 'outer', barrier),
+  U10473X200: curveBorder(540, 22.5, 48, 'outer', barrier),
+  U10474X200: curveBorder(700, 22.5, 48, 'outer', barrier),
   U10488X200: border(180, 48, barrier),
   'U10325X200-in': border(180, 51, { taper: 'in' }),
   'U10325X200-out': border(180, 51, { taper: 'out' }),
   U10324X200: item(180, 12, 'rail', { tint: RED }),
-  U10299X200: curveBorder(390, 45, 10, 'outer', { detail: 'wall', tint: RED }),
+  U10299X200: curveBorder(380, 45, 10, 'outer', { detail: 'wall', tint: RED }),
   U10591X100: item(3000, 10, 'wall', { tint: RED }),
   U10295X200: item(192, 30, 'support', { tint: RED }),
   'U10434X200-in': narrowing(360, KW, KS, 40, false, { detail: 'kerbs' }),
   'U10434X200-out': narrowing(360, KW, KS, 40, true, { detail: 'kerbs' }),
-  U10398X100: pinch(curve(55, 180, KW, KS, { detail: 'kerbs' }), 40),
-  U10537X100: curve(225, 180, KW, KS, { detail: 'banked' }),
+  U10398X100: pinch(curve(220, 180, KW, KS, { detail: 'kerbs' }), 40),
+  U10537X100: curve(220, 180, KW, KS, { detail: 'banked' }),
   U10538X100: straight(600, KW, KS, { detail: 'rise' }),
   E10288X200: changer(360, KW, KS, 'both'),
-  'E10403X200-left': pit(360, KW, KS, 85, false, -1),
-  'E10403X200-right': pit(360, KW, KS, 85),
+  'E10403X200-left': pit(360, KW, KS, 80, false, -1),
+  'E10403X200-right': pit(360, KW, KS, 80),
   E10291X200: straight(360, KW, KS, { detail: 'pit' }),
-  E10292X200: straight(360, KW, KS, { detail: 'finish', ...box(140, 173, 80, 50, 'ADVANCE') }),
+  E10292X200: straight(360, KW, KS, { detail: 'finish', ...box(140, 163, 80, 50, 'ADVANCE') }),
   E10478X100: pinch(straight(360, KW, KS, { detail: 'kerbs' }), 40),
   U10590X100: item(340, 40, 'lights', { tint: GREY }),
   A10593X100: item(180, 60, 'display', { label: '000' }),
@@ -661,6 +703,17 @@ const polistil: Record<string, P> = {
   A20: item(300, 12, 'rail', { tint: WHITE }),
   A10: item(120, 40, 'support', { tint: GREY }),
 };
+// SCX Compact 1:43: 114 mm road, 57 mm slot spacing; radii as in build-additional-packs.cts.
+const SC = 114,
+  SCS = 57;
+const scxCompact: Record<string, P> = {
+  connection: straight(114, SC, SCS, box(22, 117, 70, 40, 'POWER')),
+  C10275: straight(114, SC, SCS, { detail: 'finish', ...box(12, 117, 90, 90, 'LAP') }),
+  C10472: crossover(342, SC, SCS),
+  C10471: curve(114, 45, SC, SCS, { detail: 'banked' }),
+  C10380: item(342, 114, 'loop', { tint: GREY }),
+  C10520: item(230, 90, 'support', { tint: '#4aa3d8' }),
+};
 const TABLE: Record<string, Record<string, P>> = {
   carrera,
   'afx-racing': afx,
@@ -668,6 +721,7 @@ const TABLE: Record<string, Record<string, P>> = {
   'carrera-hybrid': hybrid,
   'fleischmann-auto-rallye': fleischmann,
   polistil,
+  'scx-compact': scxCompact,
   ninco,
   policar,
   scaleauto,
@@ -697,6 +751,7 @@ const STYLES: Record<string, G.RenderStyle> = {
   'slotforge.carrera-hybrid': { road: '#272b2e', dashes: false },
   'slotforge.fleischmann-auto-rallye': { road: '#262829', dashes: false },
   'slotforge.polistil': { road: '#2b2d2f', dashes: false },
+  'slotforge.scx-compact': { road: '#2a2c2e', dashes: false },
 };
 function apply(
   pack: { id: string; pieces: PackPiece<unknown>[] },

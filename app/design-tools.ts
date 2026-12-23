@@ -84,6 +84,35 @@ function group(items: SF.PlacedPiece[], ids: string[], remove = false): SF.Place
 }
 const inventoryKey = (d: Pick<SF.PieceDefinition, 'id' | 'family' | 'sku'>) =>
   d.sku ? d.family + '|sku:' + d.sku : d.id;
+/**
+ * The ids of the pieces you still have to buy: of each kind, the ones placed after your own ran out.
+ * Routed sections are made, not bought.
+ */
+function toBuy(items: SF.PlacedPiece[], defs: SF.Definitions, owned: Record<string, number> = {}): Set<string> {
+  return new Set(
+    inventory(
+      items.filter(p => !defs[p.definitionId].parameters.routed),
+      defs,
+      owned
+    ).flatMap(r => r.pieceIds.slice(r.owned))
+  );
+}
+/** The owned counts to raise so that you own at least these pieces; never lowers a count. */
+function markOwned(
+  group: SF.PlacedPiece[],
+  defs: SF.Definitions,
+  owned: Record<string, number> = {}
+): Record<string, number> {
+  return Object.fromEntries(
+    inventory(
+      group.filter(p => !defs[p.definitionId].parameters.routed),
+      defs,
+      owned
+    )
+      .filter(r => r.missing)
+      .map(r => [r.key, r.used])
+  );
+}
 function inventory(items: SF.PlacedPiece[], defs: SF.Definitions, owned: Record<string, number> = {}): InventoryRow[] {
   const map = new Map<string, Omit<InventoryRow, 'missing'>>();
   for (const p of items) {
@@ -655,6 +684,8 @@ export {
   group,
   inventoryKey,
   inventory,
+  toBuy,
+  markOwned,
   shoppingCSV,
   replace,
   gapSuggestions,

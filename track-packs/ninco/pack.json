@@ -9505,7 +9505,8 @@
               ]
             }
           ],
-          "previewRouting": "straight-through-only"
+          "previewRouting": "straight-through-only",
+          "centreDashSvgPath": "M 25.1046 90.9523 L 29.4232 91.3089 L 33.7368 91.7218 L 38.0446 92.1912 L 42.3459 92.7168 L 46.64 93.2987 L 50.9261 93.9366 M 70.5837 97.6046 L 74.8115 98.5553 L 79.0264 99.5612 L 83.2278 100.6221 L 87.415 101.7379 L 91.5873 102.9083 L 95.7439 104.1332 M 156.6192 129.3486 L 160.4244 131.4216 L 164.2023 133.5442 L 167.952 135.716 L 171.6731 137.9367 L 175.3647 140.2058 L 179.0264 142.5231 M 195.5202 153.8295 L 199.002 156.4091 L 202.4498 159.034 L 205.863 161.7038 L 209.2409 164.418 L 212.5831 167.1762 L 215.8889 169.9778"
         },
         "status": "approximate",
         "parameterEvidence": "Dimensions approximated from the catalogue drawing, published lengths and the pack grid."

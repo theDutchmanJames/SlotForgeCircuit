@@ -65,7 +65,7 @@ function validate(p: SF.PieceParameters): SF.PieceParameters {
       for (const c of road.changes || [])
         if (
           !Array.isArray(c) ||
-          c.length !== 4 ||
+          (c.length !== 4 && !(c.length === 5 && c[4] >= 0.05 && c[4] <= 0.5)) ||
           ![c[0], c[1]].every(i => Number.isInteger(i) && i >= 0 && i < road.laneOffsetsMm.length) ||
           c[0] === c[1] ||
           !(c[2] >= 0 && c[3] <= 1 && c[3] - c[2] > 0.01)
@@ -359,6 +359,8 @@ function render(input: SF.PieceParameters, style: RenderStyle = {}): SF.PieceGeo
           : `M 0 ${-(p.innerRadiusMm! + y)} A ${p.innerRadiusMm! + y} ${p.innerRadiusMm! + y} 0 0 1 ${pt(p.innerRadiusMm! + y, (p.angleDeg! * Math.PI) / 180)}`;
       body += path(d, 'none', '#e8e6e1', 2.5, 'stroke-dasharray="26 20"');
     }
+    if (g.centreDashSvgPath && !slotless && style.dashes !== false)
+      body += path(g.centreDashSvgPath, 'none', '#e8e6e1', 2.5);
   } else if (style.kerb !== false) {
     const k = Math.min(23, p.widthMm);
     if (p.type === 'straight-border') {

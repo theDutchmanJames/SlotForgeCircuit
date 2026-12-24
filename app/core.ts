@@ -1765,6 +1765,8 @@ function drawBody(d: SF.PieceDefinition, print = false): string {
           : `M 0 ${-r} A ${r} ${r} 0 0 1 ${G.pt(r, rad(p.angleDeg!))}`;
     body += G.path(line, 'none', print ? '#888' : '#dadbd3', 2, 'stroke-dasharray="20 18"');
   }
+  if (g.centreDashSvgPath && d.family.includes('carrera'))
+    body += G.path(g.centreDashSvgPath, 'none', print ? '#888' : '#dadbd3', 2);
   const afx = PL.NARROW_RAILS.has(d.family),
     go = d.family === 'slotforge.carrera-go',
     fleischmann = d.family === 'slotforge.fleischmann-auto-rallye';

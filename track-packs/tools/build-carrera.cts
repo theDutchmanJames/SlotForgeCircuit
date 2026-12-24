@@ -440,7 +440,7 @@ for (const [id, left, out, other] of [
       page: 90,
       mirror: { mode: 'counterpart', pieceId: 'carrera:' + other },
       notes: [
-        'Catalogue drawing includes a straight approach and a curve. The switching path, radius and bounds here are illustrative; not fit-ready.',
+        'A straight and an R1 60° curve. The slot leaves its lane on the straight and joins the other in the curve, drawn from photos of the 30362 and 30363.',
       ],
     }
   );
@@ -982,7 +982,7 @@ let board =
   );
 const featured = [
   ['30347', 'Double lane changer', '2 track pieces · 690 mm published assembly length'],
-  ['30364', 'Curve lane changer', 'Straight approach + curve · illustrative routes'],
+  ['30364', 'Curve lane changer', 'Straight + curve · routes drawn from photos'],
   ['30356', 'Pit lane kit components', '6 separate track pieces · illustrative arrangement'],
   ['30352', 'Control Unit', 'Equipment extends beyond the roadway'],
   ['30373', 'Chicane', '3 track pieces · 1035 mm longitudinal length'],

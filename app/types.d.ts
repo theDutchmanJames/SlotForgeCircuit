@@ -166,6 +166,8 @@ declare namespace SF {
     centrelineLengthMm: number;
     /** Lane changers: the crossing routes (track-packs/tools/geometry.ts switchingPaths()). */
     alternateLanePaths?: AlternateLanePath[];
+    /** The dashes between the slots of a road with lane changers, clear of the changing slot. */
+    centreDashSvgPath?: string;
     previewRouting?: string;
     /** Routed and FreeForm pieces: the outline as points, used instead of the template's shape. */
     sampledOutline?: number[][];

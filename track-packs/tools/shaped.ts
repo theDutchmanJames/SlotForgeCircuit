@@ -16,7 +16,10 @@ export interface ShapedRoad {
   parts: number[][];
   laneOffsetsMm: number[];
   laneRoutes?: number[][][];
-  /** Lane changers on this road: [from lane, to lane, start fraction, end fraction]. */
+  /**
+   * Lane changers on this road: [from lane, to lane, start fraction, end fraction]. An optional fifth number, 0.05
+   * to 0.5, makes the slot cross at a steady angle, easing in and out over that share of the change at each end.
+   */
   changes?: number[][];
 }
 /** A road as saved: its slots as offsets, or as a count and spacing (geometry.ts resolve() turns these into offsets). */
@@ -43,6 +46,18 @@ const rad = (d: number) => (d * Math.PI) / 180,
 function ease(u: number): number[] {
   const v = Math.max(0, Math.min(1, u));
   return [v ** 3 * (10 - 15 * v + 6 * v * v), 30 * v * v * (1 - v) ** 2, 60 * v * (1 - v) * (1 - 2 * v)];
+}
+/** Like ease, but steady in the middle: it speeds up and slows down over the share r at each end. */
+function steadyEase(u: number, r: number): number[] {
+  const v = Math.max(0, Math.min(1, u)),
+    top = 1 / (1 - r);
+  if (v > 0.5) {
+    const [e, e1, e2] = steadyEase(1 - v, r);
+    return [1 - e, e1, -e2];
+  }
+  if (v >= r) return [top * (v - r / 2), top, 0];
+  const w = v / r;
+  return [top * r * (w ** 3 - w ** 4 / 2), top * w * w * (3 - 2 * w), (top * 6 * w * (1 - w)) / r];
 }
 /** The total length of a centre line. */
 function lengthOf(parts: number[][]): number {
@@ -83,9 +98,9 @@ function offsetAt(knots: number[][], t: number): number[] {
   for (let i = 1; i < knots.length; i++)
     if (t <= knots[i][0] || i === knots.length - 1) {
       const [t0, o0] = knots[i - 1],
-        [t1, o1] = knots[i],
+        [t1, o1, steady] = knots[i],
         span = t1 - t0,
-        [e, e1, e2] = ease((t - t0) / span);
+        [e, e1, e2] = steady ? steadyEase((t - t0) / span, steady) : ease((t - t0) / span);
       return [o0 + (o1 - o0) * e, ((o1 - o0) * e1) / span, ((o1 - o0) * e2) / (span * span)];
     }
   return [knots[0][1], 0, 0];
@@ -276,6 +291,42 @@ function hullBounds(points: number[][]): number[] {
     y = Math.min(...ys);
   return [n(x), n(y), n(Math.max(...xs) - x), n(Math.max(...ys) - y)];
 }
+/** The dashed line between the two slots of a road with lane changers, left out where a changing slot runs over it. */
+function centreDashes(road: ShapedRoad): string {
+  const total = lengthOf(road.parts),
+    middle = (road.laneOffsetsMm[0] + road.laneOffsetsMm[1]) / 2,
+    dash = 26,
+    pitch = 46,
+    count = Math.floor(total / pitch),
+    first = (total - count * pitch + pitch - dash) / 2;
+  let d = '';
+  for (let i = 0; i < count; i++) {
+    const points: number[][] = [];
+    let clear = true;
+    for (let j = 0; j <= 6; j++) {
+      const t = (first + i * pitch + (dash * j) / 6) / total;
+      points.push(
+        laneSample(
+          road,
+          [
+            [0, middle],
+            [1, middle],
+          ],
+          total,
+          t
+        ).point
+      );
+      for (const [from, to, t0, t1, steady] of road.changes!) {
+        const o0 = road.laneOffsetsMm[from],
+          o1 = road.laneOffsetsMm[to],
+          u = (t - t0) / (t1 - t0);
+        if (Math.abs(o0 + (o1 - o0) * (steady ? steadyEase(u, steady) : ease(u))[0] - middle) < 10) clear = false;
+      }
+    }
+    if (clear) d += (d ? ' ' : '') + polyline(points);
+  }
+  return d;
+}
 /** A road piece made of shaped roads, branches and an outline (type 'track'). */
 function track(p: SF.PieceParameters): SF.PieceGeometry {
   const roads = p.roads as ShapedRoad[],
@@ -327,15 +378,10 @@ function track(p: SF.PieceParameters): SF.PieceGeometry {
     return { id: 'branch-' + (i + 1), d: polyline(path.points), lengthMm: path.lengthMm, laneIndex: spur.lane };
   });
   const alternates = roads.flatMap((road, r) =>
-    (road.changes || []).map(([from, to, t0, t1]) => {
+    (road.changes || []).map(([from, to, t0, t1, steady]) => {
       const o0 = road.laneOffsetsMm[from],
         o1 = road.laneOffsetsMm[to],
-        segment = sampleLane(road, [
-          [0, o0],
-          [t0, o0],
-          [t1, o1],
-          [1, o1],
-        ]),
+        segment = sampleLane(road, [[0, o0], [t0, o0], steady ? [t1, o1, steady] : [t1, o1], [1, o1]]),
         first = roads.slice(0, r).reduce((s, q) => s + q.laneOffsetsMm.length, 0),
         switching = segment.points.filter(
           (_, i) => segment.referenceFractions[i] >= t0 && segment.referenceFractions[i] <= t1
@@ -385,6 +431,9 @@ function track(p: SF.PieceParameters): SF.PieceGeometry {
     ...(through.length > 1 ? { through } : {}),
     ...(branches?.length ? { branches } : {}),
     ...(alternates.length ? { alternateLanePaths: alternates, previewRouting: 'straight-through-only' } : {}),
+    ...(roads.length === 1 && roads[0].changes?.length && roads[0].laneOffsetsMm.length === 2
+      ? { centreDashSvgPath: centreDashes(roads[0]) }
+      : {}),
   };
 }
 /** A trackside item without slots or ends (type 'scenery'): its footprint only. */

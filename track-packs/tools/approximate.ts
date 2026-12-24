@@ -315,29 +315,30 @@ const carrera: Record<string, P> = {
   '30343': changer(690, CW, CS, 'left'),
   '30345': changer(690, CW, CS, 'right'),
   '30347': changer(690, CW, CS, 'both'),
-  // Curve switches: a straight approach and an R1 60° bend (centre radius 300 mm).
+  // Curve switches: a straight approach and an R1 60° bend (centre radius 300 mm). The slot leaves its lane 110 mm
+  // into the straight and joins the other at the end of the bend, measured from a top view of photos of 30362 and 30363.
   '30362': road(
     [[345], [300, -60]],
     CW,
-    { laneCount: 2, laneSpacingMm: CS, changes: [[0, 1, 0.08, 0.48]] },
+    { laneCount: 2, laneSpacingMm: CS, changes: [[0, 1, 0.167, 1, 0.22]] },
     { detail: 'sensors' }
   ),
   '30363': road(
     [[345], [300, -60]],
     CW,
-    { laneCount: 2, laneSpacingMm: CS, changes: [[1, 0, 0.08, 0.48]] },
+    { laneCount: 2, laneSpacingMm: CS, changes: [[1, 0, 0.167, 1, 0.16]] },
     { detail: 'sensors' }
   ),
   '30364': road(
     [[345], [300, 60]],
     CW,
-    { laneCount: 2, laneSpacingMm: CS, changes: [[1, 0, 0.08, 0.48]] },
+    { laneCount: 2, laneSpacingMm: CS, changes: [[1, 0, 0.167, 1, 0.22]] },
     { detail: 'sensors' }
   ),
   '30365': road(
     [[345], [300, 60]],
     CW,
-    { laneCount: 2, laneSpacingMm: CS, changes: [[0, 1, 0.08, 0.48]] },
+    { laneCount: 2, laneSpacingMm: CS, changes: [[0, 1, 0.167, 1, 0.16]] },
     { detail: 'sensors' }
   ),
   '20516': pinch(straight(690, CW, CS), 40),

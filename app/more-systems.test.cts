@@ -337,3 +337,43 @@ test('Chicanes of Carrera Universal and Artin meet their narrow straights', () =
     assert.equal(F.compatible(a[0], b[0]), false, dir);
   }
 });
+test('Carrera curve switches leave their lane on the straight and join the other in the curve', () => {
+  // How far across the change is (0 to 1) at points along the road, read from top views of the real pieces.
+  const outToIn = [
+      [200, 0.11],
+      [300, 0.31],
+      [345, 0.4],
+      [456, 0.625],
+      [557, 0.835],
+    ],
+    inToOut = [
+      [209, 0.13],
+      [345, 0.38],
+      [437, 0.66],
+      [531, 0.87],
+    ];
+  for (const [code, inner, start, measured] of [
+    ['30362', 0, 0, inToOut],
+    ['30363', 0, 1, outToIn],
+    ['30364', 1, 1, inToOut],
+    ['30365', 1, 0, outToIn],
+  ] as [string, number, number, number[][]][]) {
+    const [d] = pieces('carrera-evolution-digital', code),
+      [route] = d.geometry.alternateLanePaths!,
+      // any: a sampled segment, which this route always is
+      { points, referenceFractions } = route.segments[0] as any;
+    assert.equal(route.fromLaneIndex, start, code);
+    assert.equal(route.toLaneIndex, 1 - start, code);
+    const turn = inner ? 1 : -1,
+      total = 345 + 100 * Math.PI;
+    for (const [s, share] of measured) {
+      const i = referenceFractions.findIndex((t: number) => t * total >= s),
+        part = (s / total - referenceFractions[i - 1]) / (referenceFractions[i] - referenceFractions[i - 1]),
+        [x, y] = [0, 1].map(k => points[i - 1][k] + part * (points[i][k] - points[i - 1][k])),
+        // The curve's centre is 300 mm to the inside of the middle of the road.
+        fromMiddle = x <= 345 ? turn * (y - 100) : 300 - Math.hypot(x - 345, y - (100 + turn * 300)),
+        across = (start === inner ? 50 - fromMiddle : fromMiddle + 50) / 100;
+      assert.ok(Math.abs(across - share) < 0.06, `${code} at ${s} mm: ${across.toFixed(2)}, measured ${share}`);
+    }
+  }
+});

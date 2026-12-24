@@ -1,10 +1,15 @@
-SlotForge Circuit — editor iteration (v0.13.0)
+SlotForge Circuit — editor iteration (v0.13.1)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.13.1 — CARRERA CURVE LANE CHANGERS REDRAWN
+Pieces 30362 to 30365 now look like the real ones: the slot leaves its lane
+on the straight and joins the other in the corner. Tracks already laid keep
+the old drawing and still fit; lay the piece again for the new one.
 
 NEW IN v0.13.0 — 22 MORE TRACK PACKS AND A TO-BUY VIEW
 New packs: SCX Compact, Scalextric Classic, Micro Scalextric (both

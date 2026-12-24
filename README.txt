@@ -1,10 +1,17 @@
-SlotForge Circuit — editor iteration (v0.13.1)
+SlotForge Circuit — editor iteration (v0.14.0)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.14.0 — 3D VIEW AND UPDATING OLDER PIECES
+Click 3D beside the zoom controls, or press 3, to see slopes and bridges.
+"Update older pieces" brings a saved track up to date when a pack has better
+sizes, and says first whether every joint still fits. Carrera Evolution is
+now 198 mm wide. Several special pieces are redrawn from photos. Pieces that
+share an order number are counted apart: check your owned numbers once.
 
 NEW IN v0.13.1 — CARRERA CURVE LANE CHANGERS REDRAWN
 Pieces 30362 to 30365 now look like the real ones: the slot leaves its lane

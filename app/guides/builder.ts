@@ -209,6 +209,35 @@ export default [
     <p>Prefer feet and inches? Choose <b>Imperial</b> in Settings.</p>`,
   },
   {
+    id: 'view-3d',
+    title: 'Seeing the track in 3D',
+    note: 'Look at heights, slopes and bridges from every side.',
+    words: '3d view three dimensional orbit turn tilt camera bridge slope height perspective',
+    related: ['preview', 'measure'],
+    body: `<p>Click <b>3D</b> beside the zoom controls, or press <kbd>3</kbd>. Click it again to go back to the plan.</p>
+    <ul class="hg-list">
+      <li><b>Drag</b> to turn and tilt. <b>Shift</b> and drag, or drag with the right button, to move. Scroll to zoom.</li>
+      <li><b>Fit track</b>, or a double-click, shows everything again.</li>
+      <li>Click a piece to select it, then use the edit bar and the tools on the right as usual. The 3D view follows every change.</li>
+      <li><b>▶ Live preview</b> runs its cars here too, up and down the slopes.</li>
+    </ul>
+    <p>To move or join pieces by hand, go back to the plan. The legs under raised track and the height of trackside items are only an impression.</p>`,
+  },
+  {
+    id: 'update-pieces',
+    title: 'Updating older pieces',
+    note: 'Bring a saved track up to date when a track pack gets better sizes.',
+    words: 'update old older pieces newer version pack correction resize size changed',
+    related: ['close-loop', 'parts'],
+    body: `<p>A saved track keeps the pieces as they were when you laid them. When a pack has better sizes since then, <b>Update older pieces</b> appears above the track.</p>
+    <ul class="hg-list">
+      <li>Click it to see what changes, and whether every joint still fits, before you decide.</li>
+      <li>The track is laid again from the first piece, so it can shift a little on the table.</li>
+      <li><b>Undo</b> puts the old pieces back.</li>
+    </ul>
+    <p>A piece that was split into two different ones cannot be updated by itself: delete it and lay the new one.</p>`,
+  },
+  {
     id: 'parts',
     title: 'Parts and shopping list',
     note: 'What this track needs, what you have, and what is left to buy.',
@@ -217,7 +246,7 @@ export default [
     tool: 'builder/parts',
     body: `<ul class="hg-list">
       <li>The <b>Parts</b> tab of the Track sheet compares what the track needs with what you own.</li>
-      <li>Type a number under <b>Own</b>. It counts for every track.</li>
+      <li>Type a number under <b>Own</b>. It counts for every track. Different pieces that share an order number each have their own count.</li>
       <li><b>I own these</b>, in the edit bar, counts the selected pieces as yours. It raises your numbers where needed and never lowers them.</li>
       <li><b>Show to buy</b>, above the track, colours the pieces you still have to buy. Click it again to turn it off.</li>
       <li><b>Copy shopping list</b> or <b>Save as CSV</b> gives you the list to take along.</li>

@@ -8,9 +8,9 @@ const test: typeof import('node:test') = require('node:test'),
 const def = (id: string, family = 'slotforge.carrera-evolution-digital') =>
   F.validateDefinition({ id, name: id, family, status: 'nominal', parameters: A.approximate(id) || base[id] });
 const base: Record<string, SF.PieceParameters> = {
-  straight: { type: 'straight', lengthMm: 345, widthMm: 200, laneCount: 2, laneSpacingMm: 100 },
-  curve: { type: 'curve', innerRadiusMm: 200, angleDeg: 60, widthMm: 200, laneCount: 2, laneSpacingMm: 100 },
-  pitStraight: { type: 'straight', lengthMm: 345, widthMm: 100, laneCount: 1 },
+  straight: { type: 'straight', lengthMm: 345, widthMm: 198, laneCount: 2, laneSpacingMm: 99 },
+  curve: { type: 'curve', innerRadiusMm: 198, angleDeg: 60, widthMm: 198, laneCount: 2, laneSpacingMm: 99 },
+  pitStraight: { type: 'straight', lengthMm: 345, widthMm: 99, laneCount: 1 },
 };
 /** Pieces joined end to end: each one's end a (or `from`) onto the previous piece's end b (or `to`). */
 function chain(defs: SF.Definitions, ids: string[], steps: { from?: number; to?: number }[] = []) {
@@ -85,17 +85,26 @@ test('A pit lane hangs off the loop: the lap closes with or without it, and the 
   assert.ok(!withPit.routes.some(r => r.sections.some(s => s.pieceId === 'pit')));
 });
 test('A crossing is passed once on each road, in a figure of eight', () => {
-  // Lobes of six 45° bends with a 204 mm centre radius run from one end of the crossing round to the next.
+  // The roads cross 116 mm from one end and 293 mm from the other; lobes of six 45° bends of that radius join them.
   const cross = def('scalextric:C8210', 'x'),
-    bend = F.validateDefinition({
-      id: 'bend',
-      name: 'bend',
-      family: 'x',
-      parameters: { type: 'curve', innerRadiusMm: 126, angleDeg: 45, widthMm: 156, laneCount: 2, laneSpacingMm: 78 },
-    }),
-    defs: SF.Definitions = { [cross.id]: cross, bend },
+    [small, large] = [116, 293].map(r =>
+      F.validateDefinition({
+        id: 'bend' + r,
+        name: 'bend',
+        family: 'x',
+        parameters: {
+          type: 'curve',
+          innerRadiusMm: r - 78,
+          angleDeg: 45,
+          widthMm: 156,
+          laneCount: 2,
+          laneSpacingMm: 78,
+        },
+      })
+    ),
+    defs: SF.Definitions = { [cross.id]: cross, [small.id]: small, [large.id]: large },
     pieces: SF.PlacedPiece[] = [{ ...F.pose(cross), id: 'x' }];
-  const lobe = (from: number, to: number, left: boolean) => {
+  const lobe = (from: number, to: number, left: boolean, bend: SF.PieceDefinition) => {
     let end = F.ports(pieces[0], defs)[from];
     for (let k = 0; k < 6; k++) {
       const p = F.join({ ...F.pose(bend), id: 'b' + from + k, flip: left }, bend, 0, end);
@@ -105,14 +114,57 @@ test('A crossing is passed once on each road, in a figure of eight', () => {
     return F.dist(end.position, F.ports(pieces[0], defs)[to].position);
   };
   // East end round to the north end turning left; south end round to the west end turning right.
-  assert.ok(lobe(1, 2, true) < 0.01);
-  assert.ok(lobe(3, 0, false) < 0.01);
+  assert.ok(lobe(1, 2, true, small) < 0.01);
+  assert.ok(lobe(3, 0, false, large) < 0.01);
   const net = I.laps(pieces, defs);
   assert.equal(net.closed, true, net.reason);
   assert.equal(net.routes.length, 2);
   for (const r of net.routes) {
     assert.equal(r.sections.filter(s => s.pieceId === 'x').length, 2);
     assert.equal(r.laps, undefined);
+  }
+});
+test('A turnout has a second two-lane road end, and the lap runs straight past it', () => {
+  const turnout = def('carrera-go:61618', 'x'),
+    [a, b, c] = turnout.geometry.connectors;
+  assert.equal(turnout.geometry.connectors.length, 3);
+  assert.deepEqual([a.branch, b.branch, c.branch], [undefined, undefined, true]);
+  assert.equal(c.outwardAngleDeg, 45);
+  assert.equal(c.lanes.length, 2);
+  // The road that leaves takes an ordinary straight.
+  const straight = F.validateDefinition({
+      id: 's',
+      name: 's',
+      family: 'x',
+      parameters: { type: 'straight', lengthMm: 342, widthMm: 114, laneCount: 2, laneSpacingMm: 60 },
+    }),
+    defs: SF.Definitions = { [turnout.id]: turnout, s: straight },
+    first = { ...F.pose(turnout), id: 't' },
+    side = F.join({ ...F.pose(straight), id: 's' }, straight, 0, F.ports(first, defs)[2]);
+  assert.equal(F.connections([first, side], defs).links.size, 2);
+});
+test('A lane change can run along a straight diagonal, as measured on the Carrera 30343', () => {
+  const d = def('carrera:30343'),
+    [route] = d.geometry.alternateLanePaths!,
+    // any: the crossing part of the route, a cubic curve
+    c = route.segments.find(s => (s as any).type === 'cubic') as any,
+    at = (t: number, k: number) =>
+      (1 - t) ** 3 * c.from[k] +
+      3 * (1 - t) ** 2 * t * c.control1[k] +
+      3 * (1 - t) * t * t * c.control2[k] +
+      t ** 3 * c.to[k];
+  assert.equal(d.parameters.switchEaseMm, 48, 'the check of a definition keeps it');
+  // Share of the way across, by distance from the entry end.
+  for (const [mm, share] of [
+    [131, 0.03],
+    [345, 0.41],
+    [381, 0.5],
+    [631, 0.97],
+  ]) {
+    let t = 0;
+    while (at(t, 0) < mm) t += 0.0005;
+    const across = (at(t, 1) - c.from[1]) / (c.to[1] - c.from[1]);
+    assert.ok(Math.abs(across - share) < 0.04, mm + ' mm: ' + across.toFixed(3));
   }
 });
 test('Adapters join two track systems, and nothing else joins the far end', () => {

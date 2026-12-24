@@ -13,6 +13,7 @@ import * as CatalogueFolders from './catalogue-folders.ts';
 import * as CustomPacks from './custom-packs.ts';
 import * as DesignLibrary from './design-library.ts';
 import * as DesignTools from './design-tools.ts';
+import * as PieceUpdates from './piece-updates.ts';
 import * as DesignToolsUI from './design-tools-ui.ts';
 import * as ElevationEditor from './elevation-editor.ts';
 import * as ElevationProfile from './elevation-profile.ts';
@@ -35,6 +36,7 @@ import * as RoutedChecks from './routed-checks.ts';
 import * as RoutedEditor from './routed-editor.ts';
 import * as SlotForgeIntegration from './integration.ts';
 import * as TableShapeEditor from './table-shape-editor.ts';
+import * as Track3D from './track-3d.ts';
 import * as TrackDrawing from './track-drawing.ts';
 import * as TrackExports from './track-exports.ts';
 import * as TrackPDF from './pdf-report.ts';
@@ -190,6 +192,8 @@ interface SelectDrag {
     packs: PackInfo[] = window.TRACK_PACKS;
   for (const pack of packs)
     for (const d of pack.pieces) if (d.parameters) defs[d.id] = { ...d, geometry: G.derive(d.parameters) };
+  // Order numbers that cover several kinds of piece: each kind is counted apart.
+  DesignTools.useCatalogue(packs);
   // Tracks saved by older versions may hold pictures of pieces; loading them places the real piece.
   F.useCatalogue(d => {
     const all = packs.flatMap(p => p.pieces).filter(x => x.family === d.family);
@@ -1049,6 +1053,57 @@ interface SelectDrag {
     } catch {}
     renderBuyLayer();
   }
+  // Pieces from an older track pack that have better measurements now.
+  const packIndex = PieceUpdates.index(packs.flatMap(p => p.pieces));
+  let pieceUpdates: PieceUpdates.Update[] = [];
+  const outdated = () => pieceUpdates.reduce((n, u) => n + u.count, 0);
+  function renderPieceUpdates() {
+    pieceUpdates = PieceUpdates.find(items, defs, packIndex);
+    const n = outdated();
+    $('update-pieces').hidden = !n;
+    $('update-pieces').textContent = `Update ${n} older ${n === 1 ? 'piece' : 'pieces'}`;
+  }
+  /** What a track says about joints that no longer fit after an update. */
+  const openedText = (p: PieceUpdates.UpdatePlan) =>
+    `${p.opened} ${p.opened === 1 ? 'joint no longer fits' : 'joints no longer fit'}` +
+    (p.gapMm > 0.05 ? `, with a gap of up to ${p.gapMm.toFixed(1)} mm` : '');
+  function askPieceUpdates() {
+    if (!pieceUpdates.length) return;
+    const n = outdated(),
+      plan = PieceUpdates.plan(items, defs, pieceUpdates),
+      result = $('update-pieces-result');
+    $('update-pieces-title').textContent = `Update ${n} older ${n === 1 ? 'piece' : 'pieces'}?`;
+    $('update-pieces-list').replaceChildren(
+      ...pieceUpdates.map(u => {
+        const li = document.createElement('li'),
+          small = document.createElement('small');
+        small.textContent = PieceUpdates.change(u, mm => Math.round(mm * 10) / 10 + ' mm');
+        li.append(u.count + ' × ' + u.to.name, small);
+        return li;
+      })
+    );
+    result.textContent = plan.opened
+      ? openedText(plan) + '. You can undo the update.'
+      : 'Every joint on your track still fits.';
+    result.classList.toggle('warn', plan.opened > 0);
+    $('update-pieces-dialog').showModal();
+  }
+  function updatePieces() {
+    $('update-pieces-dialog').close();
+    if (!pieceUpdates.length) return;
+    const n = outdated(),
+      plan = PieceUpdates.plan(items, defs, pieceUpdates);
+    checkpoint();
+    stop();
+    items = plan.pieces;
+    refresh();
+    say(
+      `${n} ${n === 1 ? 'piece' : 'pieces'} updated. ` +
+        (plan.opened ? openedText(plan) + '. ' : '') +
+        'Undo puts the old pieces back.',
+      plan.opened > 0
+    );
+  }
   /** Counts the selected pieces as yours, and colours what the track needs beyond them. */
   function ownSelection() {
     const group = selection();
@@ -1075,7 +1130,61 @@ interface SelectDrag {
     renderLaneLayer();
     if (playing) rebuildMotion();
   }
+  // The 3D view lies over the plan; everything else in the builder keeps working on the same track.
+  let view3d: ReturnType<typeof Track3D.view> = null,
+    in3d = false,
+    asked3d = 0,
+    refit3d = false;
+  const canvasHint = $('canvas-hint').textContent;
+  function render3D() {
+    if (!in3d || asked3d) return;
+    // Several changes in a row are drawn once.
+    asked3d = requestAnimationFrame(() => {
+      asked3d = 0;
+      if (!in3d) return;
+      view3d!.show(Track3D.build(items, defs, { selected: selectedIds, space: spaceGuide }));
+      if (refit3d) view3d!.fit();
+      refit3d = false;
+    });
+  }
+  function toggle3D() {
+    if (!in3d && !view3d) {
+      view3d = Track3D.view($('track-3d'), {
+        pick: (id, add) => {
+          if (!add) return select(id);
+          if (!id) return;
+          setSelection(selectedIds.has(id) ? [...selectedIds].filter(v => v !== id) : [...selectedIds, id]);
+          renderCanvas();
+          updateInspector();
+        },
+      });
+      if (!view3d) {
+        say('The 3D view needs WebGL, which is turned off or missing on this computer.', true);
+        return;
+      }
+    }
+    in3d = !in3d;
+    $('track-3d').hidden = !in3d;
+    $('view-3d').setAttribute('aria-pressed', String(in3d));
+    $('track-3d').parentElement!.classList.toggle('in-3d', in3d);
+    $('canvas-hint').textContent = in3d
+      ? 'Drag to turn · Shift + drag to move · scroll to zoom · click a piece to select it'
+      : canvasHint;
+    if (!in3d) {
+      $('canvas').focus({ preventScroll: true });
+      updateView();
+      return;
+    }
+    view3d!.show(Track3D.build(items, defs, { selected: selectedIds, space: spaceGuide }));
+    view3d!.fit();
+    $('track-3d').focus({ preventScroll: true });
+  }
+  function zoomBy(factor: number) {
+    if (in3d) view3d!.zoom(factor);
+    else zoom(factor);
+  }
   function renderCanvas(guide: SnapGuide | null = null) {
+    render3D();
     updatePieceColours();
     renderBuyLayer();
     renderLaneLayer();
@@ -1210,6 +1319,9 @@ interface SelectDrag {
   let fitPending = false;
   let selectionBar: ReturnType<typeof SelectionBar.setup> | null = null;
   function fit() {
+    // Another track, or Fit track: the 3D view fits it too, once it is built.
+    refit3d = in3d;
+    render3D();
     // While the builder is hidden the canvas has no size; fit again once it is shown.
     const size = $('canvas').getBoundingClientRect();
     fitPending = !size.width || !size.height;
@@ -1476,6 +1588,7 @@ interface SelectDrag {
             : 'One car per lane · slot-following demonstration'
           : network.reason;
     renderCanvas();
+    renderPieceUpdates();
     updateInspector();
     updateTimingControls();
     if (playing) rebuildMotion();
@@ -1723,14 +1836,23 @@ interface SelectDrag {
    * by an older version may carry its own counts; they count until the stock has that piece.
    */
   function ownedPieces(): Record<string, number> {
-    return { ...(planning.owned || {}), ...(customLibrary.stock || {}) };
+    return { ...DesignTools.splitShared(planning.owned), ...DesignTools.splitShared(customLibrary.stock) };
+  }
+  /** Sets one count; an older count of a shared order number is divided over its kinds first. */
+  function setStock(key: string, count: number) {
+    customLibrary = CP.setStock(
+      customLibrary.stock ? { ...customLibrary, stock: DesignTools.splitShared(customLibrary.stock) } : customLibrary,
+      key,
+      count
+    );
   }
   /** Sets your stock of these pieces (kept to 0–100,000, so a mistyped number is not an error). */
   function setOwned(counts: Record<string, number>) {
-    const keys = Object.keys(counts);
-    for (const key of keys) customLibrary = CP.setStock(customLibrary, key, counts[key]);
-    if (planning.owned && keys.some(key => key in planning.owned!)) {
-      const owned = { ...planning.owned };
+    const keys = Object.keys(counts),
+      own = DesignTools.splitShared(planning.owned);
+    for (const key of keys) setStock(key, counts[key]);
+    if (keys.some(key => key in own)) {
+      const owned = { ...own };
       for (const key of keys) delete owned[key];
       planning = F.Planning.validate({ ...planning, owned });
       persist();
@@ -2511,6 +2633,7 @@ interface SelectDrag {
     playing = false;
     $('play').textContent = '▶ Live preview';
     $('cars').replaceChildren();
+    view3d?.cars([]);
     lastTime = 0;
   }
   function togglePlay() {
@@ -2530,17 +2653,32 @@ interface SelectDrag {
     const dt = lastTime ? Math.min(0.05, (t - lastTime) / 1000) : 0;
     lastTime = t;
     const factor = Number($('playback').value);
-    const body: string[] = [];
+    const body: string[] = [],
+      cars: Track3D.Car[] = [],
+      size = F.PreviewCar.dimensions(previewCar);
     for (const [i, r] of network.routes.entries()) {
       if (!speedPlans[i]) continue; // Lanes changed while playing: the next start picks them up.
       carDistances[i] = ((carDistances[i] || 0) + speedPlans[i](carDistances[i] || 0) * dt * factor) % r.lengthMm;
       const q = I.atTravel(r, carDistances[i], timingOffset(r.id), integrationState.direction),
         drift = Math.sign(q.curvature) * profile.drift * Math.min(1, Math.abs(q.curvature) * 350);
+      if (in3d) {
+        const turn = timingOffset(r.id) + integrationState.direction * carDistances[i],
+          along = ((turn % r.lengthMm) + r.lengthMm) % r.lengthMm;
+        cars.push({
+          pieceId: r.sections.findLast(s => s.startMm <= along)?.pieceId || '',
+          x: q.x,
+          y: q.y,
+          heading: q.heading + drift,
+          ...size,
+          colour: LaneColours.of(laneColours, i),
+        });
+      }
       body.push(
         `<g class="car" transform="translate(${q.x} ${q.y}) rotate(${q.heading})"><g transform="rotate(${drift})">${F.PreviewCar.draw(previewCar, LaneColours.of(laneColours, i))}</g><circle r="2" fill="white"/></g>`
       );
     }
     $('cars').innerHTML = body.join('');
+    if (in3d) view3d!.cars(cars);
   }
 
   const sliderSpecs: [
@@ -2917,8 +3055,7 @@ interface SelectDrag {
     const d = { ...customDraft, id: 'custom:' + F.uid() };
     if (matchingCurve()) activePack().curveFamily = familyDraft();
     const owned = Number($('piece-form').elements.owned.value) || 0;
-    if (owned || customLibrary.stock?.[DesignTools.inventoryKey(d)])
-      customLibrary = CP.setStock(customLibrary, DesignTools.inventoryKey(d), owned);
+    if (owned || customLibrary.stock?.[DesignTools.inventoryKey(d)]) setStock(DesignTools.inventoryKey(d), owned);
     activePack().pieces.push(d);
     defs[d.id] = d;
     persistCustom();
@@ -2948,8 +3085,7 @@ interface SelectDrag {
     if (!pack) return say('This piece is no longer in your packs.', true);
     const d = { ...draft, id, pack: pack.name };
     const owned = Number($('piece-form').elements.owned.value) || 0;
-    if (owned || customLibrary.stock?.[DesignTools.inventoryKey(d)])
-      customLibrary = CP.setStock(customLibrary, DesignTools.inventoryKey(d), owned);
+    if (owned || customLibrary.stock?.[DesignTools.inventoryKey(d)]) setStock(DesignTools.inventoryKey(d), owned);
     $('piece-dialog').close();
     if (wbEditing()) {
       wbView.pack = pack.id;
@@ -3623,8 +3759,9 @@ interface SelectDrag {
       rotateBack: () => rotate(-1),
       fitSelection,
       fitTrack: fit,
-      zoomIn: () => zoom(0.8),
-      zoomOut: () => zoom(1.25),
+      zoomIn: () => zoomBy(0.8),
+      zoomOut: () => zoomBy(1.25),
+      toggle3d: toggle3D,
       toggleSidebars: () => BuilderLayout?.toggleSidebars(),
       toggleSnap: () => $('snap').click(),
       mirror,
@@ -3767,15 +3904,18 @@ interface SelectDrag {
   $('duplicate').onclick = duplicate;
   $('own-selection').onclick = ownSelection;
   $('show-to-buy').onclick = () => setShowToBuy(!showToBuy);
+  $('update-pieces').onclick = askPieceUpdates;
+  $('update-pieces-go').onclick = updatePieces;
   $('delete').onclick = remove;
   $('snap').onclick = () => {
     snapEnabled = !snapEnabled;
     $('snap').setAttribute('aria-pressed', String(snapEnabled));
     $('snap').textContent = snapEnabled ? 'Snap on' : 'Snap off';
   };
-  $('zoom-in').onclick = () => zoom(0.8);
-  $('zoom-out').onclick = () => zoom(1.25);
+  $('zoom-in').onclick = () => zoomBy(0.8);
+  $('zoom-out').onclick = () => zoomBy(1.25);
   $('fit').onclick = fit;
+  $('view-3d').onclick = toggle3D;
   // Follow canvas size changes (window resize, panels opening, first layout):
   // keep the view centred, and re-fit when the track is no longer on screen.
   let canvasSize: number[] | null = null;

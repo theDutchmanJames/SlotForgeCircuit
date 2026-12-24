@@ -125,6 +125,11 @@ function validate(p: SF.PieceParameters): SF.PieceParameters {
       p.switchEndMm! - p.switchStartMm! < 0.01
     )
       throw Error('Switch start must be before switch end, both within the piece length');
+    if (
+      p.switchEaseMm !== undefined &&
+      !(p.switchEaseMm > 0 && p.switchEaseMm <= (p.switchEndMm! - p.switchStartMm!) / 2)
+    )
+      throw Error('The bends of a lane change must fit between its start and end');
   }
   return p;
 }
@@ -167,15 +172,18 @@ function switchingPaths(p: SF.PieceParameters): SF.AlternateLanePath[] {
       y1 = p.laneOffsetsMm![toLaneIndex],
       x0 = p.switchStartMm!,
       x1 = p.switchEndMm!,
-      mid = (x0 + x1) / 2;
+      // A slot crosses in one long S, or along a straight diagonal with a short bend at each end.
+      bend = p.switchEaseMm ?? (x1 - x0) / 2,
+      m0 = x0 + bend,
+      m1 = x1 - bend;
     const from: SF.Point = [x0, y0],
-      control1: SF.Point = [mid, y0],
-      control2: SF.Point = [mid, y1],
+      control1: SF.Point = [m0, y0],
+      control2: SF.Point = [m1, y1],
       to: SF.Point = [x1, y1];
     // Adaptive Simpson integration of the cubic derivative gives the route
     // length without substituting the straight-line distance between slots.
     const speed = (t: number) =>
-      Math.hypot(3 * (1 - t) ** 2 * (mid - x0) + 3 * t * t * (x1 - mid), 6 * (1 - t) * t * (y1 - y0));
+      Math.hypot(3 * (1 - t) ** 2 * bend + 6 * (1 - t) * t * (m1 - m0) + 3 * t * t * bend, 6 * (1 - t) * t * (y1 - y0));
     const integrate = (
       a: number,
       b: number,

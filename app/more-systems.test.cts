@@ -365,14 +365,14 @@ test('Carrera curve switches leave their lane on the straight and join the other
     assert.equal(route.fromLaneIndex, start, code);
     assert.equal(route.toLaneIndex, 1 - start, code);
     const turn = inner ? 1 : -1,
-      total = 345 + 100 * Math.PI;
+      total = 345 + 99 * Math.PI;
     for (const [s, share] of measured) {
       const i = referenceFractions.findIndex((t: number) => t * total >= s),
         part = (s / total - referenceFractions[i - 1]) / (referenceFractions[i] - referenceFractions[i - 1]),
         [x, y] = [0, 1].map(k => points[i - 1][k] + part * (points[i][k] - points[i - 1][k])),
-        // The curve's centre is 300 mm to the inside of the middle of the road.
-        fromMiddle = x <= 345 ? turn * (y - 100) : 300 - Math.hypot(x - 345, y - (100 + turn * 300)),
-        across = (start === inner ? 50 - fromMiddle : fromMiddle + 50) / 100;
+        // The curve's centre is 297 mm to the inside of the middle of the road.
+        fromMiddle = x <= 345 ? turn * (y - 99) : 297 - Math.hypot(x - 345, y - (99 + turn * 297)),
+        across = (start === inner ? 49.5 - fromMiddle : fromMiddle + 49.5) / 99;
       assert.ok(Math.abs(across - share) < 0.06, `${code} at ${s} mm: ${across.toFixed(2)}, measured ${share}`);
     }
   }

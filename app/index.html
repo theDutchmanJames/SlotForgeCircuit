@@ -256,8 +256,14 @@
               title="Colour the pieces you still have to buy: more than you own of that piece"
               hidden
             >
-              Show to buy
-            </button>
+              Show to buy</button
+            ><button
+              type="button"
+              id="update-pieces"
+              class="btn small"
+              title="Some pieces on this track were corrected in a newer track pack"
+              hidden
+            ></button>
           </div>
           <!-- The tools of the selection: shown over the canvas while something is selected. It can be moved and collapsed. -->
           <div id="selection-bar" class="toolbar pb-tools selection-bar" role="toolbar" aria-label="Edit the selection">
@@ -319,8 +325,15 @@
             >
             <button id="selection-bar-collapse" type="button" class="btn pb-collapse" aria-expanded="true"></button>
           </div>
+          <canvas
+            id="track-3d"
+            tabindex="0"
+            role="img"
+            aria-label="The track in 3D. Drag to turn it, Shift and drag to move it, scroll to zoom, and click a piece to select it."
+            hidden
+          ></canvas>
           <div class="canvas-bottom">
-            <span>Drag to select · Shift-click to add · Space + drag to pan</span>
+            <span id="canvas-hint">Drag to select · Shift-click to add · Space + drag to pan</span>
             <div class="zoom-controls">
               <button id="zoom-out" class="btn square" aria-label="Zoom out">−</button><span id="zoom-level">100%</span
               ><button id="zoom-in" class="btn square" aria-label="Zoom in">＋</button
@@ -343,7 +356,14 @@
                 >
                   <path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
                   <rect x="9" y="9" width="6" height="6" rx="1" /></svg
-                ><span class="pb-word">Zoom to selection</span>
+                ><span class="pb-word">Zoom to selection</span></button
+              ><button
+                id="view-3d"
+                class="btn"
+                aria-pressed="false"
+                title="See the track in 3D, with its heights and bridges (3)"
+              >
+                3D
               </button>
             </div>
           </div>
@@ -1542,6 +1562,19 @@
       <label class="field">Track system<select id="template-pack"></select></label>
       <div id="template-grid" class="template-grid"></div>
       <p class="fine">Templates use your system’s standard straight and curves, so they close exactly.</p>
+    </dialog>
+    <dialog id="update-pieces-dialog" class="appdlg appdlg-confirm" aria-labelledby="update-pieces-title">
+      <h2 id="update-pieces-title">Update older pieces?</h2>
+      <p>
+        The track packs have better measurements for these pieces now. Updating joins your track up again, and borders
+        move along.
+      </p>
+      <ul id="update-pieces-list" class="update-list"></ul>
+      <p id="update-pieces-result" class="update-result" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-close="update-pieces-dialog">Not now</button
+        ><button type="button" id="update-pieces-go" class="btn primary">Update pieces</button>
+      </div>
     </dialog>
     <dialog id="confirm-dialog" class="appdlg appdlg-confirm appdlg-danger">
       <h2>Replace this track?</h2>

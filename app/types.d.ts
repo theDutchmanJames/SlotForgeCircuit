@@ -94,6 +94,8 @@ declare namespace SF {
     laneChange?: 'left' | 'right' | 'both';
     switchStartMm?: number;
     switchEndMm?: number;
+    /** From the switch start to where its straight diagonal meets the lane (and the same at the end); left out for one long S. */
+    switchEaseMm?: number;
     /** Plastic track with moved slots (app/plastic-lanes.ts settings()). */
     laneAdjustment?: PlasticLaneAdjustment;
     /** FreeForm circuits: the whole drawn model (app/freeform.ts). */

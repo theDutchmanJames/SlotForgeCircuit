@@ -268,9 +268,19 @@ function timingNetwork(net: MappedNetwork): MappedNetwork {
 function newPieceShape(p: SF.PieceParameters): boolean {
   return (
     ['track', 'scenery'].includes(p.type) ||
-    ['laneRoutes', 'slotless', 'endFamily', 'endWidthMm', 'taper', 'narrowMm', 'detail', 'box', 'label', 'tint'].some(
-      k => p[k] !== undefined
-    )
+    [
+      'laneRoutes',
+      'slotless',
+      'endFamily',
+      'endWidthMm',
+      'taper',
+      'narrowMm',
+      'detail',
+      'box',
+      'label',
+      'tint',
+      'switchEaseMm',
+    ].some(k => p[k] !== undefined)
   );
 }
 /** Every lap on the table: one loop, or several beside each other (four lanes made of two double tracks). */

@@ -12,6 +12,30 @@ const packs = w.window.TRACK_PACKS!;
 const scalextric = packs.find(p => p.id === 'slotforge.scalextric-sport-digital')!;
 const bySku = (sku: string) => scalextric.pieces.find(d => d.sku === sku)!;
 
+test('kinds that share an order number are counted apart, and older counts are divided over them', () => {
+  const go = packs.find(p => p.id === 'slotforge.carrera-go')!,
+    [a, b] = go.pieces.filter(d => d.sku === '20061658'),
+    base = a.family + '|sku:20061658';
+  assert.equal(T.inventoryKey(a), T.inventoryKey(b), 'without the packs both have one key');
+  T.useCatalogue(packs);
+  try {
+    assert.notEqual(T.inventoryKey(a), T.inventoryKey(b));
+    const one = bySku('C8205');
+    assert.equal(T.inventoryKey(one), one.family + '|sku:C8205', 'a number for one kind stays as it was');
+    // Seven saved before: four of one and three of the other; other counts stay.
+    const split = T.splitShared({ [base]: 7, other: 2 });
+    assert.deepEqual(split, { [T.inventoryKey(a)]: 4, [T.inventoryKey(b)]: 3, other: 2 });
+    assert.deepEqual(T.splitShared(split), split);
+    // Once a kind has its own count, the old one no longer counts.
+    assert.deepEqual(T.splitShared({ [base]: 7, [T.inventoryKey(b)]: 1 }), { [T.inventoryKey(b)]: 1 });
+    const items = [a, a, b].map(
+      (d, i) => ({ id: 'p' + i, definitionId: d.id, x: 0, y: 0, angle: 0 }) as SF.PlacedPiece
+    );
+    assert.deepEqual([...T.toBuy(items, { [a.id]: a, [b.id]: b }, { [T.inventoryKey(a)]: 1 })], ['p1', 'p2']);
+  } finally {
+    T.useCatalogue([]);
+  }
+});
 test('stock is saved with the library, survives a reload and is left out when empty', () => {
   const straight = bySku('C8205'),
     key = T.inventoryKey(straight);

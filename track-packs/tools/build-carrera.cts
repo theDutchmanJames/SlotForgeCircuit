@@ -54,10 +54,10 @@ const sources: Source[] = [
 ];
 const systems = ['evolution', 'digital-132', 'digital-124'],
   digital = ['digital-132', 'digital-124'];
-// Nominal design grid. These values are explicitly NOT exact mould dimensions.
-const W = 200,
-  S = 100,
-  B = 100;
+// Road, slot spacing and border in mm: rulers on real straights give 198 and 198.5 mm.
+const W = 198,
+  S = 99,
+  B = 99;
 const rect = (x: number, y: number, w: number, h: number, fill = '#242425', stroke = '#686b70', rx = 0) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${rx}"/>`;
 const label = (x: number, y: number, s: string | number, size = 14, color = '#e8e6e1') =>
@@ -70,7 +70,7 @@ const mirror = (s: string, h: number) => `<g transform="translate(0 ${h}) scale(
 function straight(L = 345, w = W, count = 2) {
   return G.render({ type: 'straight', lengthMm: L, widthMm: w, laneCount: count, laneSpacingMm: S });
 }
-function curve(r = 200, a = 60) {
+function curve(r = W, a = 60) {
   return G.render({ type: 'curve', innerRadiusMm: r, widthMm: W, angleDeg: a, laneCount: 2, laneSpacingMm: S });
 }
 function sensor(x: number, y: number) {
@@ -132,7 +132,7 @@ function add(id: string, name: string, group: string, visual: Visual, opts: Piec
       name,
       entry.preview.status === 'illustrative-only'
         ? 'Illustrative catalogue drawing. Not usable for snapping, dimensions or lane lengths.'
-        : 'Generated on a nominal 200 mm track / 100 mm lane-spacing grid. Not verified mould geometry.'
+        : 'Generated on a 198 mm track / 99 mm lane-spacing grid. Not verified mould geometry.'
     )
   );
   return entry;
@@ -414,11 +414,12 @@ for (const [id, name, mode, other] of [
 function turnSwitch(left: boolean, insideOut: boolean) {
   const v = straight(),
     c = curve();
-  let body = v.body + trans(c.body, 345, 400);
-  const endR = insideOut ? 350 : 250;
-  const startY = insideOut ? 150 : 50;
+  let body = v.body + trans(c.body, 345, 2 * W);
+  const endR = insideOut ? W * 1.75 : W * 1.25;
+  const startY = insideOut ? W * 0.75 : W * 0.25;
   const ep = G.pt(endR, Math.PI / 3);
-  body += G.rail(`M 0 ${startY} C 290 ${startY} 410 ${400 - endR} ${345 + ep[0]} ${400 + ep[1]}`) + sensor(55, startY);
+  body +=
+    G.rail(`M 0 ${startY} C 290 ${startY} 410 ${2 * W - endR} ${345 + ep[0]} ${2 * W + ep[1]}`) + sensor(55, startY);
   if (left) body = mirror(body, W);
   return { body, boundsMm: left ? [0, -202, 692, 402] : [0, 0, 692, 402] };
 }
@@ -525,7 +526,7 @@ for (const [id, name, decor] of [
   ['30361', 'Pit Stop Adapter Unit', 'FUEL'],
   ['30368', 'Single-lane Adapter Unit', 'AU'],
 ]) {
-  const p = { type: 'straight', lengthMm: 345, widthMm: 100, laneCount: 1, laneSpacingMm: 100 };
+  const p = { type: 'straight', lengthMm: 345, widthMm: W / 2, laneCount: 1, laneSpacingMm: S };
   const v = G.render(p);
   if (decor) v.body += label(148, 82, decor, 18) + sensor(80, 50);
   const { body, ...derived } = v;
@@ -537,7 +538,7 @@ for (const [id, name, decor] of [
       mode: decor ? 'forbidden' : 'reorient-same-piece',
       reason: decor ? 'Sensor/connection orientation must be preserved.' : undefined,
     },
-    notes: ['Nominal single-lane width 100 mm; exact width not specified.'],
+    notes: ['Single-lane width 99 mm, half the road; exact width not specified.'],
   });
   product(
     id,
@@ -610,7 +611,7 @@ for (const [id, name, ports] of [
   ['30358', 'Shoulder connecting section', true],
   ['30359', 'Shoulder complement', false],
 ] as [string, string, boolean][]) {
-  const v = G.render({ type: 'straight-border', lengthMm: 172.5, widthMm: 100, side: 'outer' });
+  const v = G.render({ type: 'straight-border', lengthMm: 172.5, widthMm: B, side: 'outer' });
   if (ports) v.body += rect(70, 45, 35, 22, '#11161c', '#69717e');
   add(id, name, 'Special borders', v, {
     systems: digital,
@@ -701,9 +702,9 @@ product(
   90
 );
 function hairpin() {
-  let v = G.render({ type: 'curve', innerRadiusMm: 200, widthMm: 200, angleDeg: 180, laneCount: 2, laneSpacingMm: 45 });
-  v.body += trans(straight(258.75).body, -258.75, -400) + trans(straight(258.75).body, -258.75, 200);
-  return { body: v.body, boundsMm: [-258.75, -400, 658.75, 800] };
+  let v = G.render({ type: 'curve', innerRadiusMm: W, widthMm: W, angleDeg: 180, laneCount: 2, laneSpacingMm: 45 });
+  v.body += trans(straight(258.75).body, -258.75, -2 * W) + trans(straight(258.75).body, -258.75, W);
+  return { body: v.body, boundsMm: [-258.75, -2 * W, 258.75 + 2 * W, 4 * W] };
 }
 add('20613', 'Hairpin kit', 'Special track', hairpin(), {
   kind: 'assembly',
@@ -872,14 +873,14 @@ const pack = {
     availability: 'Catalogue presence does not assert present-day retail availability.',
   },
   defaults: {
-    trackWidthMm: 200,
-    laneSpacingMm: 100,
-    shoulderWidthMm: 100,
-    status: 'nominal-design-grid',
+    trackWidthMm: 198,
+    laneSpacingMm: 99,
+    shoulderWidthMm: 99,
+    status: 'owner-measured-width',
     evidence:
-      'Outer-radius progression of 400/600/800/1000 mm is shown, rounded, in the manufacturer catalogue. This nominal drawing grid is not exact physical measurement.',
+      'Straights measured with a ruler are 198 and 198.5 mm wide. A full R1 circle of 79.2 cm and shop photos agree. The catalogue rounds the outer radii to 400/600/800/1000 mm.',
     previousStudy:
-      'The first study used provisional 198/99 mm parameters. Those files are preserved; no saved layout should be silently rescaled.',
+      'Up to version 0.13.1 the pack used a rounded 200/100 mm grid. Saved tracks keep their pieces until you update them.',
   },
   sources,
   pieces,

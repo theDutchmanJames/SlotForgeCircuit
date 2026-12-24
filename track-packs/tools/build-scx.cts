@@ -504,16 +504,15 @@ for (const y of [4, 166])
     P(`M 0 ${y + (y === 4 ? 9 : -9)} H 600`, 'none', '#d43c42', 9, 'stroke-dasharray="20 20"');
 for (const x of [180, 300, 420]) bridge.body += P(`M ${x} 0 V 170`, 'none', '#89939d', 0.7);
 bridge.bounds = [0, -35, 600, 240];
-add('U10538X100', 'Complete bridge set', 'Special track', bridge, {
-  kind: 'assembly',
-  qty: 1,
-  trackCount: null,
-  accessoryCount: null,
-  representation: 'assembly-identification',
-  notes: [
-    'Grey walls, red piers and striped kerbs. Schematic joints do not specify component count. Road length, elevation and clearance require documentation.',
-  ],
-});
+for (const part of ['rise', 'crest'])
+  add('U10538X100-' + part, 'Bridge section · ' + part, 'Special track', bridge, {
+    sku: 'U10538X100',
+    product: false,
+    notes: [
+      'The box shows four track sections, two of each kind, with two supports and barriers. Section length and height are not published.',
+    ],
+  });
+product('U10538X100', 'Complete bridge set', [component('U10538X100-rise', 2), component('U10538X100-crest', 2)]);
 add('E10288X200', 'Advance double lane changer', 'Advance track', crossed(true), {
   qty: null,
   systems: ['scx-advance'],

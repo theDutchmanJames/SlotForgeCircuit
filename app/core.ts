@@ -1052,6 +1052,7 @@ function validateDefinition(raw: any): SF.PieceDefinition {
     clean.laneChange = p.laneChange;
     clean.switchStartMm = p.switchStartMm;
     clean.switchEndMm = p.switchEndMm;
+    if (p.switchEaseMm !== undefined) clean.switchEaseMm = p.switchEaseMm;
   }
   if (['straight', 'curve'].includes(p.type)) {
     if (p.laneRoutes !== undefined) {

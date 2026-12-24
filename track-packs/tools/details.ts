@@ -158,10 +158,12 @@ function details(p: SF.PieceParameters, print = false, g?: SF.PieceGeometry): st
   } else if (kind === 'hazard' && g) {
     // Round the middle of a crossing: the square where the roads meet.
     const [bx, by, bw, bh] = g.boundsMm,
-      size = Math.min(w, bw, bh);
+      size = Math.min(w, bw, bh),
+      // Two roads: one along x at its own y, one along y at its own x.
+      [across, down] = p.type === 'track' && p.roads!.length === 2 ? p.roads! : [];
     s += r(
-      bx + bw / 2 - size / 2,
-      by + bh / 2 - size / 2,
+      (down ? down.x : bx + bw / 2) - size / 2,
+      (across ? across.y : by + bh / 2) - size / 2,
       size,
       size,
       'none',

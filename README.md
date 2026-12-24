@@ -56,6 +56,7 @@ The right-hand **Track tools** panel keeps a compact track summary above expanda
 - **Drag and snap:** magnetic connections join track ends. Side snapping aligns parallel straights and matching nested curves for layouts with more than two lanes. Hold Shift while dragging to bypass snapping.
 - **Arrange your layout:** rotate, mirror and duplicate pieces, select several at once, and use Undo/Redo while experimenting. Remembered mirroring makes it easier to keep adding corners in the direction you want.
 - **Include the finishing touches:** add matching borders to selected roads and change the foreground/background order where sections overlap.
+- **Keep saved tracks up to date:** when a track pack gets better sizes, **Update older pieces** shows what changes and whether every joint still fits, then lays the track again with the new pieces.
 - **Check the plan:** see open ends, piece quantities, the footprint including borders, and calculated track and lane lengths where the geometry supports them.
 
 **Quickly identify your pieces:** switch **Colour by piece** on above the left-hand catalogue. Curve radii and straight lengths get distinct colours in the catalogue and layout. Expand **Piece colour key** for the legend. Switch it off to restore normal artwork; saved colours and exports are unchanged.
@@ -209,6 +210,8 @@ Run **Live Preview** on a supported closed circuit to watch two cars follow its 
 In **Tune profile → Car size**, choose **1:32, 1:24, 1:42 or 1:64**, or enter a custom car length and width in millimetres. Both preview cars use those physical dimensions and zoom with the track. The presets scale a generic 4.5 m × 1.8 m car; use Custom for the dimensions of your actual model. Car size is saved with the track and does not change the driving profile.
 
 **Lap times:** **Tune profile → Lap times** shows a lap time and average speed for every lane, and how far each lane is behind the fastest. They use the same speed plan as Live Preview, so they are as realistic as your profile: set top speed, acceleration, braking and cornering to match your cars. Real laps also depend on motor, tyres, guide and driver; the preview does not check collisions or replace physical testing.
+
+**3D view:** click **3D** beside the zoom controls, or press **3**, to see the track with its slopes and bridges. Drag to turn, Shift and drag to move, scroll to zoom, and click a piece to select it. The preview cars drive here too.
 
 **Side view of heights:** once a circuit has heights, **Heights & bridges** shows the height along the lap for lane 1, with the highest point and the steepest climb; climbs over 10% are flagged. FreeForm shows the same side view under **Checks**.
 

@@ -125,7 +125,7 @@ const road = (parts: number[][], w: number, lane: Partial<P>, extra: Partial<P> 
   ...extra,
 });
 /** A pit lane entry (or exit): the main road with a single lane branching off to its own end beside it. */
-function pit(L: number, w: number, sp: number, laneW: number, exit = false, side: 1 | -1 = 1): P {
+function pit(L: number, w: number, sp: number, laneW: number, exit = false, side: 1 | -1 = 1, leavesMm = 0): P {
   const y = side > 0 ? w + laneW / 2 : -laneW / 2,
     far = side > 0 ? w + laneW : -laneW,
     // The branch side widens from the main road out to the branch's own end.
@@ -174,21 +174,49 @@ function pit(L: number, w: number, sp: number, laneW: number, exit = false, side
     outline,
     widthMm: w,
     detail: 'pit',
+    // Drawn from photos: the outer edge follows the branch in a smooth S from where it leaves.
+    ...(leavesMm
+      ? {
+          spurs: [{ road: 0, lane: side > 0 ? 1 : 0, at: leavesMm / L, end: [L, y, 0], widthMm: laneW }],
+          outline: [
+            ...(side > 0
+              ? [
+                  [0, 0],
+                  [L, 0],
+                ]
+              : [
+                  [L, w],
+                  [0, w],
+                ]),
+            ...(side > 0 ? edgeS(leavesMm, L, w, w + laneW).reverse() : [[0, 0], ...edgeS(leavesMm, L, 0, -laneW)]),
+            ...(side > 0 ? [[0, w]] : []),
+          ],
+        }
+      : {}),
   };
 }
+/** Points of an edge that runs sideways from y0 to y1 between x0 and x1, in a smooth S. */
+const edgeS = (x0: number, x1: number, y0: number, y1: number): number[][] =>
+  Array.from({ length: 21 }, (_, i) => {
+    const t = i / 20;
+    return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t * t * (3 - 2 * t)].map(v => Number(v.toFixed(3)));
+  });
 /** A pit lane kit as one piece: the main road with a single-lane pit lane beside it, out and back. */
-function pitKit(L: number, w: number, sp: number, laneW: number, side: 1 | -1 = 1): P {
+function pitKit(L: number, w: number, sp: number, laneW: number, side: 1 | -1 = 1, shape?: number[]): P {
   const y = side > 0 ? w + laneW / 2 : -laneW / 2,
     far = side > 0 ? w + laneW : -laneW,
     edge = side > 0 ? w : 0,
-    a = L * 0.3,
-    b = L * 0.7,
-    pitSide = [
-      [L * 0.85, edge],
-      [b, far],
-      [a, far],
-      [L * 0.15, edge],
-    ];
+    // Where the branch leaves and where it is beside the road; from photos when given.
+    [out, a] = shape || [L * 0.1, L * 0.3],
+    b = L - a,
+    pitSide = shape
+      ? [...edgeS(b, L - out, far, edge).reverse(), ...edgeS(out, a, edge, far).reverse()]
+      : [
+          [L * 0.85, edge],
+          [b, far],
+          [a, far],
+          [L * 0.15, edge],
+        ];
   return {
     type: 'track',
     roads: [
@@ -196,8 +224,8 @@ function pitKit(L: number, w: number, sp: number, laneW: number, side: 1 | -1 = 
       { x: a, y, angleDeg: 0, widthMm: laneW, laneCount: 1, parts: [[b - a]] },
     ],
     spurs: [
-      { road: 0, lane: side > 0 ? 1 : 0, at: 0.1, end: [a, y, 0], widthMm: laneW },
-      { road: 0, lane: side > 0 ? 1 : 0, at: 0.9, end: [b, y, 180], widthMm: laneW },
+      { road: 0, lane: side > 0 ? 1 : 0, at: out / L, end: [a, y, 0], widthMm: laneW },
+      { road: 0, lane: side > 0 ? 1 : 0, at: 1 - out / L, end: [b, y, 180], widthMm: laneW },
     ],
     outline:
       side > 0 ? [[0, 0], [L, 0], [L, w], ...pitSide, [0, w]] : [[0, 0], ...pitSide.reverse(), [L, 0], [L, w], [0, w]],
@@ -205,29 +233,28 @@ function pitKit(L: number, w: number, sp: number, laneW: number, side: 1 | -1 = 
     detail: 'pit',
   };
 }
-/** Two roads crossing at right angles, each `L` long. */
-function crossing(L: number, w: number, sp: number, extra: Partial<P> = {}): P {
-  const m = L / 2,
-    h = w / 2;
+/** Two roads crossing at right angles, each `L` long; the last argument is where they cross. */
+function crossing(L: number, w: number, sp: number, extra: Partial<P> = {}, [m, k] = [L / 2, L / 2]): P {
+  const h = w / 2;
   return {
     type: 'track',
     roads: [
-      { x: 0, y: m, angleDeg: 0, widthMm: w, laneCount: 2, laneSpacingMm: sp, parts: [[L]] },
+      { x: 0, y: k, angleDeg: 0, widthMm: w, laneCount: 2, laneSpacingMm: sp, parts: [[L]] },
       { x: m, y: 0, angleDeg: 90, widthMm: w, laneCount: 2, laneSpacingMm: sp, parts: [[L]] },
     ],
     outline: [
       [m - h, 0],
       [m + h, 0],
-      [m + h, m - h],
-      [L, m - h],
-      [L, m + h],
-      [m + h, m + h],
+      [m + h, k - h],
+      [L, k - h],
+      [L, k + h],
+      [m + h, k + h],
       [m + h, L],
       [m - h, L],
-      [m - h, m + h],
-      [0, m + h],
-      [0, m - h],
-      [m - h, m - h],
+      [m - h, k + h],
+      [0, k + h],
+      [0, k - h],
+      [m - h, k - h],
     ],
     widthMm: w,
     detail: 'hazard',
@@ -285,58 +312,61 @@ const RED = '#d52b32',
 /** A housing beside the road, below it: [x, y, width, height] and its label. */
 const box = (x: number, y: number, w: number, h: number, label = '') => ({ box: [x, y, w, h], label });
 
-// Carrera Evolution / Digital: 200 mm road, 100 mm slot spacing, 100 mm borders.
-const CW = 200,
-  CS = 100;
+// Carrera Evolution / Digital: 198 mm road, 99 mm slot spacing and 99 mm borders. Real straights
+// measure 198 and 198.5 mm, a full R1 circle is 79.2 cm across, and the shop photos scale to 198 as well.
+const CW = 198,
+  CS = 99;
+const diagonal = { switchStartMm: 83, switchEndMm: 679, switchEaseMm: 48 };
 const carrera: Record<string, P> = {
-  '20574': curve(200, 30, CW, CS, { detail: 'banked' }),
-  '20575': curve(400, 30, CW, CS, { detail: 'banked' }),
-  '20576': curve(600, 30, CW, CS, { detail: 'banked' }),
-  '20579': curve(800, 15, CW, CS, { detail: 'banked' }),
-  '20569': curveBorder(150, 30, 50, 'inner'),
-  '20564': curveBorder(400, 30, 100, 'outer'),
-  '20594': curveBorder(350, 30, 50, 'inner'),
-  '20565': curveBorder(600, 30, 100, 'outer'),
-  '20595': curveBorder(550, 30, 50, 'inner'),
-  '20566': curveBorder(800, 30, 100, 'outer'),
-  '20596': curveBorder(750, 15, 50, 'inner'),
-  '20580': curveBorder(1000, 15, 100, 'outer'),
-  '20598-left': border(200, 100, { taper: 'out' }),
-  '20598-right': border(200, 100, { taper: 'in' }),
+  '20574': curve(198, 30, CW, CS, { detail: 'banked' }),
+  '20575': curve(396, 30, CW, CS, { detail: 'banked' }),
+  '20576': curve(594, 30, CW, CS, { detail: 'banked' }),
+  '20579': curve(792, 15, CW, CS, { detail: 'banked' }),
+  '20569': curveBorder(148, 30, 50, 'inner'),
+  '20564': curveBorder(396, 30, 99, 'outer'),
+  '20594': curveBorder(346, 30, 50, 'inner'),
+  '20565': curveBorder(594, 30, 99, 'outer'),
+  '20595': curveBorder(544, 30, 50, 'inner'),
+  '20566': curveBorder(792, 30, 99, 'outer'),
+  '20596': curveBorder(742, 15, 50, 'inner'),
+  '20580': curveBorder(990, 15, 99, 'outer'),
+  '20598-left': border(200, 99, { taper: 'out' }),
+  '20598-right': border(200, 99, { taper: 'in' }),
   '20599-left': border(200, 50, { taper: 'out' }),
   '20599-right': border(200, 50, { taper: 'in' }),
-  '20600-left': border(200, 100, { taper: 'out', narrowMm: 50 }),
-  '20600-right': border(200, 100, { taper: 'in', narrowMm: 50 }),
+  '20600-left': border(200, 99, { taper: 'out', narrowMm: 50 }),
+  '20600-right': border(200, 99, { taper: 'in', narrowMm: 50 }),
   '20587-concave': straight(345, CW, CS, { detail: 'rise' }),
   '20587-convex': straight(345, CW, CS, { detail: 'crest' }),
-  '20597-concave': border(345, 100),
-  '20597-convex': border(345, 100),
+  '20597-concave': border(345, 99),
+  '20597-convex': border(345, 99),
   '20517': crossover(345, CW, CS),
-  '30343': changer(690, CW, CS, 'left'),
-  '30345': changer(690, CW, CS, 'right'),
-  '30347': changer(690, CW, CS, 'both'),
-  // Curve switches: a straight approach and an R1 60° bend (centre radius 300 mm). The slot leaves its lane 110 mm
+  // Straight lane changers, measured from top views: a straight diagonal from 131 to 631 mm, with a short bend at each end.
+  '30343': changer(690, CW, CS, 'left', diagonal),
+  '30345': changer(690, CW, CS, 'right', diagonal),
+  '30347': changer(690, CW, CS, 'both', diagonal),
+  // Curve switches: a straight approach and an R1 60° bend (centre radius 297 mm). The slot leaves its lane 110 mm
   // into the straight and joins the other at the end of the bend, measured from a top view of photos of 30362 and 30363.
   '30362': road(
-    [[345], [300, -60]],
+    [[345], [297, -60]],
     CW,
     { laneCount: 2, laneSpacingMm: CS, changes: [[0, 1, 0.167, 1, 0.22]] },
     { detail: 'sensors' }
   ),
   '30363': road(
-    [[345], [300, -60]],
+    [[345], [297, -60]],
     CW,
     { laneCount: 2, laneSpacingMm: CS, changes: [[1, 0, 0.167, 1, 0.16]] },
     { detail: 'sensors' }
   ),
   '30364': road(
-    [[345], [300, 60]],
+    [[345], [297, 60]],
     CW,
     { laneCount: 2, laneSpacingMm: CS, changes: [[1, 0, 0.167, 1, 0.22]] },
     { detail: 'sensors' }
   ),
   '30365': road(
-    [[345], [300, 60]],
+    [[345], [297, 60]],
     CW,
     { laneCount: 2, laneSpacingMm: CS, changes: [[0, 1, 0.167, 1, 0.16]] },
     { detail: 'sensors' }
@@ -344,47 +374,47 @@ const carrera: Record<string, P> = {
   '20516': pinch(straight(690, CW, CS), 40),
   '30350': pinch(straight(690, CW, CS, { detail: 'sensors' }), 30),
   '30351': pinch(straight(690, CW, CS, { detail: 'sensors' }), 30),
-  '30373': sBend(1035, 100, CW, CS, { detail: 'kerbs' }),
-  '30356-entry': pit(345, CW, CS, 100),
-  '30356-exit': pit(345, CW, CS, 100, true),
-  '30352': straight(345, CW, CS, { detail: 'finish', ...box(40, 206, 120, 72, 'CONTROL UNIT') }),
-  '30360': straight(345, CW, CS, box(110, 204, 125, 26, 'ADAPTER')),
+  '30373': sBend(1035, 99, CW, CS, { detail: 'kerbs' }),
+  '30356-entry': pit(345, CW, CS, 99),
+  '30356-exit': pit(345, CW, CS, 99, true),
+  '30352': straight(345, CW, CS, { detail: 'finish', ...box(40, 204, 120, 72, 'CONTROL UNIT') }),
+  '30360': straight(345, CW, CS, box(110, 202, 125, 26, 'ADAPTER')),
   '30370': straight(345, CW, CS, { detail: 'finish' }),
   '30371': straight(345, CW, CS, { detail: 'sensors' }),
-  '20518': straight(345, CW, CS, { detail: 'finish', ...box(40, 206, 120, 72, 'POWER') }),
-  '20515': straight(345, CW, CS, { detail: 'finish', ...box(40, 206, 120, 72, 'EVOLUTION') }),
-  '30344': straight(345, CW, CS, { detail: 'finish', ...box(40, 206, 120, 72, 'BLACK BOX') }),
-  '30358': border(172.5, 100),
-  '30359': border(172.5, 100),
-  '20602-entry': border(345, 100, { taper: 'in', narrowMm: 30 }),
-  '20602-middle': border(345, 100),
-  '20602-exit': border(345, 100, { taper: 'out', narrowMm: 30 }),
-  '20603-entry': border(345, 100, { taper: 'in', narrowMm: 30 }),
-  '20603-exit': border(345, 100, { taper: 'out', narrowMm: 30 }),
-  '20604-entry': border(345, 100, { taper: 'in', narrowMm: 30 }),
-  '20604-middle': border(345, 100),
-  '20604-exit': border(345, 100, { taper: 'out', narrowMm: 30 }),
+  '20518': straight(345, CW, CS, { detail: 'finish', ...box(40, 204, 120, 72, 'POWER') }),
+  '20515': straight(345, CW, CS, { detail: 'finish', ...box(40, 204, 120, 72, 'EVOLUTION') }),
+  '30344': straight(345, CW, CS, { detail: 'finish', ...box(40, 204, 120, 72, 'BLACK BOX') }),
+  '30358': border(172.5, 99),
+  '30359': border(172.5, 99),
+  '20602-entry': border(345, 99, { taper: 'in', narrowMm: 30 }),
+  '20602-middle': border(345, 99),
+  '20602-exit': border(345, 99, { taper: 'out', narrowMm: 30 }),
+  '20603-entry': border(345, 99, { taper: 'in', narrowMm: 30 }),
+  '20603-exit': border(345, 99, { taper: 'out', narrowMm: 30 }),
+  '20604-entry': border(345, 99, { taper: 'in', narrowMm: 30 }),
+  '20604-middle': border(345, 99),
+  '20604-exit': border(345, 99, { taper: 'out', narrowMm: 30 }),
   // Entry, a standard straight and exit: three times 345 mm.
-  '30356': pitKit(1035, CW, CS, 100),
+  '30356': pitKit(1035, CW, CS, 99),
   // Hairpin kit: in, a tight turn with the slots drawn together, and out again.
   '20613': road(
-    [[258.75], [200, 180], [258.75]],
+    [[258.75], [198, 180], [258.75]],
     CW,
     {
       laneCount: 2,
       laneSpacingMm: CS,
       laneRoutes: [
         [
-          [0, 50],
-          [0.3, 70],
-          [0.7, 70],
-          [1, 50],
+          [0, 49.5],
+          [0.3, 69.3],
+          [0.7, 69.3],
+          [1, 49.5],
         ],
         [
-          [0, 150],
-          [0.3, 130],
-          [0.7, 130],
-          [1, 150],
+          [0, 148.5],
+          [0.3, 128.7],
+          [0.7, 128.7],
+          [1, 148.5],
         ],
       ],
     },
@@ -433,9 +463,38 @@ const go: Record<string, P> = {
   '61609': crossover(228, GW, GS),
   '61610': pinch(straight(228, GW, GS), 24),
   '61616': crossing(342, GW, GS),
-  '61618': changer(342, GW, GS, 'both', { detail: undefined }),
+  // A turnout: a second road leaves the straight at 45°, measured from a top view. Mirror it for the other hand.
+  '61618': {
+    ...road([[342]], GW, { laneCount: 2, laneSpacingMm: GS }),
+    spurs: [
+      { road: 0, lane: 0, at: 0.26, end: [299.213, 155.787, 45], widthMm: GW },
+      { road: 0, lane: 1, at: 0.26, end: [256.787, 198.213, 45], widthMm: GW },
+    ],
+    outline: [
+      [0, 0],
+      [342, 0],
+      [342, 114],
+      [295.6, 114],
+      [318.305, 136.695],
+      [237.695, 217.305],
+      [167.6, 147.4],
+      [143.6, 129],
+      [116.5, 118],
+      [87, 114],
+      [0, 114],
+    ],
+  },
   '61530': straight(114, GW, GS, { detail: 'finish', ...box(8, 117, 98, 30, 'POWER') }),
-  '61647': pinch(straight(228, GW, GS, { detail: 'kerbs' }), 24),
+  // Two parts of about 230 mm bending opposite ways, with parallel ends; the angle is estimated from a photo.
+  '61647': road(
+    [
+      [585.7, -22.5],
+      [585.7, 22.5],
+    ],
+    GW,
+    { laneCount: 2, laneSpacingMm: GS },
+    { detail: 'kerbs' }
+  ),
   '61645': curve(342, 45, GW, GS),
   '61612': curve(114, 45, GW, GS, { detail: 'banked' }),
   '61646': curve(228, 45, GW, GS, { detail: 'banked' }),
@@ -501,9 +560,9 @@ const ninco: Record<string, P> = {
   '10413': straight(200, NW, NS, box(60, 183, 80, 30, 'WI-CO')),
   '40210': straight(200, NW, NS, box(60, 183, 80, 30, 'WI-CO')),
   '40207': changer(400, NW, NS, 'both'),
-  // Curved lane changer on an R2 45° bend (centre radius 331.37 mm).
+  // Curved lane changer on the footprint of an R2 90° bend (centre radius 331.37 mm).
   '40208': road(
-    [[331.37, 45]],
+    [[331.37, 90]],
     NW,
     {
       laneCount: 2,
@@ -638,13 +697,14 @@ const scalextric: Record<string, P> = {
   C8222: { ...straight(175, XW, XS), endFamily: 'slotforge.scalextric-classic', endWidthMm: XW },
   C7036: changer(525, XW, XS, 'both'),
   // Entry and exit, 525 mm each.
-  C7014: pitKit(1050, XW, XS, 78, -1),
-  C7015: pitKit(1050, XW, XS, 78),
+  C7014: pitKit(1050, XW, XS, 78, -1, [210, 510]),
+  C7015: pitKit(1050, XW, XS, 78, 1, [210, 510]),
   C8296: curve(214, 45, XW, XS, { detail: 'banked' }),
   C8297: curve(370, 45, XW, XS, { detail: 'banked' }),
   // Two 233 mm straights, one passing over the other.
   C8295: crossing(233, XW, XS, { detail: undefined }),
-  C8210: crossing(408, XW, XS),
+  // The roads cross off centre: 116 mm from one end, 293 mm from the other.
+  C8210: crossing(409, XW, XS, undefined, [293, 116]),
   C8211: straight(175, XW, XS, { detail: 'jump' }),
 };
 // SCX: 160 mm road, 80 mm slot spacing, curves in 160 mm steps from a 60 mm inner radius. Measured from the
@@ -679,10 +739,13 @@ const scx: Record<string, P> = {
   'U10434X200-out': narrowing(360, KW, KS, 40, true, { detail: 'kerbs' }),
   U10398X100: pinch(curve(220, 180, KW, KS, { detail: 'kerbs' }), 40),
   U10537X100: curve(220, 180, KW, KS, { detail: 'banked' }),
-  U10538X100: straight(600, KW, KS, { detail: 'rise' }),
+  // The bridge is four sections, two of each kind; their length is estimated from the picture on the box.
+  'U10538X100-rise': straight(360, KW, KS, { detail: 'rise' }),
+  'U10538X100-crest': straight(360, KW, KS, { detail: 'crest' }),
   E10288X200: changer(360, KW, KS, 'both'),
-  'E10403X200-left': pit(360, KW, KS, 80, false, -1),
-  'E10403X200-right': pit(360, KW, KS, 80),
+  // Each real piece widens from one lane to two; drawn with the lane beside it, so it fits a two-lane road.
+  'E10403X200-left': pit(360, KW, KS, 80, false, -1, 50),
+  'E10403X200-right': pit(360, KW, KS, 80, false, 1, 50),
   E10291X200: straight(360, KW, KS, { detail: 'pit' }),
   E10292X200: straight(360, KW, KS, { detail: 'finish', ...box(140, 163, 80, 50, 'ADVANCE') }),
   E10478X100: pinch(straight(360, KW, KS, { detail: 'kerbs' }), 40),

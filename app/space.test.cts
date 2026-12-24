@@ -30,21 +30,21 @@ test('The smallest room is found at the angle the track lies at', () => {
   for (const angle of [0, 17, 45, 90, 133]) {
     const room = S.smallestRoom(line(3, angle), defs)!;
     near(room.lengthMm, 1035, 0.01);
-    near(room.widthMm, 200, 0.01);
+    near(room.widthMm, 198, 0.01);
     // Turning by the angle it gives lays the track straight again.
     const b = F.bounds(S.moved(line(3, angle), { x: 0, y: 0, angle: room.angle }).items, defs);
     near(Math.max(b[2], b[3]), 1035, 0.01);
-    near(Math.min(b[2], b[3]), 200, 0.01);
+    near(Math.min(b[2], b[3]), 198, 0.01);
   }
   assert.equal(S.smallestRoom([], defs), null);
 });
 test('A rectangle needs no library: exact fits count, too small does not, and a diagonal is used when it must', () => {
   F.Overlaps.use(null);
-  const fit = S.findPlace(line(3, 90), defs, guide(1035, 200))!;
+  const fit = S.findPlace(line(3, 90), defs, guide(1035, 198))!;
   assert.ok(fit);
-  assert.ok(inside(S.moved(line(3, 90), fit).items, guide(1035, 200)));
-  assert.equal(S.findPlace(line(3), defs, guide(1034, 200)), null);
-  // 1,035 × 200 mm does not go straight into 1,000 × 1,000 mm, but it does from corner to corner.
+  assert.ok(inside(S.moved(line(3, 90), fit).items, guide(1035, 198)));
+  assert.equal(S.findPlace(line(3), defs, guide(1034, 198)), null);
+  // 1,035 × 198 mm does not go straight into 1,000 × 1,000 mm, but it does from corner to corner.
   const diagonal = S.findPlace(line(3), defs, guide(1000, 1000))!;
   assert.ok(diagonal && diagonal.angle % 90 !== 0);
   assert.ok(inside(S.moved(line(3), diagonal).items, guide(1000, 1000)));
@@ -62,10 +62,10 @@ test('With the library loaded', async t => {
   await t.test('surfaces: joined pieces add up, and the space loses what the track covers', () => {
     const items = line(3).map(p => ({ ...p, x: p.x + 600, y: 0 })),
       a = S.areas(items, defs, guide(3000, 1000))!;
-    near(a.trackMm2, 3 * 345 * 200, 1);
-    near(a.freeMm2!, 3000 * 1000 - 3 * 345 * 200, 1);
+    near(a.trackMm2, 3 * 345 * 198, 1);
+    near(a.freeMm2!, 3000 * 1000 - 3 * 345 * 198, 1);
     // A piece on top of another covers nothing extra.
-    near(S.areas([...items, { ...items[0], id: 'twice' }], defs, null)!.trackMm2, 3 * 345 * 200, 1);
+    near(S.areas([...items, { ...items[0], id: 'twice' }], defs, null)!.trackMm2, 3 * 345 * 198, 1);
   });
   await t.test('how far pieces stick out, plastic track included', () => {
     const space = guide(1000, 600),
@@ -83,7 +83,7 @@ test('With the library loaded', async t => {
   });
   await t.test('an L-shaped room: the track goes round the missing corner, never through it', () => {
     // An L-shaped track only fits with its bend round that corner.
-    const corner = [...line(4), ...line(3, 90).map(p => ({ ...p, id: 'q' + p.id, x: p.x + 200, y: p.y + 200 }))],
+    const corner = [...line(4), ...line(3, 90).map(p => ({ ...p, id: 'q' + p.id, x: p.x + 198, y: p.y + 198 }))],
       room = (side: string) =>
         guide(2000, 1500, { shape: { type: 'l', corner: side, cutoutLengthMm: 1600, cutoutWidthMm: 1150 } });
     for (const side of ['top-right', 'top-left', 'bottom-right', 'bottom-left']) {

@@ -33,16 +33,16 @@ test('With the library loaded', async t => {
   m.setup();
   O.use(m);
   await t.test('joined and side-by-side pieces only touch; crossed pieces overlap', () => {
-    const joined = [at('a', 0, 0), at('b', 345, 0), at('s', 0, 200)];
+    const joined = [at('a', 0, 0), at('b', 345, 0), at('s', 0, 198)];
     assert.deepEqual(O.find(joined, carrera, F), []);
     const found = O.find([...joined, at('o', 100, 50, 30)], carrera, F)!;
     assert.deepEqual(found.map(o => [...o.pieceIds].sort().join()).sort(), ['a,o', 'b,o', 'o,s']);
-    // 200 x 200 mm straights on top of each other: 199 x 199 mm after the margin on every side.
+    // 200 mm of two 198 mm wide straights on top of each other: 199 x 197 mm after the margin on every side.
     const square = O.find([at('a', 0, 0), at('b', 145, 0)], carrera, F)!;
-    assert.ok(Math.abs(square[0].areaMm2 - 199 * 199) < 1, String(square[0].areaMm2));
+    assert.ok(Math.abs(square[0].areaMm2 - 199 * 197) < 1, String(square[0].areaMm2));
     assert.deepEqual(
       square[0].point.map(v => Math.round(v)),
-      [245, 100]
+      [245, 99]
     );
   });
   await t.test('mirrored pieces and curves are found the same way as plain ones', () => {
@@ -82,7 +82,7 @@ test('With the library loaded', async t => {
     const flat = [at('a', 0, 0), at('o', 100, 50, 30)],
       list = DT.issues(flat, carrera, null).filter(i => i.code === 'overlap');
     assert.equal(list.length, 1);
-    assert.match(list[0].message, /overlap by 25,\d{3} mm²/);
+    assert.match(list[0].message, /overlap by 24,\d{3} mm²/);
     assert.deepEqual(list[0].pieceIds, ['a', 'o']);
     const bridge = [at('a', 0, 0), at('o', 100, 50, 30, height(100))],
       high = DT.issues(bridge, carrera, null);

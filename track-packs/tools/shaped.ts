@@ -377,6 +377,28 @@ function track(p: SF.PieceParameters): SF.PieceGeometry {
     });
     return { id: 'branch-' + (i + 1), d: polyline(path.points), lengthMm: path.lengthMm, laneIndex: spur.lane };
   });
+  // Branches that end side by side, closer together than their road is wide, are the slots of one road end.
+  for (let i = connectors.length - 1; i > 0; i--) {
+    const c = connectors[i];
+    if (!c.branch) continue;
+    const j = connectors.findIndex((o, k) => {
+      const dx = c.position[0] - o.position[0],
+        dy = c.position[1] - o.position[1],
+        h = rad(c.outwardAngleDeg);
+      return (
+        k < i &&
+        !!o.branch &&
+        Math.abs(o.outwardAngleDeg - c.outwardAngleDeg) < 0.01 &&
+        Math.abs(dx * Math.cos(h) + dy * Math.sin(h)) < 0.05 &&
+        Math.hypot(dx, dy) < c.widthMm!
+      );
+    });
+    if (j < 0) continue;
+    const o = connectors[j];
+    o.position = [n((o.position[0] + c.position[0]) / 2), n((o.position[1] + c.position[1]) / 2)];
+    o.lanes = [...o.lanes, ...c.lanes];
+    connectors.splice(i, 1);
+  }
   const alternates = roads.flatMap((road, r) =>
     (road.changes || []).map(([from, to, t0, t1, steady]) => {
       const o0 = road.laneOffsetsMm[from],

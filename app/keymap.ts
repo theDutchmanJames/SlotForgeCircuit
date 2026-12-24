@@ -30,6 +30,7 @@ export const ACTIONS: Action[] = [
   { id: 'fitTrack', label: 'Fit track', group: 'View', defaults: ['Shift+F'] },
   { id: 'zoomIn', label: 'Zoom in', group: 'View', defaults: ['+', '='] },
   { id: 'zoomOut', label: 'Zoom out', group: 'View', defaults: ['-'] },
+  { id: 'toggle3d', label: '3D view on or off', group: 'View', defaults: ['3'] },
   { id: 'toggleSidebars', label: 'Hide or show both sidebars', group: 'View', defaults: ['H'] },
   { id: 'measure', label: 'Measure distance / angle', group: 'Measure', defaults: ['Shift+M'] },
   { id: 'measurePieces', label: 'Measure between two pieces', group: 'Measure', defaults: ['Shift+P'] },

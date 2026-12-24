@@ -36,9 +36,9 @@ The pack itself is data-only. A future importer must validate its schema and
 assets; do not execute code supplied by third-party packs.
 
 Accuracy and scope
-The 200 mm road / 100 mm spacing / 100 mm border grid is explicitly NOMINAL.
-It is not established as exact mould dimensions. The original 198/99 study
-is preserved separately. Neither should be presented as certified geometry.
+Carrera Evolution / Digital uses a 198 mm road, 99 mm slot spacing and 99 mm
+borders. Rulers on real straights give 198 and 198.5 mm. Up to version 0.13.1
+the pack used a rounded 200/100 mm grid.
 The cited manufacturer catalogue supplies identities, angles and many lengths,
 but lacks engineering measurements needed for precise special-piece geometry.
 Unknown dimensions remain unknown, following the request to use published data.

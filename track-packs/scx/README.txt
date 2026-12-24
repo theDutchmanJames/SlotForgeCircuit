@@ -1,6 +1,6 @@
 SCX Universal / Classic / Advance — design draft 0.1.0
 
-36 original SVG illustrations and 33 product definitions.
+37 original SVG illustrations and 33 product definitions.
 Open index.html. All geometry is pending: 0 snapping/fit/length models.
 Published lengths and curve angles are retained as partial evidence.
 Do not measure the SVGs; their coordinates are arbitrary drawing units.

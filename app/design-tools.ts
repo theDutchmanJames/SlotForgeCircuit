@@ -82,8 +82,44 @@ function group(items: SF.PlacedPiece[], ids: string[], remove = false): SF.Place
     return q;
   });
 }
-const inventoryKey = (d: Pick<SF.PieceDefinition, 'id' | 'family' | 'sku'>) =>
-  d.sku ? d.family + '|sku:' + d.sku : d.id;
+/** Order numbers sold as a set of different pieces, by plain key: the name of each kind (useCatalogue()). */
+const sharedNumbers = new Map<string, string[]>();
+/** Tells which order numbers stand for more than one kind of piece, so each kind is counted apart. */
+function useCatalogue(packs: { pieces: Pick<SF.PieceDefinition, 'family' | 'sku' | 'name'>[] }[]) {
+  sharedNumbers.clear();
+  const names = new Map<string, Set<string>>();
+  for (const d of packs.flatMap(p => p.pieces))
+    if (d.sku) {
+      const key = d.family + '|sku:' + d.sku;
+      names.set(key, (names.get(key) || new Set()).add(d.name));
+    }
+  for (const [key, kinds] of names) if (kinds.size > 1) sharedNumbers.set(key, [...kinds]);
+}
+/** What a piece is counted under: its order number, with its name when that number covers several kinds. */
+const inventoryKey = (d: Pick<SF.PieceDefinition, 'id' | 'family' | 'sku' | 'name'>) => {
+  if (!d.sku) return d.id;
+  const key = d.family + '|sku:' + d.sku;
+  return sharedNumbers.has(key) ? key + '|' + d.name : key;
+};
+/**
+ * Owned counts saved before the kinds of a shared order number were counted apart, divided evenly over those
+ * kinds: such sets hold as many of each. Once a kind has its own count, the old one is left out.
+ */
+function splitShared(owned: Record<string, number> = {}): Record<string, number> {
+  const out: Record<string, number> = { ...owned };
+  for (const [key, kinds] of sharedNumbers) {
+    if (!(key in out)) continue;
+    const total = out[key],
+      keys = kinds.map(name => key + '|' + name);
+    delete out[key];
+    if (keys.some(k => k in out)) continue;
+    keys.forEach((k, i) => {
+      const n = Math.floor(total / keys.length) + (i < total % keys.length ? 1 : 0);
+      if (n) out[k] = n;
+    });
+  }
+  return out;
+}
 /**
  * The ids of the pieces you still have to buy: of each kind, the ones placed after your own ran out.
  * Routed sections are made, not bought.
@@ -683,6 +719,8 @@ export {
   editable,
   group,
   inventoryKey,
+  splitShared,
+  useCatalogue,
   inventory,
   toBuy,
   markOwned,

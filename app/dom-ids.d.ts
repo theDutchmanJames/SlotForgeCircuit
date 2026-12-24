@@ -90,6 +90,7 @@ declare namespace SF {
     'buy-layer': SF.Tag<'g'>;
     'canvas': SF.Tag<'svg'>;
     'canvas-empty': SF.Tag<'div'>;
+    'canvas-hint': SF.Tag<'span'>;
     'cars': SF.Tag<'g'>;
     'catalogue': SF.Tag<'div'>;
     'catalogue-all': SF.Tag<'input'>;
@@ -441,6 +442,7 @@ declare namespace SF {
     'timing-position': SF.Tag<'input'>;
     'timing-section': SF.Tag<'p'>;
     'toast': SF.Tag<'div'>;
+    'track-3d': SF.Tag<'canvas'>;
     'track-area': SF.Tag<'dd'>;
     'track-facts': SF.Tag<'span'>;
     'track-name': SF.Tag<'input'>;
@@ -470,12 +472,19 @@ declare namespace SF {
     'undo-history': SF.Tag<'button'>;
     'undo-menu': SF.Tag<'div'>;
     'uniform-slots': SF.Tag<'button'>;
+    'update-pieces': SF.Tag<'button'>;
+    'update-pieces-dialog': SF.Tag<'dialog'>;
+    'update-pieces-go': SF.Tag<'button'>;
+    'update-pieces-list': SF.Tag<'ul'>;
+    'update-pieces-result': SF.Tag<'p'>;
+    'update-pieces-title': SF.Tag<'h2'>;
     'upgrade-continue': SF.Tag<'button'>;
     'upgrade-details': SF.Tag<'p'>;
     'upgrade-heading': SF.Tag<'h2'>;
     'upgrade-message': SF.Tag<'p'>;
     'upgrade-progress': SF.Tag<'progress'>;
     'upgrade-stop': SF.Tag<'button'>;
+    'view-3d': SF.Tag<'button'>;
     'wb-bin': SF.Tag<'div'>;
     'wb-editor': SF.Tag<'div'>;
     'wb-inspector': SF.Tag<'section'>;

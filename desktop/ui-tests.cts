@@ -518,14 +518,14 @@ test('your space: pieces that stick out are named, and Fit track in my space mov
   await h.waitFor(`return /pieces stick out of your space, by up to \\d+ mm/.test(${toolText});`, 'the pieces outside');
   await h.js(`document.getElementById('design-tool-dialog').close();`);
   await openTool(h, 'Fit track in my space');
-  // The example is 2,235 × 1,200 mm: in a narrow, tall space it only fits on its side.
+  // The example is 2,223 × 1,188 mm: in a narrow, tall space it only fits on its side.
   await h.waitFor(`return /It fits, turned by (90|270)°/.test(${toolText});`, 'a place for the track');
   await h.js(`${inTool('Apply')}.click();`);
   await openTool(h, 'Find problems');
   assert(!(await h.js(`return ${toolText}.includes('stick');`)), 'pieces still stick out after the move');
   await h.js(`document.getElementById('design-tool-dialog').close();`);
   await h.waitFor(
-    `return /2235 × 1200 mm/.test(document.getElementById('smallest-room').textContent);`,
+    `return /2223 × 1188 mm/.test(document.getElementById('smallest-room').textContent);`,
     'the smallest room'
   );
   assert(
@@ -2289,6 +2289,82 @@ test('I own these counts the selection, and Show to buy colours what is added be
   );
   await h.click('#show-to-buy');
   assert((await count()) === 0, 'Show to buy did not turn off');
+});
+
+test('A track with older pieces offers to update them, stays closed, and Undo puts them back', async h => {
+  await h.reload();
+  await h.click('#empty-demo');
+  await h.waitFor(`return document.querySelectorAll('#roads .piece').length > 4;`, 'the example track');
+  assert(await h.js(`return document.getElementById('update-pieces').hidden;`), 'current pieces were called old');
+  // An oval saved when the Carrera pack still had a 200 mm road.
+  h.context!.trackFiles!.deliver(
+    require('node:path').join(__dirname, '..', 'integration/slotforge-timing/fixtures/01-closed-oval.slotforge.json')
+  );
+  await h.waitFor(`return document.getElementById('confirm-dialog').open;`, 'replace confirmation');
+  await h.click('#confirm-go');
+  await h.waitFor(`return !document.getElementById('update-pieces').hidden;`, 'the update button');
+  const button = () => h.js(`return document.getElementById('update-pieces').textContent;`),
+    closed = () => h.js(`return document.getElementById('connection-state').textContent;`);
+  assert((await button()) === 'Update 18 older pieces', 'the button says ' + (await button()));
+  await h.click('#update-pieces');
+  const text = await h.js(`return document.getElementById('update-pieces-dialog').textContent;`);
+  assert(/198 mm, was 200 mm/.test(text), 'the dialog does not say what changes: ' + text);
+  assert(/Every joint on your track still fits/.test(text), 'the dialog does not say the track still fits: ' + text);
+  await h.click('#update-pieces-go');
+  await h.waitFor(`return document.getElementById('update-pieces').hidden;`, 'the pieces to be updated');
+  assert(/Closed circuit/.test(await closed()), 'the track opened: ' + (await closed()));
+  await h.click('#undo');
+  await h.waitFor(`return !document.getElementById('update-pieces').hidden;`, 'Undo to put the old pieces back');
+  assert(/Closed circuit/.test(await closed()), 'Undo left the track open: ' + (await closed()));
+});
+
+test('The 3D view shows the track, selects a clicked piece and follows changes', async h => {
+  await h.reload();
+  await h.click('#empty-demo');
+  await h.waitFor(`return document.querySelectorAll('#roads .piece').length > 4;`, 'the example track');
+  await h.click('#view-3d');
+  await h.waitFor(`return !document.getElementById('track-3d').hidden;`, 'the 3D view');
+  // How many points of the picture are drawn: read in the same frame, before the browser clears it.
+  const drawn = () =>
+    h.js(`return new Promise(done => {
+      const c = document.getElementById('track-3d'), gl = c.getContext('webgl');
+      document.getElementById('zoom-in').click();
+      document.getElementById('zoom-out').click();
+      requestAnimationFrame(() => {
+        const p = new Uint8Array(c.width * c.height * 4);
+        gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, p);
+        let n = 0;
+        for (let i = 3; i < p.length; i += 4) if (p[i]) n++;
+        done({ share: n / (c.width * c.height), error: gl.getError() });
+      });
+    });`);
+  const seen = await drawn();
+  assert(seen.error === 0, 'WebGL error ' + seen.error);
+  assert(seen.share > 0.1, 'the 3D picture is nearly empty: ' + seen.share);
+  // Clicks on a grid of points: some hit track.
+  const picked = await h.js(`
+    const c = document.getElementById('track-3d'), r = c.getBoundingClientRect();
+    c.setPointerCapture = () => {};
+    for (let y = 0.2; y < 0.9; y += 0.05) for (let x = 0.2; x < 0.9; x += 0.05) {
+      const at = { clientX: r.left + r.width * x, clientY: r.top + r.height * y, button: 0, pointerId: 1, bubbles: true };
+      c.dispatchEvent(new PointerEvent('pointerdown', at));
+      c.dispatchEvent(new PointerEvent('pointerup', at));
+      if (document.querySelectorAll('#roads .piece.selected, #roads .selected-outline').length) return true;
+    }
+    return false;`);
+  assert(picked, 'no click in the 3D view selected a piece');
+  const before = await h.js(`return document.querySelectorAll('#roads .piece').length;`);
+  await h.key('Delete');
+  await h.waitFor(
+    `return document.querySelectorAll('#roads .piece').length === ${before - 1};`,
+    'Delete to remove the piece selected in 3D'
+  );
+  await h.key('3');
+  await h.waitFor(`return document.getElementById('track-3d').hidden;`, 'the plan to come back');
+  assert(
+    (await h.js(`return document.getElementById('view-3d').getAttribute('aria-pressed');`)) === 'false',
+    'the 3D button stayed on'
+  );
 });
 
 async function run(win: BrowserWindow, context: UiContext = {}): Promise<UiReport> {

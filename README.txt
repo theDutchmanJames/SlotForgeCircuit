@@ -1,10 +1,14 @@
-SlotForge Circuit — editor iteration (v0.14.1)
+SlotForge Circuit — editor iteration (v0.14.2)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.14.2 — SAVE WINDOWS AND MISSING FOLDERS
+Save and open windows start in the folder used last. When that folder is
+gone, such as on an unplugged USB drive, they now start in Documents.
 
 NEW IN v0.14.1 — TYCO 6 INCH 45 DEGREE CURVE
 The Tyco / Mattel HO pack now has the rare 6 inch 45 degree curve. It lies

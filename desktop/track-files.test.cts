@@ -250,6 +250,7 @@ test('downloads: track files are offered as .slotforge in the last folder; other
     item.emit('done', {}, state);
     return item;
   };
+  for (const name of ['Club', 'Prints']) fs.mkdirSync(path.join(env.dir, name));
   const track = download('Club Oval.slotforge.json', path.join(env.dir, 'Club', 'Club Oval.slotforge'));
   assert.equal(track.options.title, 'Save track file');
   assert.equal(track.options.defaultPath, path.join(env.dir, 'Club Oval.slotforge'));
@@ -263,6 +264,41 @@ test('downloads: track files are offered as .slotforge in the last folder; other
   download('Other.slotforge.json', path.join(env.dir, 'x.slotforge'), 'cancelled');
   download('Other.slotforge.json', '');
   assert.equal(env.recent().recent.length, 1, 'cancelled or unsaved downloads are not remembered');
+});
+
+test('Save and Open start in the folder used last after a restart, and in Documents while it is gone', async t => {
+  const env = desktop(t),
+    prints = path.join(env.dir, 'Prints');
+  fs.mkdirSync(prints);
+  // A new start: only what is on disk is known. Returns where the Save window starts.
+  const start = (savedAs = '') => {
+    const session = new EventEmitter(),
+      item = new EventEmitter();
+    env.make().handleDownloads(session);
+    Object.assign(item, {
+      getFilename: () => 'Board.stl',
+      setSaveDialogOptions: (o: unknown) => (item.options = o),
+      getSavePath: () => savedAs,
+    });
+    session.emit('will-download', {}, item);
+    item.emit('done', {}, savedAs ? 'completed' : 'cancelled');
+    return path.dirname(item.options.defaultPath);
+  };
+  assert.equal(start(path.join(prints, 'Board.stl')), env.dir, 'nothing used yet: Documents');
+  assert.equal(start(), prints);
+  await env.invoke('track:open-dialog');
+  assert.equal(env.lastDialog!.defaultPath, prints);
+  fs.rmdirSync(prints);
+  assert.equal(start(), env.dir);
+  await env.invoke('track:open-dialog');
+  assert.equal(env.lastDialog!.defaultPath, env.dir);
+  fs.mkdirSync(prints);
+  assert.equal(start(), prints, 'the folder is back, such as a USB drive');
+  // Damaged settings never stop a save.
+  for (const text of ['{', 'null', '{"lastFolder":5}', '{"lastFolder":"Prints"}']) {
+    fs.writeFileSync(path.join(env.dir, 'recent-files.json'), text);
+    assert.equal(start(), env.dir, text);
+  }
 });
 
 test('interface tests save downloads into a throwaway folder without a dialog', t => {

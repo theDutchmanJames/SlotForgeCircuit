@@ -30,6 +30,15 @@ function createTrackFiles({ app, dialog, ipcMain, getWindow, log, automated = fa
       log('Could not save recent files: ' + (e as Error).message);
     }
   };
+  // Where Open and Save windows start: the folder used last, or Documents when it is gone. A missing folder
+  // stays remembered, so a USB drive or network folder works again once it is back.
+  function startFolder() {
+    const last = state.lastFolder;
+    try {
+      if (last && path.isAbsolute(last) && fs.statSync(last).isDirectory()) return last;
+    } catch {}
+    return app.getPath('documents');
+  }
   function remember(file: string) {
     const full = path.resolve(file);
     // Windows and macOS ignore case in file names; Linux does not.
@@ -79,7 +88,7 @@ function createTrackFiles({ app, dialog, ipcMain, getWindow, log, automated = fa
   ipcMain.handle('track:open-dialog', async () => {
     const result = await dialog.showOpenDialog(getWindow()!, {
       title: 'Open track file',
-      defaultPath: state.lastFolder || app.getPath('documents'),
+      defaultPath: startFolder(),
       properties: ['openFile'],
       filters: [
         { name: 'SlotForge track', extensions: ['slotforge', 'json'] },
@@ -127,7 +136,7 @@ function createTrackFiles({ app, dialog, ipcMain, getWindow, log, automated = fa
       const name = item.getFilename(),
         track = /\.slotforge\.json$/i.test(name),
         ext = path.extname(name).slice(1).toLowerCase(),
-        folder = state.lastFolder || app.getPath('documents');
+        folder = startFolder();
       if (automated) {
         // Interface tests save into the run's own throwaway folder without a dialog.
         const downloads = process.env.SLOTFORGE_TEST_DOWNLOADS || app.getPath('temp');

@@ -39,6 +39,10 @@ function harness(win: BrowserWindow) {
       throw Error(`Timed out waiting for ${what} (last value: ${JSON.stringify(last)})`);
     },
     async click(selector: string) {
+      // On a busy computer a button can come a moment after its page, or be off while the page loads.
+      const until = Date.now() + 3000,
+        ready = `const el = document.querySelector(${JSON.stringify(selector)}); return !!el && !el.disabled;`;
+      while (!(await h.js(ready)) && Date.now() < until) await sleep(50);
       const ok = await h.js(
         `const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true;`
       );

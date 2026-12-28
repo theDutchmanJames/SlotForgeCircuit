@@ -1159,6 +1159,11 @@ const tyco: System = {
     ty.s('B5830', 6),
     ty.s('3in', 3, 'Late Mattel piece, 96899-9009.', '96899-9009'),
     ty.c('B5897', 6, 90),
+    {
+      ...ty.c('6in-45', 6, 45),
+      sku: 'Tyco 6 in curve 45°',
+      note: 'Rare; part number unknown. Piece G on the Formula Tyco 4-lane layout sheet, where it lies inside the 9 in 45° curve.',
+    },
     ty.c('B5831', 9, 90),
     ty.c('B5846', 9, 45),
     ty.c('B5844', 12, 45),

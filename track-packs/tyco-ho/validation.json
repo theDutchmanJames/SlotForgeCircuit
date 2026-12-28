@@ -1,7 +1,7 @@
 {
   "status": "passed",
-  "drawingCount": 17,
-  "nominalRoadModels": 8,
+  "drawingCount": 18,
+  "nominalRoadModels": 9,
   "referenceDrawings": 0,
   "checks": [
     "Unique piece IDs and existing SVG assets",

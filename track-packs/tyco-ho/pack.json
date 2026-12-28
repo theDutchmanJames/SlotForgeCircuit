@@ -975,6 +975,184 @@
       ]
     },
     {
+      "id": "tyco-ho:6in-45",
+      "revision": 1,
+      "name": "6 in curve · 45°",
+      "manufacturerSku": "Tyco 6 in curve 45°",
+      "category": "Curves",
+      "kind": "piece",
+      "systems": [
+        "tyco-ho"
+      ],
+      "asset": "assets/6in-45.svg",
+      "physicalTrackPieces": 1,
+      "physicalAccessoryPieces": 0,
+      "geometry": {
+        "template": "curve",
+        "parameters": {
+          "type": "curve",
+          "innerRadiusMm": 76.2,
+          "angleDeg": 45,
+          "laneCount": 2,
+          "laneSpacingMm": 38.1,
+          "widthMm": 76.2
+        },
+        "derived": {
+          "outlineSvgPath": "M 0 -152.4 A 152.4 152.4 0 0 1 107.763073 -107.763073 L 53.881537 -53.881537 A 76.2 76.2 0 0 0 0 -76.2 Z",
+          "boundsMm": [
+            0,
+            -152.4,
+            107.763073,
+            98.518463
+          ],
+          "lanePaths": [
+            {
+              "id": "lane-1",
+              "start": [
+                0,
+                -95.25
+              ],
+              "end": [
+                67.351921,
+                -67.351921
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 95.25,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 74.80917506360694,
+              "d": "M 0 -95.25 A 95.25 95.25 0 0 1 67.351921,-67.351921"
+            },
+            {
+              "id": "lane-2",
+              "start": [
+                0,
+                -133.35
+              ],
+              "end": [
+                94.292689,
+                -94.292689
+              ],
+              "segments": [
+                {
+                  "type": "arc",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radiusMm": 133.35000000000002,
+                  "startAngleDeg": -90,
+                  "sweepDeg": 45
+                }
+              ],
+              "lengthMm": 104.73284508904975,
+              "d": "M 0 -133.35000000000002 A 133.35000000000002 133.35000000000002 0 0 1 94.292689,-94.292689"
+            }
+          ],
+          "connectors": [
+            {
+              "id": "a",
+              "position": [
+                0,
+                -114.3
+              ],
+              "outwardAngleDeg": 180,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    0,
+                    -95.25
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    0,
+                    -133.35
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "position": [
+                80.822305,
+                -80.822305
+              ],
+              "outwardAngleDeg": 45,
+              "lanes": [
+                {
+                  "pathId": "lane-1",
+                  "position": [
+                    67.351921,
+                    -67.351921
+                  ]
+                },
+                {
+                  "pathId": "lane-2",
+                  "position": [
+                    94.292689,
+                    -94.292689
+                  ]
+                }
+              ]
+            }
+          ],
+          "centrelineLengthMm": 89.77101007632835
+        },
+        "status": "nominal-published-envelope-derived-slots"
+      },
+      "preview": {
+        "status": "nominal-dimension-model",
+        "representation": "top-view",
+        "bounds": [
+          0,
+          -152.4,
+          107.763073,
+          98.518463
+        ],
+        "units": "mm"
+      },
+      "capabilities": {
+        "preview": true,
+        "nominalSnap": true,
+        "nominalLaneLength": true,
+        "nominalBorderFit": false,
+        "exactFit": false
+      },
+      "mirror": {
+        "mode": "reorient-same-piece",
+        "note": "Reorient the same road section."
+      },
+      "publishedDimensions": {},
+      "evidence": {
+        "sources": [
+          "mattel-sheet",
+          "collector",
+          "tyco-sets",
+          "ho-width",
+          "ho-comparison"
+        ],
+        "identity": "published",
+        "geometry": "nominal-with-documented-assumptions",
+        "missing": [
+          "Connector outline, slot edge offsets and manufacturing tolerances"
+        ]
+      },
+      "notes": [
+        "Rare; part number unknown. Piece G on the Formula Tyco 4-lane layout sheet, where it lies inside the 9 in 45° curve."
+      ]
+    },
+    {
       "id": "tyco-ho:B5831",
       "revision": 1,
       "name": "9 in curve · 90°",

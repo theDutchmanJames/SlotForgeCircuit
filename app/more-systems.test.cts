@@ -160,6 +160,16 @@ test('Eldon: the International 500 layout closes and is four feet wide', () => {
   assert.ok(lap.gap < 0.5, String(lap.gap));
   within(lap.size[1], 48 * INCH, 1, 'width');
 });
+test('Tyco: the 6 in 45° curve lies inside the 9 in one, as on the Formula Tyco 4-lane sheet', () => {
+  const [G45, E45, A90] = pieces('tyco-ho', '6in-45', 'B5846', 'B5897'),
+    p = G45.parameters,
+    outer = E45.parameters;
+  assert.equal(p.angleDeg, 45);
+  // Its outside edge is the inside edge of the 9 in curve; two of them make the 6 in 90° curve.
+  assert.ok(Math.abs(p.innerRadiusMm! + p.widthMm - outer.innerRadiusMm!) < 1e-6);
+  assert.equal(p.innerRadiusMm, A90.parameters.innerRadiusMm);
+  assert.equal(p.laneSpacingMm, outer.laneSpacingMm);
+});
 test('HO: the figure eights of Mattel and Aurora close, and sets have their stated length', () => {
   const [S15, S9, S6, C9, squeeze] = pieces('tyco-ho', 'B5838', 'B5829', 'B5830', 'B5831', 'B5872');
   // Mattel K4578: six 9 in curves, a 15 in squeeze on one diagonal and 9 + 6 in on the other.

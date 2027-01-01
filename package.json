@@ -1,5 +1,6 @@
 {
   "name": "slotforge-circuit",
+  "desktopName": "SlotForgeCircuit.desktop",
   "version": "0.14.2",
   "description": "SlotForge Circuit: slotcar track designer",
   "author": "theDutchmanJames",
@@ -147,6 +148,7 @@
       ],
       "category": "Graphics",
       "icon": "desktop/build/icons",
+      "syncDesktopName": true,
       "maintainer": "theDutchmanJames",
       "synopsis": "Slotcar track designer",
       "artifactName": "SlotForgeCircuit-${version}-linux-${arch}.${ext}"

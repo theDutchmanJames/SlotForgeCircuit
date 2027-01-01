@@ -90,7 +90,13 @@ test('Every piece of every pack becomes 3D, and stays inside its own outline', (
 test('The surface of a piece covers exactly its outline', () => {
   const area = (ps: number[][]) =>
     Math.abs(ps.reduce((s, a, i) => s + a[0] * ps[(i + 1) % ps.length][1] - ps[(i + 1) % ps.length][0] * a[1], 0) / 2);
-  for (const id of ['carrera-go:61618', 'scalextric:C8210', 'scx:E10403X200-left', 'scalextric:C7014']) {
+  for (const id of [
+    'carrera-go:61618',
+    'scalextric:C8210',
+    'scx:E10403X200-left',
+    'scalextric:C7014-entry',
+    'scalextric:C7015-exit',
+  ]) {
     const raw = w.window.TRACK_PACKS!.flatMap(p => p.pieces).find(p => p.id === id)!,
       line = F.outline({ ...raw, geometry: F.G.derive(raw.parameters) }),
       covered = T.triangulate(line).reduce((s, t) => s + area(t.map(i => line[i])), 0);

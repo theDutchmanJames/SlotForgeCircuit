@@ -175,9 +175,14 @@ function pit(L: number, w: number, sp: number, laneW: number, exit = false, side
     widthMm: w,
     detail: 'pit',
     // Drawn from photos: the outer edge follows the branch in a smooth S from where it leaves.
+    // An exit is the entry seen in a mirror across the road.
     ...(leavesMm
       ? {
-          spurs: [{ road: 0, lane: side > 0 ? 1 : 0, at: leavesMm / L, end: [L, y, 0], widthMm: laneW }],
+          spurs: [
+            exit
+              ? { road: 0, lane: side > 0 ? 1 : 0, at: 1 - leavesMm / L, end: [0, y, 180], widthMm: laneW }
+              : { road: 0, lane: side > 0 ? 1 : 0, at: leavesMm / L, end: [L, y, 0], widthMm: laneW },
+          ],
           outline: [
             ...(side > 0
               ? [
@@ -190,7 +195,7 @@ function pit(L: number, w: number, sp: number, laneW: number, exit = false, side
                 ]),
             ...(side > 0 ? edgeS(leavesMm, L, w, w + laneW).reverse() : [[0, 0], ...edgeS(leavesMm, L, 0, -laneW)]),
             ...(side > 0 ? [[0, w]] : []),
-          ],
+          ].map(([x, v]) => [exit ? L - x : x, v]),
         }
       : {}),
   };
@@ -202,21 +207,11 @@ const edgeS = (x0: number, x1: number, y0: number, y1: number): number[][] =>
     return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t * t * (3 - 2 * t)].map(v => Number(v.toFixed(3)));
   });
 /** A pit lane kit as one piece: the main road with a single-lane pit lane beside it, out and back. */
-function pitKit(L: number, w: number, sp: number, laneW: number, side: 1 | -1 = 1, shape?: number[]): P {
-  const y = side > 0 ? w + laneW / 2 : -laneW / 2,
-    far = side > 0 ? w + laneW : -laneW,
-    edge = side > 0 ? w : 0,
-    // Where the branch leaves and where it is beside the road; from photos when given.
-    [out, a] = shape || [L * 0.1, L * 0.3],
-    b = L - a,
-    pitSide = shape
-      ? [...edgeS(b, L - out, far, edge).reverse(), ...edgeS(out, a, edge, far).reverse()]
-      : [
-          [L * 0.85, edge],
-          [b, far],
-          [a, far],
-          [L * 0.15, edge],
-        ];
+function pitKit(L: number, w: number, sp: number, laneW: number): P {
+  const y = w + laneW / 2,
+    far = w + laneW,
+    a = L * 0.3,
+    b = L * 0.7;
   return {
     type: 'track',
     roads: [
@@ -224,11 +219,19 @@ function pitKit(L: number, w: number, sp: number, laneW: number, side: 1 | -1 = 
       { x: a, y, angleDeg: 0, widthMm: laneW, laneCount: 1, parts: [[b - a]] },
     ],
     spurs: [
-      { road: 0, lane: side > 0 ? 1 : 0, at: out / L, end: [a, y, 0], widthMm: laneW },
-      { road: 0, lane: side > 0 ? 1 : 0, at: 1 - out / L, end: [b, y, 180], widthMm: laneW },
+      { road: 0, lane: 1, at: 0.1, end: [a, y, 0], widthMm: laneW },
+      { road: 0, lane: 1, at: 0.9, end: [b, y, 180], widthMm: laneW },
     ],
-    outline:
-      side > 0 ? [[0, 0], [L, 0], [L, w], ...pitSide, [0, w]] : [[0, 0], ...pitSide.reverse(), [L, 0], [L, w], [0, w]],
+    outline: [
+      [0, 0],
+      [L, 0],
+      [L, w],
+      [L * 0.85, w],
+      [b, far],
+      [a, far],
+      [L * 0.15, w],
+      [0, w],
+    ],
     widthMm: w,
     detail: 'pit',
   };
@@ -697,8 +700,12 @@ const scalextric: Record<string, P> = {
   C8222: { ...straight(175, XW, XS), endFamily: 'slotforge.scalextric-classic', endWidthMm: XW },
   C7036: changer(525, XW, XS, 'both'),
   // Entry and exit, 525 mm each.
-  C7014: pitKit(1050, XW, XS, 78, -1, [210, 510]),
-  C7015: pitKit(1050, XW, XS, 78, 1, [210, 510]),
+  // Each kit holds a separate entry and exit, so the pit lane between them can be any length.
+  // The real pieces widen from one lane to two; drawn with the lane beside them, so they fit a two-lane road.
+  'C7014-entry': pit(525, XW, XS, 78, false, -1, 210),
+  'C7014-exit': pit(525, XW, XS, 78, true, -1, 210),
+  'C7015-entry': pit(525, XW, XS, 78, false, 1, 210),
+  'C7015-exit': pit(525, XW, XS, 78, true, 1, 210),
   C8296: curve(214, 45, XW, XS, { detail: 'banked' }),
   C8297: curve(370, 45, XW, XS, { detail: 'banked' }),
   // Two 233 mm straights, one passing over the other.

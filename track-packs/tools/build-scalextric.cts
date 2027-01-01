@@ -76,7 +76,6 @@ const rect = (x: number, y: number, w: number, h: number, fill: string, stroke =
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${rx}"/>`;
 const text = (x: number, y: number, s: string, size = 14, color = '#e8e6e1') =>
   `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-family="Segoe UI,sans-serif">${G.attrs(s)}</text>`;
-const trans = (s: string, x: number, y: number) => `<g transform="translate(${x} ${y})">${s}</g>`;
 const rail = (d: string) => P(d, 'none', '#8b9296', 9) + P(d, 'none', '#d2d6d6', 6.6) + P(d, 'none', '#090c0e', 2.6);
 const surface = (d: string) => P(d, C.road, C.edge, 0.7);
 const grain =
@@ -407,35 +406,35 @@ for (const [id, hand, other] of [
   ['C7014', 'Left', 'C7015'],
   ['C7015', 'Right', 'C7014'],
 ]) {
-  let body = pit() + trans(pit(true), 380, 0);
-  if (hand === 'Right') body = `<g transform="translate(0 282) scale(1 -1)">${body}</g>`;
-  add(
-    id,
-    hand + ' pit entry / exit kit',
-    'Digital track',
-    { body, bounds: [0, 0, 730, 282] },
-    {
-      kind: 'assembly',
-      trackCount: 2,
-      accessoryCount: 7,
-      systems: ['scalextric-digital'],
-      mirror: { mode: 'counterpart', pieceId: 'scalextric:' + other },
-      notes: [
-        'Two road components, four borders and three barriers per manufacturer contents. Diagram groups accessories schematically; individual border splits and road length are unresolved. Product tech table inconsistently says one track piece.',
-      ],
-      extra: {
-        assemblyInventory: [
-          { description: hand + ' entry track', quantity: 1 },
-          { description: hand + ' exit track', quantity: 1 },
-          { description: 'Borders', quantity: 4 },
-          { description: 'Barriers', quantity: 3 },
+  for (const end of ['entry', 'exit']) {
+    let body = pit(end === 'exit');
+    if (hand === 'Left') body = `<g transform="translate(0 282) scale(1 -1)">${body}</g>`;
+    add(
+      id + '-' + end,
+      `Pit ${end} · ${hand.toLowerCase()} (+ 3 × C7016)`,
+      'Digital track',
+      { body, bounds: [0, 0, 350, 282] },
+      {
+        sku: id,
+        systems: ['scalextric-digital'],
+        mirror: { mode: 'counterpart', pieceId: `scalextric:${other}-${end}` },
+        notes: [
+          'One of the two road components of the kit. The lane beside it is made of three single-lane half straights (C7016), which are not in the kit.',
         ],
-      },
-    }
+      }
+    );
+  }
+  product(
+    id,
+    hand + ' pit kit',
+    [
+      component(id + '-entry', 1),
+      component(id + '-exit', 1),
+      { description: 'Borders', quantity: 4 },
+      { description: 'Barriers', quantity: 3 },
+    ],
+    ['Use explicit contents (two roads), not the conflicting one-piece tech field.']
   );
-  product(id, hand + ' pit kit', pieces.at(-1)!.assemblyInventory!, [
-    'Use explicit contents (two roads), not the conflicting one-piece tech field.',
-  ]);
 }
 for (const [id, r] of [
   ['C8296', 2],
@@ -598,7 +597,7 @@ const featured = [
   ['C8233-lead-in', 'Tapered borders', 'Lead-in and lead-out variants'],
   ['C8201', 'Squeeze hairpin', 'Distinct narrowed slot pattern'],
   ['C7036', 'Digital lane changer', '525 mm published length'],
-  ['C7014', 'Pit entry / exit kit', 'Matching curved borders'],
+  ['C7014-entry', 'Pit entry', 'Pit lane of any length to its exit'],
   ['C8210', 'Crossroads', 'Four connections · hazard markings'],
   ['C8296', 'Banked curve', 'Elevation geometry still unresolved'],
   ['C7018', 'Starter grid', 'Staggered grid markings'],

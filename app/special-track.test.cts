@@ -124,6 +124,43 @@ test('A crossing is passed once on each road, in a figure of eight', () => {
     assert.equal(r.laps, undefined);
   }
 });
+test('Scalextric pit kits: entry and exit are separate, so the pit lane can be any length', () => {
+  const wide = { widthMm: 156, laneCount: 2, laneSpacingMm: 78 },
+    make = (id: string, parameters: SF.PieceParameters) =>
+      F.validateDefinition({ id, name: id, family: 'x', parameters }),
+    part = (kit: string, end: string) => ({ ...def(`scalextric:${kit}-${end}`, 'x'), id: end });
+  for (const kit of ['C7014', 'C7015']) {
+    const defs: SF.Definitions = {
+      S: make('S', { type: 'straight', lengthMm: 350, ...wide }),
+      H: make('H', { type: 'straight', lengthMm: 175, ...wide }),
+      C: make('C', { type: 'curve', innerRadiusMm: 214, angleDeg: 45, ...wide }),
+      entry: part(kit, 'entry'),
+      exit: part(kit, 'exit'),
+      single: make('single', { type: 'straight', lengthMm: 175, widthMm: 78, laneCount: 1, laneSpacingMm: 78 }),
+    };
+    // Each piece is one and a half straights long, as on the real kit.
+    for (const end of ['entry', 'exit']) assert.equal(defs[end].geometry.boundsMm[2], 525);
+    for (const between of [0, 2, 3]) {
+      const turn = ['C', 'C', 'C', 'C'],
+        half = Array<string>(between).fill('S'),
+        loop = chain(defs, ['entry', ...half, 'exit', ...turn, 'S', 'S', 'S', ...half, ...turn]),
+        pit: SF.PlacedPiece[] = [];
+      let end = F.ports(loop[0], defs)[2];
+      assert.equal(end.branch, true);
+      for (let i = 0; i < between * 2; i++) {
+        const p = F.join({ ...F.pose(defs.single), id: 'pit' + i }, defs.single, 0, end);
+        pit.push(p);
+        end = F.ports(p, defs)[1];
+      }
+      const exit = F.ports(loop[between + 1], defs)[2];
+      assert.ok(F.dist(end.position, exit.position) < 0.01, `${kit}, ${between} straights between`);
+      const net = I.laps([...loop, ...pit], defs);
+      assert.equal(net.closed, true, net.reason);
+      assert.equal(net.routes.length, 2);
+      assert.equal(F.connections([...loop, ...pit], defs).open.length, 0, 'no loose ends');
+    }
+  }
+});
 test('A turnout has a second two-lane road end, and the lap runs straight past it', () => {
   const turnout = def('carrera-go:61618', 'x'),
     [a, b, c] = turnout.geometry.connectors;

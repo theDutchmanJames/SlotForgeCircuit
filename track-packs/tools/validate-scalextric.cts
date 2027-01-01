@@ -85,9 +85,13 @@ check('Published lengths and unresolved quantities are preserved', () => {
   near(find('C8200').geometry!.parameters.lengthMm, 87);
   near(find('C8205').geometry!.parameters.lengthMm, 350);
   for (const id of ['C7014', 'C7015']) {
-    const p = find(id);
-    assert.equal(p.physicalTrackPieces, 2);
-    assert.equal(p.physicalAccessoryPieces, 7);
+    // Two roads, four borders and three barriers in one box.
+    for (const end of ['entry', 'exit']) assert.equal(find(id + '-' + end).physicalTrackPieces, 1);
+    const contents = pack.products.find(p => p.sku === id)!.contents;
+    assert.deepEqual(
+      contents.map(c => c.quantity),
+      [1, 1, 4, 3]
+    );
   }
   assert.equal(pack.products.find(p => p.sku === 'C8295')!.contents[0].quantity, null);
 });

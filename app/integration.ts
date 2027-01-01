@@ -1,6 +1,6 @@
 import * as F from './core.ts';
 
-const VERSION = '0.14.2',
+const VERSION = '0.14.3',
   CONTRACT = '1.0.0-draft.2',
   ROUTED_CONTRACT = '1.0.0-draft.3',
   FLOWING_CONTRACT = '1.0.0-draft.4',

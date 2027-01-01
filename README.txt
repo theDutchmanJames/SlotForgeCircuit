@@ -1,10 +1,16 @@
-SlotForge Circuit — editor iteration (v0.14.2)
+SlotForge Circuit — editor iteration (v0.14.3)
 
 Previously SlotForge Track Builder. Use SlotForge Circuit.html for the named
 file launcher; the previous HTML launcher remains a compatibility alias.
 Existing installations keep their SlotForgeTrackBuilder folder, saved workspace,
 storage keys and layout formats. The rename does not move your data.
 This update automatically migrates installed JSON workspaces to SQLite.
+
+NEW IN v0.14.3 — SCALEXTRIC PIT LANES OF ANY LENGTH
+The Scalextric pit entry and exit (C7014 and C7015) are separate pieces now.
+Put as many single-lane pieces between them as you like. In a track you
+already built, delete the old pit piece and lay the new ones.
+On Ubuntu the dock should now show the Circuit icon instead of a gear.
 
 NEW IN v0.14.2 — SAVE WINDOWS AND MISSING FOLDERS
 Save and open windows start in the folder used last. When that folder is

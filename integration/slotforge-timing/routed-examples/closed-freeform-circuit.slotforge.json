@@ -224,7 +224,7 @@
   },
   "producer": {
     "name": "SlotForge Circuit",
-    "version": "0.14.2"
+    "version": "0.14.3"
   },
   "integration": {
     "target": "SlotForge Timing",
